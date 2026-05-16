@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.example.orderingsystem.Inventory.InventoryController"
+            style="-fx-background-color: #f4f6fb;">
+
+    <!-- ═══ HEADER ════════════════════════════════════════════════════════════ -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="12"
+              style="-fx-background-color: #ffffff;
+                     -fx-border-color: #e5e7eb;
+                     -fx-border-width: 0 0 1 0;">
+            <padding><Insets top="14" right="20" bottom="14" left="20"/></padding>
+
+            <Label text="Inventory Management"
+                   style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <!-- Low Stock Alert button (turns red when there are low items) -->
+            <Button fx:id="btnLowStock" text="⚠ Low Stock" onAction="#showLowStockAlert"
+                    prefHeight="36"
+                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
+                           -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
+
+            <Button text="＋ Add Ingredient" onAction="#openAddDialog"
+                    prefHeight="36"
+                    style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                           -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
+
+            <Button text="🔄 Refresh" onAction="#loadInventory"
+                    prefHeight="36"
+                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
+                           -fx-background-radius: 8; -fx-cursor: hand;"/>
+        </HBox>
+    </top>
+
+    <!-- ═══ CENTER ════════════════════════════════════════════════════════════ -->
+    <center>
+        <VBox spacing="14" style="-fx-padding: 20;">
+
+            <!-- Search bar row -->
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Label text="🔍"
+                       style="-fx-font-size: 14px; -fx-text-fill: #6b7280;"/>
+                <TextField fx:id="txtSearch" onKeyReleased="#filterTable"
+                           promptText="Search ingredient..."
+                           prefWidth="280" prefHeight="36"
+                           style="-fx-background-radius: 8; -fx-border-radius: 8;
+                                  -fx-border-color: #e5e7eb; -fx-font-size: 13px;
+                                  -fx-padding: 0 10;"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblStatus"
+                       style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
+            </HBox>
+
+            <!-- Table card -->
+            <VBox VBox.vgrow="ALWAYS"
+                  style="-fx-background-color: #ffffff; -fx-padding: 12;
+                         -fx-background-radius: 12; -fx-border-radius: 12;
+                         -fx-border-color: #e5e7eb;">
+
+                <TableView fx:id="inventoryTable" VBox.vgrow="ALWAYS"
+                           style="-fx-background-color: transparent;
+                                  -fx-border-color: transparent; -fx-font-size: 13px;">
+                    <columns>
+                        <TableColumn fx:id="colName"      text="Ingredient Name"  prefWidth="220"/>
+                        <TableColumn fx:id="colQuantity"  text="Quantity"         prefWidth="110"/>
+                        <TableColumn fx:id="colUnit"      text="Unit"             prefWidth="80"/>
+                        <TableColumn fx:id="colPrice"     text="Price (₱)"        prefWidth="110"/>
+                        <TableColumn fx:id="colThreshold" text="Low Stock At"     prefWidth="110"/>
+                        <TableColumn fx:id="colStatus"    text="Status"           prefWidth="90"/>
+                        <TableColumn fx:id="colActions"   text="Actions"          prefWidth="140"/>
+                    </columns>
+                    <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                    </columnResizePolicy>
+                </TableView>
+
+            </VBox>
+
+        </VBox>
+    </center>
+
+    <!-- ═══ FOOTER ════════════════════════════════════════════════════════════ -->
+    <bottom>
+        <HBox style="-fx-background-color: #ffffff; -fx-padding: 10 20;
+                     -fx-border-color: #e5e7eb; -fx-border-width: 1 0 0 0;">
+            <Label text="✓ OK = sufficient stock   |   ⚠ LOW = at or below threshold"
+                   style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
+        </HBox>
+    </bottom>
+
+</BorderPane>

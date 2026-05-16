@@ -1,0 +1,82 @@
+# ============================================================
+# DATABASE & CREDENTIALS — NEVER COMMIT THESE
+# ============================================================
+# If you move credentials to a config file, add that file here
+src/main/resources/db.properties
+database.properties
+application.properties
+*.env
+.env
+config/secrets.*
+**/DatabaseConnection.java
+
+# SQLite local databases
+*.db
+*.sqlite
+*.sqlite3
+sqliteDB
+sqliteD
+
+# ============================================================
+# MAVEN BUILD OUTPUT
+# ============================================================
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# ============================================================
+# INTELLIJ IDEA
+# ============================================================
+.idea/
+*.iml
+*.iws
+*.ipr
+# IntelliJ data source files (contain DB URLs, credentials)
+.idea/dataSources/
+.idea/dataSources.local.xml
+.idea/dataSources.xml
+.idea/workspace.xml
+.idea/httpRequests/
+
+# ============================================================
+# ECLIPSE
+# ============================================================
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+# ============================================================
+# NETBEANS
+# ============================================================
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# ============================================================
+# VS CODE
+# ============================================================
+.vscode/
+
+# ============================================================
+# MAC OS
+# ============================================================
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# ============================================================
+# LOGS & TEMP FILES
+# ============================================================
+*.log
+*.tmp
+*.bak

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.example.orderingsystem.Home.HomeController"
+            style="-fx-background-color: #f4f6fb;">
+
+    <!-- ================= HEADER ================= -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="16"
+              style="-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 1 0;">
+            <padding>
+                <Insets top="14" right="20" bottom="14" left="20"/>
+            </padding>
+
+            <Label text="Dashboard"
+                   style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+        </HBox>
+    </top>
+
+    <!-- ================= CENTER ================= -->
+    <center>
+        <VBox spacing="16" style="-fx-padding: 20;">
+
+            <!-- WELCOME -->
+            <VBox spacing="8"
+                  style="-fx-background-color: #ffffff;
+                         -fx-padding: 20;
+                         -fx-background-radius: 12;
+                         -fx-border-radius: 12;
+                         -fx-border-color: #e5e7eb;">
+                <Label text="Welcome"
+                       style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+                <Label text="Manage orders, reservations, and inventory efficiently."
+                       style="-fx-font-size: 13px; -fx-text-fill: #6b7280;"/>
+            </VBox>
+
+            <!-- STATS -->
+            <HBox spacing="16">
+
+                <VBox prefWidth="200"
+                      style="-fx-background-color: #ffffff; -fx-padding: 16; -fx-background-radius: 12;">
+                    <Label text="Orders Today"
+                           style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
+                    <Label fx:id="ordersCountLabel"
+                           text="0"
+                           style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+                </VBox>
+
+                <VBox prefWidth="200"
+                      style="-fx-background-color: #ffffff; -fx-padding: 16; -fx-background-radius: 12;">
+                    <Label text="Active Reservations"
+                           style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
+                    <Label fx:id="reservationsCountLabel"
+                           text="0"
+                           style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+                </VBox>
+
+            </HBox>
+
+            <!-- ================= ORDER MONITOR ================= -->
+            <VBox spacing="10" VBox.vgrow="ALWAYS"
+                  style="-fx-background-color: #ffffff;
+                         -fx-padding: 16;
+                         -fx-background-radius: 12;">
+
+                <HBox alignment="CENTER_LEFT" spacing="12">
+                    <Label text="Orders Monitor"
+                           style="-fx-font-size: 16px; -fx-font-weight: bold;"
+                           HBox.hgrow="ALWAYS"/>
+
+                    <Button text="🔄 Refresh"
+                            onAction="#handleRefreshOrders"
+                            style="-fx-background-color: #f3f4f6;
+                                   -fx-background-radius: 8;"/>
+                </HBox>
+
+                <Separator/>
+
+                <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS">
+                    <VBox fx:id="orderMonitorList"
+                          spacing="10"
+                          style="-fx-padding: 4;"/>
+                </ScrollPane>
+
+            </VBox>
+
+        </VBox>
+    </center>
+
+    <!-- ================= RIGHT PANEL ================= -->
+    <right>
+        <VBox prefWidth="300" spacing="12"
+              style="-fx-background-color: #ffffff;
+                     -fx-padding: 16;
+                     -fx-border-color: #e5e7eb;
+                     -fx-border-width: 0 0 0 1;">
+
+            <Label text="Reservation Monitor"
+                   style="-fx-font-size: 16px; -fx-font-weight: bold;"/>
+
+            <Button text="View History"
+                    onAction="#handleShowHistory"
+                    prefHeight="36"
+                    style="-fx-background-color: #4a6cf7;
+                           -fx-text-fill: white;
+                           -fx-font-weight: bold;
+                           -fx-background-radius: 10;"/>
+
+            <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS">
+                <VBox fx:id="reservationList"
+                      spacing="10"
+                      style="-fx-padding: 6;"/>
+            </ScrollPane>
+
+        </VBox>
+    </right>
+
+</BorderPane>

@@ -1,0 +1,5 @@
+# Rename this file to db.properties and fill in your values.
+# db.properties is gitignored — never commit real credentials.
+DB_URL=jdbc:postgresql://aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require
+DB_USER=postgres.YOURPROJECTREF
+DB_PASSWORD=YOURPASSWORD
