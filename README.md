@@ -37,3 +37,8 @@ mvn clean javafx:run
 - **MenuManagement** — Category management
 - **Reservation** — Table reservations
 - **SalesReport** — Sales analytics
+
+
+## UPDATES
+- Inventory connection now works with auto deduction and creation of ingredients. What is left to be added is the soft limit when an ingredient is low stock.
+  
