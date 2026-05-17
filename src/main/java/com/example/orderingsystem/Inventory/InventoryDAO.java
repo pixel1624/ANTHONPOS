@@ -78,6 +78,39 @@ public class InventoryDAO {
         return list;
     }
 
+    /**
+     * Returns a list of inventory ingredient names that are at or below their
+     * low_stock_threshold AND are linked to any of the given menu item names.
+     */
+    public List<String> getLowStockIngredientsForMenuItems(List<String> menuItemNames) throws SQLException {
+        if (menuItemNames == null || menuItemNames.isEmpty()) return new ArrayList<>();
+
+        // Build  IN (?, ?, ...)  placeholders
+        String placeholders = menuItemNames.stream()
+                .map(n -> "LOWER(?)")
+                .collect(java.util.stream.Collectors.joining(", "));
+
+        String sql = "SELECT DISTINCT i.ingredient_name " +
+                     "FROM inventory i " +
+                     "JOIN menu_ingredients mi ON mi.inventory_id = i.id " +
+                     "WHERE LOWER(mi.menu_item_name) IN (" + placeholders + ") " +
+                     "  AND i.quantity <= i.low_stock_threshold " +
+                     "ORDER BY i.ingredient_name";
+
+        List<String> lowStockNames = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            for (int i = 0; i < menuItemNames.size(); i++) {
+                stmt.setString(i + 1, menuItemNames.get(i).toLowerCase());
+            }
+            ResultSet rs = stmt.executeQuery();
+            while (rs.next()) {
+                lowStockNames.add(rs.getString("ingredient_name"));
+            }
+        }
+        return lowStockNames;
+    }
+
     public void deductStockForMenuItem(String menuItemName, int quantitySold) throws SQLException {
         String lookupSql = "SELECT mi.inventory_id, mi.quantity_required FROM menu_ingredients mi WHERE LOWER(mi.menu_item_name) = LOWER(?)";
         String deductSql = "UPDATE inventory SET quantity = quantity - ? WHERE id = ?";

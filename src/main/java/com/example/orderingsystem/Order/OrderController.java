@@ -2,6 +2,7 @@ package com.example.orderingsystem.Order;
 
 import com.example.orderingsystem.AddFood.FoodDAO;
 import com.example.orderingsystem.AddFood.MenuItem;
+import com.example.orderingsystem.Inventory.InventoryDAO;
 import com.example.orderingsystem.MenuManagement.Category;
 import com.example.orderingsystem.MenuManagement.CategoryDAO;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -373,6 +374,34 @@ public class OrderController {
             new Alert(Alert.AlertType.WARNING, "Please enter the customer name before placing an order.").show();
             return;
         }
+
+        // ── Low-stock check ───────────────────────────────────────────────────────
+        List<String> menuItemNames = cartItems.stream()
+                .map(CartItem::getName)
+                .collect(java.util.stream.Collectors.toList());
+
+        try {
+            InventoryDAO inventoryDAO = new InventoryDAO();
+            List<String> lowStockIngredients =
+                    inventoryDAO.getLowStockIngredientsForMenuItems(menuItemNames);
+
+            if (!lowStockIngredients.isEmpty()) {
+                StringBuilder warning = new StringBuilder(
+                        "⚠️  The following ingredient(s) in this order are running LOW on stock:\n\n");
+                lowStockIngredients.forEach(name -> warning.append("  • ").append(name).append("\n"));
+                warning.append("\nYou can still place the order, but please restock soon.");
+
+                Alert lowStockAlert = new Alert(Alert.AlertType.WARNING);
+                lowStockAlert.setTitle("Low Stock Warning");
+                lowStockAlert.setHeaderText("Some ingredients are low on stock!");
+                lowStockAlert.setContentText(warning.toString());
+                lowStockAlert.showAndWait();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            // Non-fatal: proceed with order even if stock check fails
+        }
+        // ─────────────────────────────────────────────────────────────────────────
 
         StringBuilder summary = new StringBuilder("Order Summary:\n\n");
         summary.append("Customer: ").append(customerName).append("\n\n");
