@@ -40,5 +40,6 @@ mvn clean javafx:run
 
 
 ## UPDATES
-- Inventory connection now works with auto deduction and creation of ingredients. What is left to be added is the soft limit when an ingredient is low stock.
+- Inventory connection now works with auto deduction and creation of ingredients.
+- 
   
