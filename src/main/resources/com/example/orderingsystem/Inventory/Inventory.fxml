@@ -22,18 +22,17 @@
 
             <Region HBox.hgrow="ALWAYS"/>
 
-            <!-- Low Stock Alert button (turns red when there are low items) -->
             <Button fx:id="btnLowStock" text="⚠ Low Stock" onAction="#showLowStockAlert"
                     prefHeight="36"
                     style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
                            -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
 
-            <Button text="＋ Add Ingredient" onAction="#openAddDialog"
+            <Button fx:id="btnAdd" text="＋ Add Item" onAction="#openAddDialog"
                     prefHeight="36"
                     style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
                            -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
 
-            <Button text="🔄 Refresh" onAction="#loadInventory"
+            <Button text="🔄 Refresh" onAction="#loadAll"
                     prefHeight="36"
                     style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
                            -fx-background-radius: 8; -fx-cursor: hand;"/>
@@ -44,12 +43,11 @@
     <center>
         <VBox spacing="14" style="-fx-padding: 20;">
 
-            <!-- Search bar row -->
+            <!-- Search bar -->
             <HBox alignment="CENTER_LEFT" spacing="10">
-                <Label text="🔍"
-                       style="-fx-font-size: 14px; -fx-text-fill: #6b7280;"/>
+                <Label text="🔍" style="-fx-font-size: 14px; -fx-text-fill: #6b7280;"/>
                 <TextField fx:id="txtSearch" onKeyReleased="#filterTable"
-                           promptText="Search ingredient..."
+                           promptText="Search..."
                            prefWidth="280" prefHeight="36"
                            style="-fx-background-radius: 8; -fx-border-radius: 8;
                                   -fx-border-color: #e5e7eb; -fx-font-size: 13px;
@@ -59,30 +57,59 @@
                        style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
             </HBox>
 
-            <!-- Table card -->
-            <VBox VBox.vgrow="ALWAYS"
-                  style="-fx-background-color: #ffffff; -fx-padding: 12;
-                         -fx-background-radius: 12; -fx-border-radius: 12;
-                         -fx-border-color: #e5e7eb;">
+            <!-- Tab pane -->
+            <TabPane fx:id="tabPane" VBox.vgrow="ALWAYS"
+                     tabClosingPolicy="UNAVAILABLE">
 
-                <TableView fx:id="inventoryTable" VBox.vgrow="ALWAYS"
-                           style="-fx-background-color: transparent;
-                                  -fx-border-color: transparent; -fx-font-size: 13px;">
-                    <columns>
-                        <TableColumn fx:id="colName"      text="Ingredient Name"  prefWidth="220"/>
-                        <TableColumn fx:id="colQuantity"  text="Quantity"         prefWidth="110"/>
-                        <TableColumn fx:id="colUnit"      text="Unit"             prefWidth="80"/>
-                        <TableColumn fx:id="colPrice"     text="Price (₱)"        prefWidth="110"/>
-                        <TableColumn fx:id="colThreshold" text="Low Stock At"     prefWidth="110"/>
-                        <TableColumn fx:id="colStatus"    text="Status"           prefWidth="90"/>
-                        <TableColumn fx:id="colActions"   text="Actions"          prefWidth="140"/>
-                    </columns>
-                    <columnResizePolicy>
-                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
-                    </columnResizePolicy>
-                </TableView>
+                <!-- INGREDIENTS TAB -->
+                <Tab fx:id="tabIngredients" text="🧂 Ingredients">
+                    <VBox VBox.vgrow="ALWAYS"
+                          style="-fx-background-color: #ffffff; -fx-padding: 12;
+                                 -fx-border-color: #e5e7eb;">
+                        <TableView fx:id="ingredientTable" VBox.vgrow="ALWAYS"
+                                   style="-fx-background-color: transparent;
+                                          -fx-border-color: transparent; -fx-font-size: 13px;">
+                            <columns>
+                                <TableColumn fx:id="iColName"      text="Ingredient Name" prefWidth="220"/>
+                                <TableColumn fx:id="iColQuantity"  text="Quantity"        prefWidth="110"/>
+                                <TableColumn fx:id="iColUnit"      text="Unit"            prefWidth="80"/>
+                                <TableColumn fx:id="iColPrice"     text="Price (₱)"       prefWidth="110"/>
+                                <TableColumn fx:id="iColThreshold" text="Low Stock At"    prefWidth="110"/>
+                                <TableColumn fx:id="iColStatus"    text="Status"          prefWidth="90"/>
+                                <TableColumn fx:id="iColActions"   text="Actions"         prefWidth="140"/>
+                            </columns>
+                            <columnResizePolicy>
+                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                            </columnResizePolicy>
+                        </TableView>
+                    </VBox>
+                </Tab>
 
-            </VBox>
+                <!-- PACKAGING TAB -->
+                <Tab fx:id="tabPackaging" text="📦 Packaging &amp; Utensils">
+                    <VBox VBox.vgrow="ALWAYS"
+                          style="-fx-background-color: #ffffff; -fx-padding: 12;
+                                 -fx-border-color: #e5e7eb;">
+                        <TableView fx:id="packagingTable" VBox.vgrow="ALWAYS"
+                                   style="-fx-background-color: transparent;
+                                          -fx-border-color: transparent; -fx-font-size: 13px;">
+                            <columns>
+                                <TableColumn fx:id="pColName"      text="Packaging / Utensil" prefWidth="220"/>
+                                <TableColumn fx:id="pColQuantity"  text="Quantity"            prefWidth="110"/>
+                                <TableColumn fx:id="pColUnit"      text="Unit"                prefWidth="80"/>
+                                <TableColumn fx:id="pColPrice"     text="Price (₱)"           prefWidth="110"/>
+                                <TableColumn fx:id="pColThreshold" text="Low Stock At"        prefWidth="110"/>
+                                <TableColumn fx:id="pColStatus"    text="Status"              prefWidth="90"/>
+                                <TableColumn fx:id="pColActions"   text="Actions"             prefWidth="140"/>
+                            </columns>
+                            <columnResizePolicy>
+                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                            </columnResizePolicy>
+                        </TableView>
+                    </VBox>
+                </Tab>
+
+            </TabPane>
 
         </VBox>
     </center>
