@@ -54,6 +54,7 @@ public class ReservationController {
     private String selectedPackageName = "";
     private double selectedPackagePrice = 0;
     private String customOrderSummary = "";
+    private int selectedPackageMaxGuests = 0;
 
     private static final Pattern TIME_PATTERN =
             Pattern.compile("^(1[0-2]|0?[1-9]):[0-5]\\d\\s?(AM|PM|am|pm)$");
@@ -74,19 +75,26 @@ public class ReservationController {
             {"Coffee", "80"}, {"Bottled Water", "30"}
     };
 
+    // {Name, Price, Dishes, Description, MaxGuests}
     private static final String[][] PACKAGES = {
             {"Package 1", "3500", "3 dishes",
-                    "Good for 20-30 guests\n• 1 Soup\n• 1 Main Dish\n• 1 Dessert\n• Free venue setup\n• 3 hours event"},
+                    "Good for up to 30 guests\n• 1 Soup\n• 1 Main Dish\n• 1 Dessert\n• Free venue setup\n• 3 hours event",
+                    "30"},
             {"Package 2", "5500", "5 dishes",
-                    "Good for 30-50 guests\n• 1 Soup\n• 2 Main Dishes\n• 1 Side Dish\n• 1 Dessert\n• Free venue setup\n• 4 hours event"},
+                    "Good for up to 50 guests\n• 1 Soup\n• 2 Main Dishes\n• 1 Side Dish\n• 1 Dessert\n• Free venue setup\n• 4 hours event",
+                    "50"},
             {"Package 3", "8000", "6 dishes",
-                    "Good for 50-80 guests\n• 2 Soups\n• 2 Main Dishes\n• 1 Side Dish\n• 1 Dessert\n• Free venue setup\n• 5 hours event\n• Free 1 round of drinks"},
+                    "Good for up to 80 guests\n• 2 Soups\n• 2 Main Dishes\n• 1 Side Dish\n• 1 Dessert\n• Free venue setup\n• 5 hours event\n• Free 1 round of drinks",
+                    "80"},
             {"Package 4", "12000", "8 dishes",
-                    "Good for 80-120 guests\n• 2 Soups\n• 3 Main Dishes\n• 1 Side Dish\n• 2 Desserts\n• Free venue setup\n• 6 hours event\n• Free drinks\n• Free cake"},
+                    "Good for up to 120 guests\n• 2 Soups\n• 3 Main Dishes\n• 1 Side Dish\n• 2 Desserts\n• Free venue setup\n• 6 hours event\n• Free drinks\n• Free cake",
+                    "120"},
             {"Package 5", "18000", "10 dishes",
-                    "Good for 120-180 guests\n• 2 Soups\n• 4 Main Dishes\n• 2 Side Dishes\n• 2 Desserts\n• Premium venue setup\n• 8 hours event\n• Free drinks\n• Free cake\n• Free photographer"},
+                    "Good for up to 180 guests\n• 2 Soups\n• 4 Main Dishes\n• 2 Side Dishes\n• 2 Desserts\n• Premium venue setup\n• 8 hours event\n• Free drinks\n• Free cake\n• Free photographer",
+                    "180"},
             {"Package 6", "25000", "12 dishes",
-                    "Good for 180-250 guests\n• 3 Soups\n• 4 Main Dishes\n• 3 Side Dishes\n• 2 Desserts\n• Premium venue setup\n• 10 hours event\n• Free drinks\n• Free cake\n• Free photographer\n• Free host/emcee"}
+                    "Good for up to 250 guests\n• 3 Soups\n• 4 Main Dishes\n• 3 Side Dishes\n• 2 Desserts\n• Premium venue setup\n• 10 hours event\n• Free drinks\n• Free cake\n• Free photographer\n• Free host/emcee",
+                    "250"}
     };
 
     @FXML
@@ -110,7 +118,7 @@ public class ReservationController {
         setupDatePicker(eventDatePicker);
         setupDatePicker(foodDatePicker);
 
-        // Only allow + and numbers for food contact field
+        // Only allow + and numbers for contact fields
         foodContactField.textProperty().addListener((obs, oldVal, newVal) -> {
             if (!newVal.matches("[+0-9]*") || newVal.length() > 11) {
                 foodContactField.setText(oldVal);
@@ -120,6 +128,26 @@ public class ReservationController {
         eventContactField.textProperty().addListener((obs, oldVal, newVal) -> {
             if (!newVal.matches("[+0-9]*") || newVal.length() > 11) {
                 eventContactField.setText(oldVal);
+            }
+        });
+
+        // Warn if guests exceed package max
+        eventGuestsField.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (selectedPackageMaxGuests > 0 && !newVal.isEmpty()) {
+                try {
+                    int guests = Integer.parseInt(newVal);
+                    if (guests > selectedPackageMaxGuests) {
+                        eventGuestsField.setStyle(
+                                "-fx-font-size: 14px; -fx-background-radius: 10;" +
+                                        "-fx-border-radius: 10; -fx-border-color: #e74c3c; -fx-padding: 10;"
+                        );
+                    } else {
+                        eventGuestsField.setStyle(
+                                "-fx-font-size: 14px; -fx-background-radius: 10;" +
+                                        "-fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;"
+                        );
+                    }
+                } catch (NumberFormatException ignored) {}
             }
         });
     }
@@ -161,6 +189,15 @@ public class ReservationController {
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 59, 0, 5);
         minuteFactory.setWrapAround(true);
         Spinner<Integer> minuteSpinner = new Spinner<>(minuteFactory);
+
+        hourSpinner.setPrefWidth(80);
+        hourSpinner.setPrefHeight(44);
+        hourSpinner.setStyle("-fx-font-size: 16px;");
+        hourSpinner.setEditable(true);
+        minuteSpinner.setPrefWidth(80);
+        minuteSpinner.setPrefHeight(44);
+        minuteSpinner.setStyle("-fx-font-size: 16px;");
+        minuteSpinner.setEditable(true);
 
         ToggleGroup amPmGroup = new ToggleGroup();
         ToggleButton amBtn = new ToggleButton("AM");
@@ -227,6 +264,7 @@ public class ReservationController {
         clockStage.showAndWait();
     }
 
+    // ── Event Package Popup ──────────────────────────────────────────
     @FXML
     private void handleChoosePackage() {
         Stage pkgStage = new Stage();
@@ -240,9 +278,11 @@ public class ReservationController {
         title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #111827;");
         mainLayout.getChildren().add(title);
 
+        // Regular packages
         for (int i = 0; i < PACKAGES.length; i++) {
             final int index = i;
             String[] pkg = PACKAGES[i];
+            int maxGuests = Integer.parseInt(pkg[4]);
 
             VBox card = new VBox(8);
             card.setStyle(
@@ -260,7 +300,7 @@ public class ReservationController {
             HBox.setHgrow(pkgName, Priority.ALWAYS);
             headerRow.getChildren().addAll(pkgName, pkgPrice);
 
-            Label dishes = new Label("🍽 " + pkg[2]);
+            Label dishes = new Label("🍽 " + pkg[2] + "   👥 Up to " + maxGuests + " guests");
             dishes.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
 
             Label inclusions = new Label(pkg[3]);
@@ -277,8 +317,18 @@ public class ReservationController {
                 selectedPackageNumber = index + 1;
                 selectedPackageName = pkg[0];
                 selectedPackagePrice = Double.parseDouble(pkg[1]);
+                selectedPackageMaxGuests = maxGuests;
+
+                // Auto-fill guests with max
+                eventGuestsField.setText(String.valueOf(maxGuests));
+                eventGuestsField.setStyle(
+                        "-fx-font-size: 14px; -fx-background-radius: 10;" +
+                                "-fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;"
+                );
+
                 eventPackageField.setText(pkg[0] + " — ₱" +
-                        String.format("%,.0f", selectedPackagePrice));
+                        String.format("%,.0f", selectedPackagePrice) +
+                        " (Up to " + maxGuests + " guests)");
                 pkgStage.close();
             });
 
@@ -286,13 +336,170 @@ public class ReservationController {
             mainLayout.getChildren().add(card);
         }
 
+        // Separator before custom package
+        Separator sep = new Separator();
+        mainLayout.getChildren().add(sep);
+
+        // Custom Package Card
+        VBox customCard = new VBox(8);
+        customCard.setStyle(
+                "-fx-background-color: #ffffff;" +
+                        "-fx-border-color: #000; -fx-border-width: 2;" +
+                        "-fx-padding: 16; -fx-border-radius: 10; -fx-background-radius: 10;"
+        );
+
+        Label customTitle = new Label(" Custom Package");
+        customTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #000;");
+
+        Label customSubtitle = new Label("For groups exceeding 250 guests or special requirements");
+        customSubtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+        customSubtitle.setWrapText(true);
+
+        Button customBtn = new Button("Create Custom Package");
+        customBtn.setStyle(
+                "-fx-background-color: #000; -fx-text-fill: white;" +
+                        "-fx-font-size: 13px; -fx-font-weight: bold;" +
+                        "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;"
+        );
+        customBtn.setOnAction(e -> {
+            pkgStage.close();
+            handleCreateCustomPackage();
+        });
+
+        customCard.getChildren().addAll(customTitle, customSubtitle, customBtn);
+        mainLayout.getChildren().add(customCard);
+
         ScrollPane scroll = new ScrollPane(mainLayout);
         scroll.setFitToWidth(true);
-        Scene scene = new Scene(scroll, 500, 600);
+        Scene scene = new Scene(scroll, 500, 620);
         pkgStage.setScene(scene);
         pkgStage.showAndWait();
     }
 
+    // ── Custom Package Popup ─────────────────────────────────────────
+    private void handleCreateCustomPackage() {
+        Stage customStage = new Stage();
+        customStage.initModality(Modality.APPLICATION_MODAL);
+        customStage.setTitle("Create Custom Package");
+        customStage.setResizable(false);
+
+        Label title = new Label("Custom Package");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+
+        Label subtitle = new Label("For large groups or special requirements exceeding Package 6.");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+        subtitle.setWrapText(true);
+
+        // Package name
+        Label nameLabel = new Label("Package Name");
+        nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+        TextField nameField = new TextField();
+        nameField.setPromptText("e.g. VIP Package, Grand Package...");
+        nameField.setPrefHeight(40);
+        nameField.setStyle(
+                "-fx-font-size: 13px; -fx-background-radius: 8;" +
+                        "-fx-border-radius: 8; -fx-border-color: #e5e7eb; -fx-padding: 8;"
+        );
+
+        // Expected guests
+        Label guestsLabel = new Label("Expected Number of Guests");
+        guestsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+        TextField guestsField = new TextField();
+        guestsField.setPromptText("e.g. 300");
+        guestsField.setPrefHeight(40);
+        guestsField.setStyle(
+                "-fx-font-size: 13px; -fx-background-radius: 8;" +
+                        "-fx-border-radius: 8; -fx-border-color: #e5e7eb; -fx-padding: 8;"
+        );
+        // Only allow numbers
+        guestsField.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (!newVal.matches("[0-9]*")) guestsField.setText(oldVal);
+        });
+
+        // Package details
+        Label detailsLabel = new Label("Package Details / Inclusions");
+        detailsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+        TextArea detailsArea = new TextArea();
+        detailsArea.setPromptText("Describe what's included in this package...");
+        detailsArea.setPrefHeight(120);
+        detailsArea.setWrapText(true);
+        detailsArea.setStyle(
+                "-fx-font-size: 13px; -fx-background-radius: 8;" +
+                        "-fx-border-radius: 8; -fx-border-color: #e5e7eb; -fx-padding: 8;"
+        );
+
+        // Note label
+        Label noteLabel = new Label("⚠️ Note: This is for testing only. Price and database saving will be added later.");
+        noteLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #9ca3af;");
+        noteLabel.setWrapText(true);
+
+        // Buttons
+        Button confirmBtn = new Button("Use This Package");
+        confirmBtn.setPrefHeight(40);
+        confirmBtn.setStyle(
+                "-fx-background-color: #f59e0b; -fx-text-fill: white;" +
+                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 8 20;"
+        );
+        confirmBtn.setOnAction(e -> {
+            String pkgName = nameField.getText().trim();
+            String guests = guestsField.getText().trim();
+            String details = detailsArea.getText().trim();
+
+            if (pkgName.isEmpty()) {
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle("Missing Info");
+                alert.setHeaderText(null);
+                alert.setContentText("Please enter a package name.");
+                alert.showAndWait();
+                return;
+            }
+
+            // Set as selected package (no price/DB for now)
+            selectedPackageNumber = 99; // custom indicator
+            selectedPackageName = pkgName;
+            selectedPackagePrice = 0;
+            selectedPackageMaxGuests = guests.isEmpty() ? 9999 : Integer.parseInt(guests);
+
+            // Auto fill guests if provided
+            if (!guests.isEmpty()) {
+                eventGuestsField.setText(guests);
+            }
+
+            // Fill package field
+            eventPackageField.setText("✨ " + pkgName +
+                    (guests.isEmpty() ? "" : " (" + guests + " guests)") +
+                    (details.isEmpty() ? "" : " — " + details));
+
+            customStage.close();
+        });
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.setPrefHeight(40);
+        cancelBtn.setStyle(
+                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 20;"
+        );
+        cancelBtn.setOnAction(e -> customStage.close());
+
+        HBox btnRow = new HBox(10, confirmBtn, cancelBtn);
+        btnRow.setAlignment(Pos.CENTER_RIGHT);
+
+        VBox layout = new VBox(12,
+                title, subtitle,
+                nameLabel, nameField,
+                guestsLabel, guestsField,
+                detailsLabel, detailsArea,
+                noteLabel,
+                btnRow
+        );
+        layout.setStyle("-fx-padding: 24; -fx-background-color: #ffffff;");
+
+        Scene scene = new Scene(layout, 460, 480);
+        customStage.setScene(scene);
+        customStage.showAndWait();
+    }
+
+    // ── Food Custom Order Popup ──────────────────────────────────────
     @FXML
     private void handleCreateFoodOrder() {
         Stage orderStage = new Stage();
@@ -467,6 +674,11 @@ public class ReservationController {
             showAlert(Alert.AlertType.ERROR, "Invalid Time", "Time must be in h:mm AM/PM format.");
             return;
         }
+        if (!contact.matches("^(\\+63|09)\\d{9}$")) {
+            showAlert(Alert.AlertType.ERROR, "Invalid Contact",
+                    "Contact number must start with 09 or +63\n(e.g. 09123456789 or +639123456789).");
+            return;
+        }
         if (selectedPackageNumber == 0) {
             showAlert(Alert.AlertType.ERROR, "No Package", "Please choose a package first.");
             return;
@@ -483,6 +695,23 @@ public class ReservationController {
                 if (totalGuests < 0) {
                     showAlert(Alert.AlertType.ERROR, "Invalid Guests", "Total Guests cannot be negative.");
                     return;
+                }
+                // Warn if guests exceed package max (but still allow saving)
+                if (selectedPackageMaxGuests > 0 && totalGuests > selectedPackageMaxGuests
+                        && selectedPackageNumber != 99) {
+                    Alert confirmAlert = new Alert(Alert.AlertType.CONFIRMATION);
+                    confirmAlert.setTitle("Guest Count Warning");
+                    confirmAlert.setHeaderText(null);
+                    confirmAlert.setContentText(
+                            "⚠️ You have " + totalGuests + " guests but " +
+                                    selectedPackageName + " only accommodates up to " +
+                                    selectedPackageMaxGuests + " guests.\n\n" +
+                                    "Consider upgrading to a higher package or creating a Custom Package.\n\n" +
+                                    "Do you still want to proceed?"
+                    );
+                    if (confirmAlert.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+                        return;
+                    }
                 }
             } catch (NumberFormatException e) {
                 showAlert(Alert.AlertType.ERROR, "Invalid Guests", "Total Guests must be a number.");
@@ -530,14 +759,11 @@ public class ReservationController {
             showAlert(Alert.AlertType.ERROR, "Invalid Time", "Time must be in h:mm AM/PM format.");
             return;
         }
-
-        // Validate Philippine contact number
         if (!contact.matches("^(\\+63|09)\\d{9}$")) {
             showAlert(Alert.AlertType.ERROR, "Invalid Contact",
                     "Contact number must start with 09 or +63\n(e.g. 09123456789 or +639123456789).");
             return;
         }
-
         if (customOrderSummary.isEmpty()) {
             showAlert(Alert.AlertType.ERROR, "No Order", "Please create your food order first.");
             return;
@@ -583,6 +809,10 @@ public class ReservationController {
         eventAddressField.clear();
         eventContactField.clear();
         eventGuestsField.clear();
+        eventGuestsField.setStyle(
+                "-fx-font-size: 14px; -fx-background-radius: 10;" +
+                        "-fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;"
+        );
         eventPaymentComboBox.setValue(null);
         eventPackageField.clear();
         eventNotesField.clear();
@@ -599,6 +829,7 @@ public class ReservationController {
         selectedPackageNumber = 0;
         selectedPackageName = "";
         selectedPackagePrice = 0;
+        selectedPackageMaxGuests = 0;
         customOrderSummary = "";
     }
 
