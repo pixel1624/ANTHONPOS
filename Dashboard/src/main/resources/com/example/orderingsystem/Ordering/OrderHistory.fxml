@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.example.orderingsystem.Order.OrderHistoryController"
+            prefWidth="900" prefHeight="600"
+            style="-fx-background-color: #f4f6fb;">
+
+    <!-- TOP BAR -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="16"
+              style="-fx-background-color: #1a1a2e;">
+            <padding><Insets top="14" right="20" bottom="14" left="20"/></padding>
+            <Label text="Order History"
+                   style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: white;"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Refresh"
+                    onAction="#handleRefresh"
+                    style="-fx-background-color: #4a6cf7;
+                           -fx-text-fill: white;
+                           -fx-font-size: 13px;
+                           -fx-background-radius: 8;
+                           -fx-cursor: hand;
+                           -fx-padding: 7 16 7 16;"/>
+        </HBox>
+    </top>
+
+    <center>
+        <VBox spacing="0">
+
+            <!-- Orders Table (top half) -->
+            <VBox spacing="8" VBox.vgrow="ALWAYS" style="-fx-background-color: #ffffff;">
+                <padding><Insets top="14" right="16" bottom="10" left="16"/></padding>
+                <Label text="All Orders"
+                       style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #333;"/>
+                <TableView fx:id="ordersTable" VBox.vgrow="ALWAYS"
+                           style="-fx-font-size: 13px;">
+                    <columns>
+                        <TableColumn fx:id="orderIdCol"       text="#"         prefWidth="50"/>
+                        <TableColumn fx:id="orderCustomerCol" text="Customer"  prefWidth="130"/>
+                        <TableColumn fx:id="orderDateCol"     text="Date"      prefWidth="160"/>
+                        <TableColumn fx:id="orderTotalCol"    text="Total"     prefWidth="90"/>
+                        <TableColumn fx:id="orderStatusCol"   text="Status"    prefWidth="90"/>
+                        <TableColumn fx:id="orderActionsCol"  text="Actions"   prefWidth="220"/>
+                    </columns>
+                    <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                    </columnResizePolicy>
+                </TableView>
+            </VBox>
+
+            <Separator/>
+
+            <!-- Order Details Table (bottom half) -->
+            <VBox spacing="8" VBox.vgrow="ALWAYS"
+                  style="-fx-background-color: #f4f6fb;">
+                <padding><Insets top="10" right="16" bottom="14" left="16"/></padding>
+                <Label fx:id="selectedOrderLabel"
+                       text="Select an order to view details"
+                       style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;"/>
+                <TableView fx:id="detailsTable" VBox.vgrow="ALWAYS"
+                           style="-fx-font-size: 13px;">
+                    <columns>
+                        <TableColumn fx:id="detailNameCol"    text="Item"      prefWidth="180"/>
+                        <TableColumn fx:id="detailQtyCol"     text="Qty"       prefWidth="60"/>
+                        <TableColumn fx:id="detailPriceCol"   text="Price"     prefWidth="90"/>
+                        <TableColumn fx:id="detailSubtotalCol" text="Subtotal" prefWidth="90"/>
+                    </columns>
+                    <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                    </columnResizePolicy>
+                </TableView>
+            </VBox>
+        </VBox>
+    </center>
+</BorderPane>
+

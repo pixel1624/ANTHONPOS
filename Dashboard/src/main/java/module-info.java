@@ -1,0 +1,30 @@
+module com.example.orderingsystem {
+    requires javafx.controls;
+    requires javafx.fxml;
+    requires java.sql;
+
+
+    opens com.example.orderingsystem to javafx.fxml;
+    exports com.example.orderingsystem;
+
+    exports com.example.orderingsystem.MenuManagement;
+    opens com.example.orderingsystem.MenuManagement to javafx.fxml;
+
+    exports com.example.orderingsystem.Reservation;
+    opens com.example.orderingsystem.Reservation to javafx.fxml;
+
+    exports com.example.orderingsystem.AddFood;
+    opens com.example.orderingsystem.AddFood to javafx.fxml;
+    exports com.example.orderingsystem.SalesReport;
+    opens com.example.orderingsystem.SalesReport to javafx.fxml;
+    exports com.example.orderingsystem.Order;
+    opens com.example.orderingsystem.Order to javafx.fxml;
+    exports com.example.orderingsystem.Inventory;
+    opens com.example.orderingsystem.Inventory to javafx.fxml;
+    exports com.example.orderingsystem.Home;
+    opens com.example.orderingsystem.Home to javafx.fxml;
+    exports com.example.orderingsystem.Database;
+    opens com.example.orderingsystem.Database to javafx.fxml;
+
+
+}
