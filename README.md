@@ -42,4 +42,5 @@ mvn clean javafx:run
 ## UPDATES
 - Inventory connection now works with auto deduction and creation of ingredients.
 - Added Packaging Table on Inventory Menu (Still lacking connection to Menu Creation and Recipe Addition)
+- Merged Inventory and Reservation Updates
   
