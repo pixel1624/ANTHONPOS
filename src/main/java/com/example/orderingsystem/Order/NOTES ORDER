@@ -1,0 +1,1332 @@
+package com.example.orderingsystem.Order;
+
+import com.example.orderingsystem.AddFood.FoodDAO;
+import com.example.orderingsystem.AddFood.MenuItem;
+import com.example.orderingsystem.Inventory.InventoryDAO;
+import com.example.orderingsystem.MenuManagement.Category;
+import com.example.orderingsystem.MenuManagement.CategoryDAO;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+
+import java.io.IOException;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+
+public class OrderController {
+
+    // Left panel
+    @FXML private VBox categoryContainer;
+
+    // Middle panel
+    @FXML private Label selectedCategoryLabel;
+    @FXML private FlowPane foodItemsPane;
+    @FXML private Label noFoodLabel;
+
+    // Right panel - Cart
+    @FXML private TableView<CartItem> cartTable;
+    @FXML private TableColumn<CartItem, String> cartNameCol;
+    @FXML private TableColumn<CartItem, Integer> cartQtyCol;
+    @FXML private TableColumn<CartItem, Double> cartPriceCol;
+    @FXML private TableColumn<CartItem, Double> cartSubtotalCol;
+    @FXML private Label totalLabel;
+    @FXML private Button clearCartBtn;
+    @FXML private Button placeOrderBtn;
+    @FXML private Button viewHistoryBtn;
+
+    // Customer name
+    @FXML private TextField customerNameField;
+
+    private final ObservableList<CartItem> cartItems = FXCollections.observableArrayList();
+    private Category currentCategory;
+
+    @FXML
+    public void initialize() {
+        setupCartTable();
+        loadCategories();
+        noFoodLabel.setVisible(true);
+        foodItemsPane.setVisible(false);
+    }
+
+    // ─────────────────────────────────────────────
+    // CATEGORY LOADING
+    // ─────────────────────────────────────────────
+
+    private void loadCategories() {
+        categoryContainer.getChildren().clear();
+        List<Category> categories = CategoryDAO.getAllCategories();
+
+        if (categories.isEmpty()) {
+            Label empty = new Label("No categories found.");
+            empty.setStyle("-fx-text-fill: #888; -fx-font-size: 13px;");
+            categoryContainer.getChildren().add(empty);
+            return;
+        }
+
+        for (Category c : categories) {
+            Button btn = createCategoryButton(c);
+            categoryContainer.getChildren().add(btn);
+        }
+    }
+
+    private Button createCategoryButton(Category c) {
+        Button btn = new Button(c.getName());
+        btn.setPrefWidth(180);
+        btn.setPrefHeight(45);
+        btn.setStyle("""
+                -fx-background-color: #ffffff;
+                -fx-border-color: #e0e0e0;
+                -fx-border-radius: 8;
+                -fx-background-radius: 8;
+                -fx-font-size: 14px;
+                -fx-cursor: hand;
+                -fx-text-fill: #333333;
+                """);
+
+        btn.setOnMouseEntered(e -> {
+            if (currentCategory == null || currentCategory.getId() != c.getId()) {
+                btn.setStyle("""
+                        -fx-background-color: #f0f4ff;
+                        -fx-border-color: #4a6cf7;
+                        -fx-border-radius: 8;
+                        -fx-background-radius: 8;
+                        -fx-font-size: 14px;
+                        -fx-cursor: hand;
+                        -fx-text-fill: #4a6cf7;
+                        """);
+            }
+        });
+
+        btn.setOnMouseExited(e -> {
+            if (currentCategory == null || currentCategory.getId() != c.getId()) {
+                btn.setStyle("""
+                        -fx-background-color: #ffffff;
+                        -fx-border-color: #e0e0e0;
+                        -fx-border-radius: 8;
+                        -fx-background-radius: 8;
+                        -fx-font-size: 14px;
+                        -fx-cursor: hand;
+                        -fx-text-fill: #333333;
+                        """);
+            }
+        });
+
+        btn.setOnAction(e -> {
+            currentCategory = c;
+            resetAllCategoryButtons();
+            btn.setStyle("""
+                    -fx-background-color: #4a6cf7;
+                    -fx-border-color: #4a6cf7;
+                    -fx-border-radius: 8;
+                    -fx-background-radius: 8;
+                    -fx-font-size: 14px;
+                    -fx-cursor: hand;
+                    -fx-text-fill: white;
+                    -fx-font-weight: bold;
+                    """);
+            loadFoodsForCategory(c);
+        });
+
+        return btn;
+    }
+
+    private void resetAllCategoryButtons() {
+        categoryContainer.getChildren().forEach(node -> {
+            if (node instanceof Button b) {
+                b.setStyle("""
+                        -fx-background-color: #ffffff;
+                        -fx-border-color: #e0e0e0;
+                        -fx-border-radius: 8;
+                        -fx-background-radius: 8;
+                        -fx-font-size: 14px;
+                        -fx-cursor: hand;
+                        -fx-text-fill: #333333;
+                        """);
+            }
+        });
+    }
+
+    // ─────────────────────────────────────────────
+    // FOOD ITEMS LOADING
+    // ─────────────────────────────────────────────
+
+    private void loadFoodsForCategory(Category category) {
+        selectedCategoryLabel.setText(category.getName());
+        foodItemsPane.getChildren().clear();
+
+        List<MenuItem> foods = FoodDAO.getFoodsByCategory(category.getId());
+
+        if (foods.isEmpty()) {
+            noFoodLabel.setText("No food items in this category.");
+            noFoodLabel.setVisible(true);
+            foodItemsPane.setVisible(false);
+            return;
+        }
+
+        noFoodLabel.setVisible(false);
+        foodItemsPane.setVisible(true);
+
+        for (MenuItem item : foods) {
+            VBox card = createFoodCard(item);
+            foodItemsPane.getChildren().add(card);
+        }
+    }
+
+    private VBox createFoodCard(MenuItem item) {
+        VBox card = new VBox(8);
+        card.setPrefWidth(150);
+        card.setPrefHeight(130);
+        card.setAlignment(Pos.CENTER);
+        card.setPadding(new Insets(12));
+        card.setStyle("""
+                -fx-background-color: #ffffff;
+                -fx-border-color: #e8e8e8;
+                -fx-border-radius: 12;
+                -fx-background-radius: 12;
+                -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 6, 0, 0, 2);
+                -fx-cursor: hand;
+                """);
+
+        Label nameLabel = new Label(item.getName());
+        nameLabel.setFont(Font.font("System", FontWeight.BOLD, 14));
+        nameLabel.setTextFill(Color.web("#222222"));
+        nameLabel.setWrapText(true);
+        nameLabel.setAlignment(Pos.CENTER);
+
+        // ← FIXED: was item.getPrice(), now uses getSellingPrice()
+        Label priceLabel = new Label(String.format("₱%.2f", item.getSellingPrice()));
+        priceLabel.setFont(Font.font("System", 13));
+        priceLabel.setTextFill(Color.web("#4a6cf7"));
+
+        Button addBtn = new Button("+ Add to Cart");
+        addBtn.setStyle("""
+                -fx-background-color: #4a6cf7;
+                -fx-text-fill: white;
+                -fx-font-size: 12px;
+                -fx-background-radius: 6;
+                -fx-cursor: hand;
+                -fx-padding: 5 10 5 10;
+                """);
+        addBtn.setOnAction(e -> addToCart(item));
+
+        card.setOnMouseEntered(e -> card.setStyle("""
+                -fx-background-color: #f5f7ff;
+                -fx-border-color: #4a6cf7;
+                -fx-border-radius: 12;
+                -fx-background-radius: 12;
+                -fx-effect: dropshadow(gaussian, rgba(74,108,247,0.2), 10, 0, 0, 3);
+                -fx-cursor: hand;
+                """));
+
+        card.setOnMouseExited(e -> card.setStyle("""
+                -fx-background-color: #ffffff;
+                -fx-border-color: #e8e8e8;
+                -fx-border-radius: 12;
+                -fx-background-radius: 12;
+                -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 6, 0, 0, 2);
+                -fx-cursor: hand;
+                """));
+
+        card.getChildren().addAll(nameLabel, priceLabel, addBtn);
+        return card;
+    }
+
+    // ─────────────────────────────────────────────
+    // CART LOGIC
+    // ─────────────────────────────────────────────
+
+    private void addToCart(MenuItem item) {
+        Optional<CartItem> existing = cartItems.stream()
+                .filter(ci -> ci.getId() == item.getId())
+                .findFirst();
+
+        if (existing.isPresent()) {
+            existing.get().setQuantity(existing.get().getQuantity() + 1);
+            cartTable.refresh();
+        } else {
+            cartItems.add(new CartItem(item));
+        }
+
+        updateTotal();
+    }
+
+    private void setupCartTable() {
+        cartTable.setItems(cartItems);
+        cartTable.setPlaceholder(new Label("Cart is empty"));
+
+        cartNameCol.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getName()));
+
+        cartQtyCol.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().getQuantity()).asObject());
+
+        cartQtyCol.setCellFactory(col -> new TableCell<>() {
+            private final Button minus = new Button("-");
+            private final Label qtyLabel = new Label();
+            private final Button plus = new Button("+");
+            private final HBox box = new HBox(6, minus, qtyLabel, plus);
+
+            {
+                box.setAlignment(Pos.CENTER);
+                String btnStyle = """
+                        -fx-background-color: #f0f0f0;
+                        -fx-font-weight: bold;
+                        -fx-background-radius: 4;
+                        -fx-min-width: 26;
+                        -fx-min-height: 26;
+                        -fx-cursor: hand;
+                        """;
+                minus.setStyle(btnStyle);
+                plus.setStyle(btnStyle);
+                qtyLabel.setMinWidth(24);
+                qtyLabel.setAlignment(Pos.CENTER);
+
+                minus.setOnAction(e -> {
+                    CartItem item = getTableView().getItems().get(getIndex());
+                    if (item.getQuantity() > 1) {
+                        item.setQuantity(item.getQuantity() - 1);
+                    } else {
+                        cartItems.remove(item);
+                    }
+                    getTableView().refresh();
+                    updateTotal();
+                });
+
+                plus.setOnAction(e -> {
+                    CartItem item = getTableView().getItems().get(getIndex());
+                    item.setQuantity(item.getQuantity() + 1);
+                    getTableView().refresh();
+                    updateTotal();
+                });
+            }
+
+            @Override
+            protected void updateItem(Integer qty, boolean empty) {
+                super.updateItem(qty, empty);
+                if (empty || qty == null) {
+                    setGraphic(null);
+                } else {
+                    qtyLabel.setText(String.valueOf(qty));
+                    setGraphic(box);
+                }
+            }
+        });
+
+        cartPriceCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getPrice()).asObject());
+        cartPriceCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Double price, boolean empty) {
+                super.updateItem(price, empty);
+                setText(empty || price == null ? null : String.format("₱%.2f", price));
+            }
+        });
+
+        cartSubtotalCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getSubtotal()).asObject());
+        cartSubtotalCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Double subtotal, boolean empty) {
+                super.updateItem(subtotal, empty);
+                setText(empty || subtotal == null ? null : String.format("₱%.2f", subtotal));
+            }
+        });
+    }
+
+    private void updateTotal() {
+        double total = cartItems.stream()
+                .mapToDouble(CartItem::getSubtotal)
+                .sum();
+        totalLabel.setText(String.format("Total:  ₱%.2f", total));
+    }
+
+    @FXML
+    private void handleClearCart() {
+        cartItems.clear();
+        updateTotal();
+    }
+
+    @FXML
+    private void handlePlaceOrder() {
+        if (cartItems.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Your cart is empty!").show();
+            return;
+        }
+
+        String customerName = customerNameField.getText().trim();
+        if (customerName.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Please enter the customer name before placing an order.").show();
+            return;
+        }
+
+        // ── Low-stock check ───────────────────────────────────────────────────────
+        List<String> menuItemNames = cartItems.stream()
+                .map(CartItem::getName)
+                .collect(java.util.stream.Collectors.toList());
+
+        try {
+            InventoryDAO inventoryDAO = new InventoryDAO();
+            List<String> lowStockIngredients =
+                    inventoryDAO.getLowStockIngredientsForMenuItems(menuItemNames);
+
+            if (!lowStockIngredients.isEmpty()) {
+                StringBuilder warning = new StringBuilder(
+                        "⚠️  The following ingredient(s) in this order are running LOW on stock:\n\n");
+                lowStockIngredients.forEach(name -> warning.append("  • ").append(name).append("\n"));
+                warning.append("\nYou can still place the order, but please restock soon.");
+
+                Alert lowStockAlert = new Alert(Alert.AlertType.WARNING);
+                lowStockAlert.setTitle("Low Stock Warning");
+                lowStockAlert.setHeaderText("Some ingredients are low on stock!");
+                lowStockAlert.setContentText(warning.toString());
+                lowStockAlert.showAndWait();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            // Non-fatal: proceed with order even if stock check fails
+        }
+        // ─────────────────────────────────────────────────────────────────────────
+
+        StringBuilder summary = new StringBuilder("Order Summary:\n\n");
+        summary.append("Customer: ").append(customerName).append("\n\n");
+        cartItems.forEach(ci ->
+                summary.append(String.format("%-20s x%d  ₱%.2f%n",
+                        ci.getName(), ci.getQuantity(), ci.getSubtotal()))
+        );
+
+        double total = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+        summary.append(String.format("%n%-20s       ₱%.2f", "TOTAL:", total));
+
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Confirm Order");
+        confirm.setHeaderText("Place this order?");
+        confirm.setContentText(summary.toString());
+
+        confirm.showAndWait().ifPresent(response -> {
+            if (response == ButtonType.OK) {
+
+                // Step 1: Save the order (orders + order_details tables)
+                int orderId = OrderDAO.saveOrder(cartItems, total, customerName);
+
+                if (orderId > 0) {
+
+                    // Clear cart
+                    cartItems.clear();
+                    updateTotal();
+                    customerNameField.clear();
+
+                    // Success dialog
+                    Alert success = new Alert(Alert.AlertType.INFORMATION);
+                    success.setTitle("Success");
+                    success.setHeaderText("Order Placed!");
+                    success.setContentText("Order #" + orderId + " for " + customerName +
+                            " has been placed.\n\nTotal: ₱" + String.format("%.2f", total) +
+                            "\n\nInventory will be deducted when the order is marked Complete.");
+                    success.showAndWait();
+
+                } else {
+                    new Alert(Alert.AlertType.ERROR, "Failed to save order. Please try again.").show();
+                }
+            }
+        });
+    }
+
+
+    @FXML
+    private void handlePrintReceipt() {
+        if (cartItems.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to print.").show();
+            return;
+        }
+
+        String customerName = customerNameField.getText().trim();
+        if (customerName.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Please enter the customer name before printing.").show();
+            return;
+        }
+
+        double total = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+        String receiptText = buildReceiptText(customerName, total);
+
+        javafx.scene.text.Text printText = new javafx.scene.text.Text(receiptText);
+        printText.setFont(Font.font("Monospace", 12));
+
+        VBox printNode = new VBox(printText);
+        printNode.setPadding(new Insets(20));
+
+        javafx.print.Printer printer = javafx.print.Printer.getDefaultPrinter();
+        if (printer == null) {
+            new Alert(Alert.AlertType.ERROR, "No printer found on this system.").show();
+            return;
+        }
+
+        javafx.print.PrinterJob job = javafx.print.PrinterJob.createPrinterJob();
+        if (job == null) {
+            new Alert(Alert.AlertType.ERROR, "Could not create a print job.").show();
+            return;
+        }
+
+        Stage stage = (Stage) customerNameField.getScene().getWindow();
+        boolean proceed = job.showPrintDialog(stage);
+
+        if (proceed) {
+            javafx.print.PageLayout pageLayout = job.getJobSettings().getPageLayout();
+            double pageWidth = pageLayout.getPrintableWidth();
+
+            printNode.setMaxWidth(pageWidth);
+            printNode.setPrefWidth(pageWidth);
+            printNode.applyCss();
+            printNode.layout();
+
+            boolean printed = job.printPage(printNode);
+            if (printed) {
+                job.endJob();
+                Alert success = new Alert(Alert.AlertType.INFORMATION);
+                success.setTitle("Printed");
+                success.setHeaderText(null);
+                success.setContentText("Receipt sent to printer successfully!");
+                success.showAndWait();
+            } else {
+                new Alert(Alert.AlertType.ERROR, "Printing failed. Please try again.").show();
+            }
+        }
+    }
+
+    private String buildReceiptText(String customerName, double total) {
+        StringBuilder sb = new StringBuilder();
+        String line  = "================================\n";
+        String dline = "--------------------------------\n";
+
+        sb.append(line);
+        sb.append("                ZNK             \n");
+        sb.append("              Receipt            \n");
+        sb.append(line);
+        sb.append(String.format("Customer : %s%n", customerName));
+        sb.append(String.format("Date     : %s%n",
+                java.time.LocalDateTime.now()
+                        .format(DateTimeFormatter.ofPattern("MMM dd, yyyy  HH:mm"))));
+        sb.append(dline);
+        sb.append(String.format("%-18s %4s  %8s%n", "Item", "Qty", "Subtotal"));
+        sb.append(dline);
+
+        for (CartItem item : cartItems) {
+            sb.append(String.format("%-18s x%-3d  ₱%7.2f%n",
+                    item.getName(), item.getQuantity(), item.getSubtotal()));
+        }
+
+        sb.append(dline);
+        sb.append(String.format("%-18s       ₱%7.2f%n", "TOTAL:", total));
+        sb.append(line);
+        sb.append("      Thank you for dining!     \n");
+        sb.append("       Please come again :)     \n");
+        sb.append(line);
+
+        return sb.toString();
+    }
+
+    @FXML
+    private void handleViewHistory() {
+        try {
+            FXMLLoader loader = new FXMLLoader();
+            String fxmlPath = "/com/example/orderingsystem/Ordering/OrderHistory.fxml";
+            loader.setLocation(getClass().getResource(fxmlPath));
+            Parent root = loader.load();
+
+            Stage stage = new Stage();
+            stage.setTitle("Order History & Transaction Records");
+            stage.initModality(Modality.APPLICATION_MODAL);
+            stage.setScene(new Scene(root, 900, 600));
+            stage.setResizable(true);
+            stage.showAndWait();
+        } catch (IOException e) {
+            e.printStackTrace();
+            new Alert(Alert.AlertType.ERROR,
+                    "Failed to open Order History.\n\nError: " + e.getMessage()).show();
+        }
+    }
+}
+
+
+package com.example.orderingsystem.Order;
+
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
+
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.List;
+
+public class OrderHistoryController {
+
+    // Orders table
+    @FXML private TableView<Order> ordersTable;
+    @FXML private TableColumn<Order, Integer> orderIdCol;
+    @FXML private TableColumn<Order, String>  orderCustomerCol;
+    @FXML private TableColumn<Order, String>  orderDateCol;
+    @FXML private TableColumn<Order, Double>  orderTotalCol;
+    @FXML private TableColumn<Order, String>  orderStatusCol;
+    @FXML private TableColumn<Order, Void>    orderActionsCol;
+
+    // Details table
+    @FXML private TableView<OrderDetail> detailsTable;
+    @FXML private TableColumn<OrderDetail, String>  detailNameCol;
+    @FXML private TableColumn<OrderDetail, Integer> detailQtyCol;
+    @FXML private TableColumn<OrderDetail, Double>  detailPriceCol;
+    @FXML private TableColumn<OrderDetail, Double>  detailSubtotalCol;
+
+    @FXML private Label selectedOrderLabel;
+
+    private final ObservableList<Order>       orders  = FXCollections.observableArrayList();
+    private final ObservableList<OrderDetail> details = FXCollections.observableArrayList();
+
+    private static final DateTimeFormatter FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    @FXML
+    public void initialize() {
+        setupOrdersTable();
+        setupDetailsTable();
+        loadAllOrders();
+
+        ordersTable.getSelectionModel().selectedItemProperty().addListener(
+                (obs, oldVal, newVal) -> {
+                    if (newVal != null) loadOrderDetails(newVal);
+                }
+        );
+    }
+
+    // ─────────────────────────────────────────────
+    // ORDERS TABLE  (top table — holds Order rows)
+    // ─────────────────────────────────────────────
+    private void setupOrdersTable() {
+        ordersTable.setItems(orders);
+        ordersTable.setPlaceholder(new Label("No orders found."));
+
+        orderIdCol.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().getId()).asObject());
+
+        orderCustomerCol.setCellValueFactory(data ->
+                new SimpleStringProperty(
+                        data.getValue().getCustomerName() == null ? ""
+                                : data.getValue().getCustomerName()));
+
+        orderDateCol.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getOrderDate().format(FORMATTER)));
+
+        orderTotalCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getTotalAmount()).asObject());
+        orderTotalCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Double total, boolean empty) {
+                super.updateItem(total, empty);
+                setText(empty || total == null ? null : String.format("$%.2f", total));
+            }
+        });
+
+        orderStatusCol.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getStatus()));
+        orderStatusCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String status, boolean empty) {
+                super.updateItem(status, empty);
+                if (empty || status == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(status);
+                    switch (status) {
+                        case "Completed" -> setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
+                        case "Cancelled" -> setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold;");
+                        default          -> setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
+                    }
+                }
+            }
+        });
+
+        orderActionsCol.setCellFactory(col -> new TableCell<>() {
+            private final Button completeBtn = new Button("Complete");
+            private final Button cancelBtn   = new Button("Cancel");
+            private final Button deleteBtn   = new Button("Delete");
+            private final HBox   box         = new HBox(6, completeBtn, cancelBtn, deleteBtn);
+
+            {
+                box.setAlignment(Pos.CENTER);
+                completeBtn.setStyle("""
+                        -fx-background-color: #22c55e;
+                        -fx-text-fill: white; -fx-font-size: 11px;
+                        -fx-background-radius: 4; -fx-cursor: hand;
+                        """);
+                cancelBtn.setStyle("""
+                        -fx-background-color: #f59e0b;
+                        -fx-text-fill: white; -fx-font-size: 11px;
+                        -fx-background-radius: 4; -fx-cursor: hand;
+                        """);
+                deleteBtn.setStyle("""
+                        -fx-background-color: #ef4444;
+                        -fx-text-fill: white; -fx-font-size: 11px;
+                        -fx-background-radius: 4; -fx-cursor: hand;
+                        """);
+
+                completeBtn.setOnAction(e -> {
+                    Order order = getTableView().getItems().get(getIndex());
+                    if ("Completed".equals(order.getStatus())) return; // guard: don't deduct twice
+
+                    System.out.println("[COMPLETE] Button pressed for order ID: " + order.getId());
+
+                    OrderDAO.updateOrderStatus(order.getId(), "Completed");
+                    System.out.println("[COMPLETE] Status updated to Completed");
+
+                    // Deduct inventory
+                    System.out.println("[COMPLETE] Calling deductInventoryByOrderId...");
+                    OrderDAO.deductInventoryByOrderId(order.getId());
+                    System.out.println("[COMPLETE] deductInventoryByOrderId finished");
+
+                    // Check for low-stock ingredients after deduction
+                    List<String> lowStock = OrderDAO.getLowStockWarningsByOrderId(order.getId());
+
+                    order.setStatus("Completed");
+                    getTableView().refresh();
+
+                    if (!lowStock.isEmpty()) {
+                        StringBuilder warn = new StringBuilder(
+                                "The following ingredients are running low:\n\n");
+                        for (String name : lowStock) {
+                            warn.append("  ⚠  ").append(name).append("\n");
+                        }
+                        warn.append("\nPlease restock before the next order.");
+
+                        Alert lowAlert = new Alert(Alert.AlertType.WARNING);
+                        lowAlert.setTitle("Low Stock Warning");
+                        lowAlert.setHeaderText("Stock alert for " + lowStock.size() + " ingredient(s)");
+                        lowAlert.setContentText(warn.toString());
+                        lowAlert.getDialogPane().setMinWidth(420);
+                        lowAlert.show();
+                    }
+                });
+
+                cancelBtn.setOnAction(e -> {
+                    Order order = getTableView().getItems().get(getIndex());
+                    OrderDAO.updateOrderStatus(order.getId(), "Cancelled");
+                    order.setStatus("Cancelled");
+                    getTableView().refresh();
+                });
+
+                deleteBtn.setOnAction(e -> {
+                    Order order = getTableView().getItems().get(getIndex());
+                    Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                            "Delete Order #" + order.getId() + "?",
+                            ButtonType.YES, ButtonType.NO);
+                    confirm.showAndWait().ifPresent(r -> {
+                        if (r == ButtonType.YES) {
+                            OrderDAO.deleteOrder(order.getId());
+                            orders.remove(order);
+                            details.clear();
+                            selectedOrderLabel.setText("Select an order to view details");
+                        }
+                    });
+                });
+            }
+
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty ? null : box);
+            }
+        });
+    }
+
+    // ─────────────────────────────────────────────
+    // DETAILS TABLE  (bottom table — holds OrderDetail rows)
+    // ─────────────────────────────────────────────
+    private void setupDetailsTable() {
+        detailsTable.setItems(details);
+        detailsTable.setPlaceholder(new Label("Select an order to view its items."));
+
+        detailNameCol.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getFoodName()));
+
+        detailQtyCol.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().getQuantity()).asObject());
+
+        detailPriceCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getPrice()).asObject());
+        detailPriceCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Double price, boolean empty) {
+                super.updateItem(price, empty);
+                setText(empty || price == null ? null : String.format("$%.2f", price));
+            }
+        });
+
+        detailSubtotalCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getSubtotal()).asObject());
+        detailSubtotalCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Double subtotal, boolean empty) {
+                super.updateItem(subtotal, empty);
+                setText(empty || subtotal == null ? null : String.format("$%.2f", subtotal));
+            }
+        });
+    }
+
+    private void loadAllOrders() {
+        orders.setAll(OrderDAO.getAllOrders());
+    }
+
+    private void loadOrderDetails(Order order) {
+        selectedOrderLabel.setText(
+                "Items for Order #" + order.getId() +
+                        "  |  Customer: " + (order.getCustomerName() == null ? "N/A" : order.getCustomerName()) +
+                        "  |  " + order.getOrderDate().format(FORMATTER) +
+                        "  |  Total: $" + String.format("%.2f", order.getTotalAmount()));
+
+        List<OrderDetail> orderDetails = OrderDAO.getOrderDetails(order.getId());
+        details.setAll(orderDetails);
+    }
+
+    @FXML
+    private void handleRefresh() {
+        loadAllOrders();
+        details.clear();
+        selectedOrderLabel.setText("Select an order to view details");
+    }
+}
+
+package com.example.orderingsystem.Order;
+
+import com.example.orderingsystem.AddFood.MenuItem;
+import javafx.beans.property.*;
+
+public class CartItem {
+
+    private final MenuItem menuItem;
+    private final IntegerProperty quantity = new SimpleIntegerProperty(1);
+    private final DoubleProperty subtotal = new SimpleDoubleProperty();
+
+    public CartItem(MenuItem menuItem) {
+        this.menuItem = menuItem;
+        subtotal.bind(quantity.multiply(menuItem.getSellingPrice()));
+    }
+
+    public MenuItem getMenuItem() { return menuItem; }
+
+    public int getQuantity() { return quantity.get(); }
+    public IntegerProperty quantityProperty() { return quantity; }
+    public void setQuantity(int q) { quantity.set(q); }
+
+    public double getSubtotal() { return subtotal.get(); }
+    public DoubleProperty subtotalProperty() { return subtotal; }
+
+    public String getName() { return menuItem.getName(); }
+    public double getPrice() { return menuItem.getSellingPrice(); }
+    public int getId() { return menuItem.getId(); }
+}
+
+package com.example.orderingsystem.Order;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+public class Order {
+
+    private int id;
+    private String customerName;
+    private LocalDateTime orderDate;
+    private double totalAmount;
+    private String status;
+    private List<OrderDetail> orderDetails;
+
+    public Order(int id, String customerName, LocalDateTime orderDate, double totalAmount, String status) {
+        this.id = id;
+        this.customerName = customerName;
+        this.orderDate = orderDate;
+        this.totalAmount = totalAmount;
+        this.status = status;
+    }
+
+    public int getId() { return id; }
+    public String getCustomerName() { return customerName; }
+    public LocalDateTime getOrderDate() { return orderDate; }
+    public double getTotalAmount() { return totalAmount; }
+    public String getStatus() { return status; }
+    public List<OrderDetail> getOrderDetails() { return orderDetails; }
+
+    public void setStatus(String status) { this.status = status; }
+}
+
+package com.example.orderingsystem.Order;
+
+import com.example.orderingsystem.Database.DatabaseConnection;
+import javafx.collections.ObservableList;
+
+import java.sql.*;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+public class OrderDAO {
+
+    // ── SAVE ORDER ────────────────────────────────────────────────────────────
+    /**
+     * Saves the order header + order details in a transaction.
+     * Returns the new order ID, or -1 on failure.
+     * Stock deduction is handled separately when the order is marked Complete.
+     */
+    public static int saveOrder(ObservableList<CartItem> cartItems, double totalAmount, String customerName) {
+        String orderSql  = "INSERT INTO orders(customer_name, order_date, total_amount, status) VALUES(?, ?, ?, ?)";
+        String detailSql = "INSERT INTO order_details(order_id, food_id, food_name, quantity, price, subtotal) VALUES (?, ?, ?, ?, ?, ?)";
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+
+            // 1. Insert order header
+            int orderId;
+            try (PreparedStatement stmt = conn.prepareStatement(orderSql, Statement.RETURN_GENERATED_KEYS)) {
+                stmt.setString(1, customerName);
+                stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+                stmt.setDouble(3, totalAmount);
+                stmt.setString(4, "Pending");
+                stmt.executeUpdate();
+
+                ResultSet rs = stmt.getGeneratedKeys();
+                if (rs.next()) {
+                    orderId = rs.getInt(1);
+                } else {
+                    conn.rollback();
+                    return -1;
+                }
+            }
+
+            // 2. Insert order details
+            try (PreparedStatement stmt = conn.prepareStatement(detailSql)) {
+                for (CartItem item : cartItems) {
+                    stmt.setInt(1, orderId);
+                    stmt.setInt(2, item.getId());
+                    stmt.setString(3, item.getName());
+                    stmt.setInt(4, item.getQuantity());
+                    stmt.setDouble(5, item.getPrice());
+                    stmt.setDouble(6, item.getSubtotal());
+                    stmt.addBatch();
+                }
+                stmt.executeBatch();
+            }
+
+            conn.commit();
+            return orderId;
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return -1;
+        }
+    }
+
+    // ── DEDUCT INVENTORY BY ORDER ID (called on Complete) ────────────────────
+    /**
+     * Called when the user presses "Complete" on the Orders Monitor.
+     *
+     * Joins entirely by INTEGER IDs — no text matching:
+     *   order_details.food_id = menu_ingredients.food_id
+     *   menu_ingredients.inventory_id = inventory.id
+     *
+     * This means spelling differences or capitalisation can NEVER cause
+     * a silent failure — either the foreign key exists or it doesn't.
+     */
+    public static void deductInventoryByOrderId(int orderId) {
+        String selectSql =
+            "SELECT od.quantity        AS order_qty, " +
+            "       mi.inventory_id, " +
+            "       mi.quantity_required " +
+            "FROM order_details od " +
+            "JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
+            "WHERE od.order_id = ?";
+
+        String deductSql =
+            "UPDATE inventory " +
+            "SET quantity = GREATEST(0, quantity - ?) " +
+            "WHERE id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement selectStmt = conn.prepareStatement(selectSql);
+             PreparedStatement deductStmt = conn.prepareStatement(deductSql)) {
+
+            System.out.println("[DEDUCT] Connected to DB, querying ingredients for order " + orderId);
+            selectStmt.setInt(1, orderId);
+            ResultSet rs = selectStmt.executeQuery();
+
+            int rowCount = 0;
+            while (rs.next()) {
+                rowCount++;
+                int    orderQty         = rs.getInt("order_qty");
+                int    inventoryId      = rs.getInt("inventory_id");
+                double quantityRequired = rs.getDouble("quantity_required");
+                double totalDeduct      = quantityRequired * orderQty;
+
+                System.out.println("[DEDUCT] Row " + rowCount + ": inventory_id=" + inventoryId
+                        + " qty_required=" + quantityRequired
+                        + " order_qty=" + orderQty
+                        + " total_deduct=" + totalDeduct);
+
+                deductStmt.setDouble(1, totalDeduct);
+                deductStmt.setInt(2, inventoryId);
+                deductStmt.addBatch();
+            }
+
+            System.out.println("[DEDUCT] Total ingredient rows found: " + rowCount);
+
+            if (rowCount == 0) {
+                System.out.println("[DEDUCT] WARNING: No rows matched — nothing was deducted!");
+            } else {
+                int[] results = deductStmt.executeBatch();
+                System.out.println("[DEDUCT] Batch executed. Rows updated: " + results.length);
+                for (int i = 0; i < results.length; i++) {
+                    System.out.println("[DEDUCT]   batch[" + i + "] = " + results[i]);
+                }
+            }
+
+        } catch (Exception e) {
+            System.out.println("[DEDUCT] EXCEPTION: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    // ── LOW STOCK WARNINGS BY ORDER ID ───────────────────────────────────────
+    /**
+     * Returns names of ingredients that are at or below their low_stock_threshold
+     * after an order is completed. Joins by integer IDs only.
+     */
+    public static List<String> getLowStockWarningsByOrderId(int orderId) {
+        List<String> warnings = new ArrayList<>();
+
+        String sql =
+            "SELECT DISTINCT i.ingredient_name " +
+            "FROM inventory i " +
+            "JOIN menu_ingredients mi ON mi.inventory_id = i.id " +
+            "JOIN order_details od    ON od.food_id = mi.food_id " +
+            "WHERE od.order_id = ? " +
+            "  AND i.quantity <= i.low_stock_threshold";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, orderId);
+            ResultSet rs = stmt.executeQuery();
+            while (rs.next()) {
+                warnings.add(rs.getString("ingredient_name"));
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return warnings;
+    }
+
+    // ── GET ALL ORDERS ────────────────────────────────────────────────────────
+    public static List<Order> getAllOrders() {
+        List<Order> orders = new ArrayList<>();
+        String sql = "SELECT * FROM orders ORDER BY order_date DESC";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+
+            while (rs.next()) {
+                orders.add(new Order(
+                        rs.getInt("id"),
+                        rs.getString("customer_name"),
+                        rs.getTimestamp("order_date").toLocalDateTime(),
+                        rs.getDouble("total_amount"),
+                        rs.getString("status")
+                ));
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return orders;
+    }
+
+    // ── GET ORDER DETAILS ─────────────────────────────────────────────────────
+    public static List<OrderDetail> getOrderDetails(int orderId) {
+        List<OrderDetail> details = new ArrayList<>();
+        String sql = "SELECT * FROM order_details WHERE order_id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, orderId);
+            ResultSet rs = stmt.executeQuery();
+
+            while (rs.next()) {
+                details.add(new OrderDetail(
+                        orderId,
+                        rs.getInt("food_id"),
+                        rs.getString("food_name"),
+                        rs.getInt("quantity"),
+                        rs.getDouble("price")
+                ));
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return details;
+    }
+
+    // ── UPDATE STATUS ─────────────────────────────────────────────────────────
+    public static void updateOrderStatus(int orderId, String status) {
+        String sql = "UPDATE orders SET status = ? WHERE id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, status);
+            stmt.setInt(2, orderId);
+            stmt.executeUpdate();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    // ── DELETE ORDER ──────────────────────────────────────────────────────────
+    public static void deleteOrder(int orderId) {
+        String sql = "DELETE FROM orders WHERE id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, orderId);
+            stmt.executeUpdate();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+}
+
+
+package com.example.orderingsystem.Order;
+
+public class OrderDetail {
+
+    private int id;
+    private int orderId;
+    private int foodId;
+    private String foodName;
+    private int quantity;
+    private double price;
+    private double subtotal;
+
+    public OrderDetail(int orderId, int foodId, String foodName, int quantity, double price) {
+        this.orderId = orderId;
+        this.foodId = foodId;
+        this.foodName = foodName;
+        this.quantity = quantity;
+        this.price = price;
+        this.subtotal = quantity * price;
+    }
+
+    public int getId() { return id; }
+    public int getOrderId() { return orderId; }
+    public int getFoodId() { return foodId; }
+    public String getFoodName() { return foodName; }
+    public int getQuantity() { return quantity; }
+    public double getPrice() { return price; }
+    public double getSubtotal() { return subtotal; }
+}
+
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.example.orderingsystem.Order.OrderController"
+            prefWidth="1100" prefHeight="700"
+            style="-fx-background-color: #f4f6fb;">
+
+    <!-- TOP BAR -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="16"
+              style="-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 1 0;">
+            <padding><Insets top="14" right="20" bottom="14" left="20"/></padding>
+
+            <Label text="Place Order"
+                   style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <Button fx:id="viewHistoryBtn" text="View Order History"
+                    onAction="#handleViewHistory"
+                    style="-fx-background-color: #1a1a2e;
+                           -fx-text-fill: white;
+                           -fx-font-size: 13px;
+                           -fx-background-radius: 10;
+                           -fx-cursor: hand;
+                           -fx-padding: 8 18;"/>
+
+            <Button fx:id="printReceiptBtn"
+                    text="🖨 Print Receipt"
+                    onAction="#handlePrintReceipt"
+                    style="-fx-background-color: #111827;
+                           -fx-text-fill: white;
+                           -fx-font-weight: bold;
+                           -fx-background-radius: 8;
+                           -fx-cursor: hand;
+                           -fx-padding: 8 16;"/>
+        </HBox>
+    </top>
+
+    <center>
+        <HBox spacing="0" BorderPane.alignment="CENTER">
+
+            <!-- LEFT: Category Panel -->
+            <VBox spacing="10" minWidth="210" maxWidth="210"
+                  style="-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; -fx-border-width: 0 1 0 0;">
+                <padding><Insets top="16" right="12" bottom="16" left="12"/></padding>
+
+                <Label text="Categories"
+                       style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+
+                <Separator/>
+
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                            style="-fx-background-color: transparent; -fx-padding: 0;">
+                    <VBox fx:id="categoryContainer" spacing="6"/>
+                </ScrollPane>
+            </VBox>
+
+            <!-- MIDDLE: Food Items Panel -->
+            <VBox spacing="10" HBox.hgrow="ALWAYS"
+                  style="-fx-background-color: #f4f6fb;">
+                <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="Menu /"
+                           style="-fx-text-fill: #9ca3af; -fx-font-size: 14px;"/>
+
+                    <Label fx:id="selectedCategoryLabel" text="Select a Category"
+                           style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;"/>
+                </HBox>
+
+                <Separator/>
+
+                <StackPane VBox.vgrow="ALWAYS">
+
+                    <Label fx:id="noFoodLabel"
+                           text="Please select a category to view items."
+                           style="-fx-text-fill: #6b7280; -fx-font-size: 14px;"
+                           visible="true"/>
+
+                    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                                style="-fx-background-color: transparent;">
+
+                        <FlowPane fx:id="foodItemsPane" hgap="16" vgap="16"
+                                  visible="false"
+                                  style="-fx-background-color: transparent;">
+                            <padding><Insets top="6" right="6" bottom="6" left="6"/></padding>
+                        </FlowPane>
+
+                    </ScrollPane>
+                </StackPane>
+            </VBox>
+
+            <!-- RIGHT: Cart Panel -->
+            <VBox spacing="10" minWidth="360" maxWidth="380"
+                  style="-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 0 1;">
+                <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+
+                <Label text="Your Cart"
+                       style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+
+                <!-- CUSTOMER NAME INPUT -->
+                <HBox alignment="CENTER_LEFT" spacing="8">
+                    <Label text="Customer Name:"
+                           style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                    <TextField fx:id="customerNameField"
+                               promptText="Enter customer name..."
+                               HBox.hgrow="ALWAYS"
+                               style="-fx-background-radius: 8;
+                                      -fx-border-color: #e5e7eb;
+                                      -fx-border-radius: 8;
+                                      -fx-padding: 6 10;
+                                      -fx-font-size: 13px;"/>
+                </HBox>
+
+                <Separator/>
+
+                <TableView fx:id="cartTable" VBox.vgrow="ALWAYS"
+                           style="-fx-font-size: 13px;">
+                    <columns>
+                        <TableColumn fx:id="cartNameCol" text="Item"/>
+                        <TableColumn fx:id="cartQtyCol" text="Qty"/>
+                        <TableColumn fx:id="cartPriceCol" text="Price"/>
+                        <TableColumn fx:id="cartSubtotalCol" text="Subtotal"/>
+                    </columns>
+                    <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                    </columnResizePolicy>
+                </TableView>
+
+                <Separator/>
+
+                <HBox alignment="CENTER_RIGHT">
+                    <Label fx:id="totalLabel" text="Total: $0.00"
+                           style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+                </HBox>
+
+                <HBox spacing="10" alignment="CENTER">
+                    <Button fx:id="clearCartBtn" text="Clear Cart"
+                            onAction="#handleClearCart"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                            style="-fx-background-color: #f3f4f6;
+                                   -fx-text-fill: #374151;
+                                   -fx-font-size: 13px;
+                                   -fx-background-radius: 10;
+                                   -fx-cursor: hand;
+                                   -fx-padding: 10 0;"/>
+
+                    <Button fx:id="placeOrderBtn" text="Place Order"
+                            onAction="#handlePlaceOrder"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                            style="-fx-background-color: linear-gradient(to right, #4a6cf7, #6c8cff);
+                                   -fx-text-fill: white;
+                                   -fx-font-size: 13px;
+                                   -fx-font-weight: bold;
+                                   -fx-background-radius: 10;
+                                   -fx-cursor: hand;
+                                   -fx-padding: 10 0;"/>
+                </HBox>
+            </VBox>
+        </HBox>
+    </center>
+</BorderPane>
+

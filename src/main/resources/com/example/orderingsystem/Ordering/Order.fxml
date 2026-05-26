@@ -69,7 +69,6 @@
                 <HBox alignment="CENTER_LEFT" spacing="10">
                     <Label text="Menu /"
                            style="-fx-text-fill: #9ca3af; -fx-font-size: 14px;"/>
-
                     <Label fx:id="selectedCategoryLabel" text="Select a Category"
                            style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;"/>
                 </HBox>
@@ -77,7 +76,6 @@
                 <Separator/>
 
                 <StackPane VBox.vgrow="ALWAYS">
-
                     <Label fx:id="noFoodLabel"
                            text="Please select a category to view items."
                            style="-fx-text-fill: #6b7280; -fx-font-size: 14px;"
@@ -85,31 +83,29 @@
 
                     <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
                                 style="-fx-background-color: transparent;">
-
                         <FlowPane fx:id="foodItemsPane" hgap="16" vgap="16"
                                   visible="false"
                                   style="-fx-background-color: transparent;">
                             <padding><Insets top="6" right="6" bottom="6" left="6"/></padding>
                         </FlowPane>
-
                     </ScrollPane>
                 </StackPane>
             </VBox>
 
             <!-- RIGHT: Cart Panel -->
-            <VBox spacing="10" minWidth="360" maxWidth="380"
+            <VBox spacing="8" minWidth="360" maxWidth="400"
                   style="-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 0 1;">
                 <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
 
                 <Label text="Your Cart"
                        style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
 
-                <!-- CUSTOMER NAME INPUT -->
+                <!-- CUSTOMER NAME -->
                 <HBox alignment="CENTER_LEFT" spacing="8">
-                    <Label text="Customer Name:"
+                    <Label text="Customer:"
                            style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #374151;"/>
                     <TextField fx:id="customerNameField"
-                               promptText="Enter customer name..."
+                               promptText="Enter customer name…"
                                HBox.hgrow="ALWAYS"
                                style="-fx-background-radius: 8;
                                       -fx-border-color: #e5e7eb;
@@ -118,14 +114,27 @@
                                       -fx-font-size: 13px;"/>
                 </HBox>
 
+                <!-- ORDER NOTES -->
+                <Label text="Order Notes:"
+                       style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                <TextArea fx:id="orderNotesField"
+                          promptText="e.g. less ice, no onions, extra spicy…"
+                          prefRowCount="2"
+                          wrapText="true"
+                          style="-fx-background-radius: 8;
+                                 -fx-border-color: #e5e7eb;
+                                 -fx-border-radius: 8;
+                                 -fx-font-size: 13px;"/>
+
                 <Separator/>
 
+                <!-- CART TABLE -->
                 <TableView fx:id="cartTable" VBox.vgrow="ALWAYS"
                            style="-fx-font-size: 13px;">
                     <columns>
-                        <TableColumn fx:id="cartNameCol" text="Item"/>
-                        <TableColumn fx:id="cartQtyCol" text="Qty"/>
-                        <TableColumn fx:id="cartPriceCol" text="Price"/>
+                        <TableColumn fx:id="cartNameCol"     text="Item"/>
+                        <TableColumn fx:id="cartQtyCol"      text="Qty"/>
+                        <TableColumn fx:id="cartPriceCol"    text="Price"/>
                         <TableColumn fx:id="cartSubtotalCol" text="Subtotal"/>
                     </columns>
                     <columnResizePolicy>
@@ -135,11 +144,56 @@
 
                 <Separator/>
 
+                <!-- TOTAL -->
                 <HBox alignment="CENTER_RIGHT">
-                    <Label fx:id="totalLabel" text="Total: $0.00"
+                    <Label fx:id="totalLabel" text="Total:  ₱0.00"
                            style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
                 </HBox>
 
+                <Separator/>
+
+                <!-- PAYMENT METHOD -->
+                <HBox alignment="CENTER_LEFT" spacing="8">
+                    <Label text="Payment:"
+                           style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                    <ChoiceBox fx:id="paymentMethodBox" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                </HBox>
+
+                <!-- CASH FIELDS -->
+                <HBox fx:id="cashBox" spacing="8" alignment="CENTER_LEFT"
+                      visible="false" managed="false">
+                    <Label text="Received (₱):"
+                           style="-fx-font-size: 13px; -fx-text-fill: #374151;"/>
+                    <TextField fx:id="cashReceivedField"
+                               promptText="0.00"
+                               HBox.hgrow="ALWAYS"
+                               style="-fx-background-radius: 8;
+                                      -fx-border-color: #e5e7eb;
+                                      -fx-border-radius: 8;
+                                      -fx-padding: 6 10;
+                                      -fx-font-size: 13px;"/>
+                </HBox>
+
+                <!-- CHANGE LABEL -->
+                <Label fx:id="changeLabel" text=""
+                       style="-fx-font-size: 13px; -fx-font-weight: bold;"/>
+
+                <!-- GCASH FIELDS -->
+                <HBox fx:id="gcashBox" spacing="8" alignment="CENTER_LEFT"
+                      visible="false" managed="false">
+                    <Label text="Ref No.:"
+                           style="-fx-font-size: 13px; -fx-text-fill: #374151;"/>
+                    <TextField fx:id="gcashRefField"
+                               promptText="GCash reference number"
+                               HBox.hgrow="ALWAYS"
+                               style="-fx-background-radius: 8;
+                                      -fx-border-color: #e5e7eb;
+                                      -fx-border-radius: 8;
+                                      -fx-padding: 6 10;
+                                      -fx-font-size: 13px;"/>
+                </HBox>
+
+                <!-- BUTTONS -->
                 <HBox spacing="10" alignment="CENTER">
                     <Button fx:id="clearCartBtn" text="Clear Cart"
                             onAction="#handleClearCart"
@@ -163,6 +217,7 @@
                                    -fx-padding: 10 0;"/>
                 </HBox>
             </VBox>
+
         </HBox>
     </center>
 </BorderPane>

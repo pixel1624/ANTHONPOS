@@ -11,25 +11,30 @@ import java.util.List;
 public class OrderDAO {
 
     // ── SAVE ORDER ────────────────────────────────────────────────────────────
-    /**
-     * Saves the order header + order details in a transaction.
-     * Returns the new order ID, or -1 on failure.
-     * Stock deduction is handled separately when the order is marked Complete.
-     */
-    public static int saveOrder(ObservableList<CartItem> cartItems, double totalAmount, String customerName) {
-        String orderSql  = "INSERT INTO orders(customer_name, order_date, total_amount, status) VALUES(?, ?, ?, ?)";
-        String detailSql = "INSERT INTO order_details(order_id, food_id, food_name, quantity, price, subtotal) VALUES (?, ?, ?, ?, ?, ?)";
+    public static int saveOrder(ObservableList<CartItem> cartItems, double totalAmount,
+                                String customerName, String notes,
+                                String paymentMethod, String paymentReference) {
+
+        String orderSql =
+                "INSERT INTO orders(customer_name, order_date, total_amount, status, " +
+                        "notes, payment_method, payment_reference) VALUES(?,?,?,?,?,?,?)";
+
+        String detailSql =
+                "INSERT INTO order_details(order_id, food_id, food_name, quantity, price, subtotal) " +
+                        "VALUES (?,?,?,?,?,?)";
 
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
 
-            // 1. Insert order header
             int orderId;
             try (PreparedStatement stmt = conn.prepareStatement(orderSql, Statement.RETURN_GENERATED_KEYS)) {
                 stmt.setString(1, customerName);
                 stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
                 stmt.setDouble(3, totalAmount);
                 stmt.setString(4, "Pending");
+                stmt.setString(5, (notes == null || notes.isEmpty()) ? null : notes);
+                stmt.setString(6, paymentMethod);
+                stmt.setString(7, (paymentReference == null || paymentReference.isEmpty()) ? null : paymentReference);
                 stmt.executeUpdate();
 
                 ResultSet rs = stmt.getGeneratedKeys();
@@ -41,7 +46,6 @@ public class OrderDAO {
                 }
             }
 
-            // 2. Insert order details
             try (PreparedStatement stmt = conn.prepareStatement(detailSql)) {
                 for (CartItem item : cartItems) {
                     stmt.setInt(1, orderId);
@@ -64,30 +68,20 @@ public class OrderDAO {
         }
     }
 
-    // ── DEDUCT INVENTORY BY ORDER ID (called on Complete) ────────────────────
-    /**
-     * Called when the user presses "Complete" on the Orders Monitor.
-     *
-     * Joins entirely by INTEGER IDs — no text matching:
-     *   order_details.food_id = menu_ingredients.food_id
-     *   menu_ingredients.inventory_id = inventory.id
-     *
-     * This means spelling differences or capitalisation can NEVER cause
-     * a silent failure — either the foreign key exists or it doesn't.
-     */
+    // ── DEDUCT INVENTORY BY ORDER ID ─────────────────────────────────────────
     public static void deductInventoryByOrderId(int orderId) {
         String selectSql =
-            "SELECT od.quantity        AS order_qty, " +
-            "       mi.inventory_id, " +
-            "       mi.quantity_required " +
-            "FROM order_details od " +
-            "JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
-            "WHERE od.order_id = ?";
+                "SELECT od.quantity AS order_qty, " +
+                        "       mi.inventory_id, " +
+                        "       mi.quantity_required " +
+                        "FROM order_details od " +
+                        "JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
+                        "WHERE od.order_id = ?";
 
         String deductSql =
-            "UPDATE inventory " +
-            "SET quantity = GREATEST(0, quantity - ?) " +
-            "WHERE id = ?";
+                "UPDATE inventory " +
+                        "SET quantity = GREATEST(0, quantity - ?) " +
+                        "WHERE id = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement selectStmt = conn.prepareStatement(selectSql);
@@ -105,10 +99,11 @@ public class OrderDAO {
                 double quantityRequired = rs.getDouble("quantity_required");
                 double totalDeduct      = quantityRequired * orderQty;
 
-                System.out.println("[DEDUCT] Row " + rowCount + ": inventory_id=" + inventoryId
-                        + " qty_required=" + quantityRequired
-                        + " order_qty=" + orderQty
-                        + " total_deduct=" + totalDeduct);
+                System.out.println("[DEDUCT] Row " + rowCount +
+                        ": inventory_id=" + inventoryId +
+                        " qty_required=" + quantityRequired +
+                        " order_qty=" + orderQty +
+                        " total_deduct=" + totalDeduct);
 
                 deductStmt.setDouble(1, totalDeduct);
                 deductStmt.setInt(2, inventoryId);
@@ -134,20 +129,16 @@ public class OrderDAO {
     }
 
     // ── LOW STOCK WARNINGS BY ORDER ID ───────────────────────────────────────
-    /**
-     * Returns names of ingredients that are at or below their low_stock_threshold
-     * after an order is completed. Joins by integer IDs only.
-     */
     public static List<String> getLowStockWarningsByOrderId(int orderId) {
         List<String> warnings = new ArrayList<>();
 
         String sql =
-            "SELECT DISTINCT i.ingredient_name " +
-            "FROM inventory i " +
-            "JOIN menu_ingredients mi ON mi.inventory_id = i.id " +
-            "JOIN order_details od    ON od.food_id = mi.food_id " +
-            "WHERE od.order_id = ? " +
-            "  AND i.quantity <= i.low_stock_threshold";
+                "SELECT DISTINCT i.ingredient_name " +
+                        "FROM inventory i " +
+                        "JOIN menu_ingredients mi ON mi.inventory_id = i.id " +
+                        "JOIN order_details od    ON od.food_id = mi.food_id " +
+                        "WHERE od.order_id = ? " +
+                        "  AND i.quantity <= i.low_stock_threshold";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {

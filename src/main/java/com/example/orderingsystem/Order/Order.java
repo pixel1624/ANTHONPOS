@@ -11,13 +11,20 @@ public class Order {
     private double totalAmount;
     private String status;
     private List<OrderDetail> orderDetails;
+    private String notes;
+    private String paymentMethod;
+    private String paymentReference;
 
-    public Order(int id, String customerName, LocalDateTime orderDate, double totalAmount, String status) {
+    public Order(int id, String customerName, LocalDateTime orderDate,
+                 double totalAmount, String status) {
         this.id = id;
         this.customerName = customerName;
         this.orderDate = orderDate;
         this.totalAmount = totalAmount;
         this.status = status;
+        this.notes = notes;
+        this.paymentMethod = paymentMethod;
+        this.paymentReference = paymentReference;
     }
 
     public int getId() { return id; }
@@ -26,6 +33,9 @@ public class Order {
     public double getTotalAmount() { return totalAmount; }
     public String getStatus() { return status; }
     public List<OrderDetail> getOrderDetails() { return orderDetails; }
+    public String getNotes() { return notes; }
+    public String getPaymentMethod() { return paymentMethod; }
+    public String getPaymentReference() { return paymentReference; }
 
     public void setStatus(String status) { this.status = status; }
 }
