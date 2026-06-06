@@ -373,16 +373,19 @@ public class HomeController {
         try (Connection conn = DatabaseConnection.getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
-
             while (rs.next()) {
                 list.add(new Order(
                         rs.getInt("id"),
                         rs.getString("customer_name"),
                         rs.getTimestamp("order_date").toLocalDateTime(),
                         rs.getDouble("total_amount"),
-                        rs.getString("status")
+                        rs.getString("status"),
+                        rs.getString("notes"),              // ADD THIS
+                        rs.getString("payment_method"),     // ADD THIS
+                        rs.getString("payment_reference")   // ADD THIS
                 ));
             }
+
         } catch (SQLException e) {
             e.printStackTrace();
         }

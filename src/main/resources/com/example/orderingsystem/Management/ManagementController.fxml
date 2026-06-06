@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17.0.12"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.example.orderingsystem.Management.ManagementController"
+            style="-fx-background-color: #0f0f1a;">
+
+    <!-- TOP BAR -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="12"
+              style="-fx-background-color: #1a1a2e;
+                     -fx-border-color: #2d2d4e;
+                     -fx-border-width: 0 0 1 0;">
+            <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+
+            <Label text="⚙"
+                   style="-fx-font-size: 22px; -fx-text-fill: #4a6cf7;"/>
+            <Label text="Management Console"
+                   style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="ADMIN PANEL"
+                   style="-fx-font-size: 10px; -fx-font-weight: bold;
+                          -fx-text-fill: #4a6cf7;
+                          -fx-background-color: rgba(74,108,247,0.15);
+                          -fx-background-radius: 4;
+                          -fx-border-color: #4a6cf7;
+                          -fx-border-radius: 4;
+                          -fx-border-width: 1;
+                          -fx-padding: 4 10;"/>
+        </HBox>
+    </top>
+
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE"
+                 style="-fx-background-color: #0f0f1a;
+                        -fx-tab-min-width: 180px;
+                        -fx-tab-max-width: 220px;">
+
+            <!-- ══ TAB 1: MENU MANAGEMENT ══ -->
+            <Tab text="📋  Menu Management">
+                <BorderPane style="-fx-background-color: #0f0f1a;">
+                    <top>
+                        <VBox style="-fx-background-color: #1a1a2e;
+                                     -fx-border-color: #2d2d4e;
+                                     -fx-border-width: 0 0 1 0;">
+                            <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+                            <Label text="Menu Categories"
+                                   style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                            <Label text="Double-click a category to manage its food items"
+                                   style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 10 0;"/>
+                            <HBox spacing="10" alignment="CENTER_LEFT">
+                                <Button text="＋  Add Category" onAction="#handleAddCategory"
+                                        style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                               -fx-font-size: 13px; -fx-font-weight: bold;
+                                               -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
+                                <Button text="✏  Rename" onAction="#handleRenameCategory"
+                                        style="-fx-background-color: #2d2d4e; -fx-text-fill: #f59e0b;
+                                               -fx-font-size: 13px; -fx-font-weight: bold;
+                                               -fx-background-radius: 8; -fx-border-color: #f59e0b;
+                                               -fx-border-width: 1; -fx-border-radius: 8;
+                                               -fx-cursor: hand; -fx-padding: 9 18;"/>
+                                <Button text="🗑  Delete" onAction="#handleDeleteCategory"
+                                        style="-fx-background-color: #2d2d4e; -fx-text-fill: #ef4444;
+                                               -fx-font-size: 13px; -fx-font-weight: bold;
+                                               -fx-background-radius: 8; -fx-border-color: #ef4444;
+                                               -fx-border-width: 1; -fx-border-radius: 8;
+                                               -fx-cursor: hand; -fx-padding: 9 18;"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="statusLabel"
+                                       style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
+                            </HBox>
+                        </VBox>
+                    </top>
+                    <center>
+                        <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20;">
+                            <ListView fx:id="categoryList" VBox.vgrow="ALWAYS"
+                                      style="-fx-background-color: #1a1a2e;
+                                             -fx-border-color: #2d2d4e;
+                                             -fx-border-radius: 10;
+                                             -fx-background-radius: 10;
+                                             -fx-font-size: 14px;
+                                             -fx-text-fill: #ffffff;
+                                             -fx-padding: 8;"/>
+                        </VBox>
+                    </center>
+                </BorderPane>
+            </Tab>
+
+            <!-- ══ TAB 2: ORDER HISTORY ══ -->
+            <Tab text="📦  Order History">
+                <BorderPane style="-fx-background-color: #0f0f1a;">
+                    <top>
+                        <VBox style="-fx-background-color: #1a1a2e;
+                                     -fx-border-color: #2d2d4e;
+                                     -fx-border-width: 0 0 1 0;">
+                            <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+                            <Label text="Transaction History"
+                                   style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                            <Label text="Full records including payment, received amount, and change"
+                                   style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 10 0;"/>
+                            <HBox spacing="10" alignment="CENTER_LEFT">
+                                <Button text="↻  Refresh" onAction="#handleRefresh"
+                                        style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                               -fx-font-size: 13px; -fx-font-weight: bold;
+                                               -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
+                            </HBox>
+                        </VBox>
+                    </top>
+
+                    <center>
+                        <VBox spacing="0" style="-fx-background-color: #0f0f1a;">
+
+                            <!-- Orders Table -->
+                            <VBox spacing="6" VBox.vgrow="ALWAYS"
+                                  style="-fx-background-color: #0f0f1a; -fx-padding: 16 20 10 20;">
+                                <Label text="All Orders"
+                                       style="-fx-font-size: 13px; -fx-font-weight: bold;
+                                              -fx-text-fill: #9ca3af; -fx-padding: 0 0 4 0;"/>
+                                <TableView fx:id="ordersTable" VBox.vgrow="ALWAYS"
+                                           style="-fx-background-color: #1a1a2e;
+                                                  -fx-border-color: #2d2d4e;
+                                                  -fx-border-radius: 10;
+                                                  -fx-background-radius: 10;
+                                                  -fx-font-size: 13px;">
+                                    <columns>
+                                        <TableColumn fx:id="orderIdCol"       text="#"          prefWidth="45"/>
+                                        <TableColumn fx:id="orderCustomerCol" text="Customer"   prefWidth="110"/>
+                                        <TableColumn fx:id="orderDateCol"     text="Date"       prefWidth="130"/>
+                                        <TableColumn fx:id="orderTotalCol"    text="Total"      prefWidth="80"/>
+                                        <TableColumn fx:id="orderPaymentCol"  text="Payment"    prefWidth="80"/>
+                                        <TableColumn fx:id="orderReceivedCol" text="Received"   prefWidth="90"/>
+                                        <TableColumn fx:id="orderChangeCol"   text="Change"     prefWidth="90"/>
+                                        <TableColumn fx:id="orderNotesCol"    text="Notes"      prefWidth="110"/>
+                                        <TableColumn fx:id="orderStatusCol"   text="Status"     prefWidth="80"/>
+                                        <TableColumn fx:id="orderActionsCol"  text="Actions"    prefWidth="200"/>
+                                    </columns>
+                                    <columnResizePolicy>
+                                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                                    </columnResizePolicy>
+                                </TableView>
+                            </VBox>
+
+                            <Separator style="-fx-background-color: #2d2d4e;"/>
+
+                            <!-- Details Table -->
+                            <VBox spacing="6" VBox.vgrow="ALWAYS"
+                                  style="-fx-background-color: #0f0f1a; -fx-padding: 10 20 16 20;">
+                                <Label fx:id="selectedOrderLabel"
+                                       text="Select an order above to view its items"
+                                       style="-fx-font-size: 13px; -fx-font-weight: bold;
+                                              -fx-text-fill: #4a6cf7; -fx-padding: 0 0 4 0;"/>
+                                <TableView fx:id="detailsTable" VBox.vgrow="ALWAYS"
+                                           style="-fx-background-color: #1a1a2e;
+                                                  -fx-border-color: #2d2d4e;
+                                                  -fx-border-radius: 10;
+                                                  -fx-background-radius: 10;
+                                                  -fx-font-size: 13px;">
+                                    <columns>
+                                        <TableColumn fx:id="detailNameCol"     text="Item"     prefWidth="200"/>
+                                        <TableColumn fx:id="detailQtyCol"      text="Qty"      prefWidth="70"/>
+                                        <TableColumn fx:id="detailPriceCol"    text="Price"    prefWidth="100"/>
+                                        <TableColumn fx:id="detailSubtotalCol" text="Subtotal" prefWidth="100"/>
+                                    </columns>
+                                    <columnResizePolicy>
+                                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                                    </columnResizePolicy>
+                                </TableView>
+                            </VBox>
+
+                        </VBox>
+                    </center>
+                </BorderPane>
+            </Tab>
+
+        </TabPane>
+    </center>
+
+</BorderPane>

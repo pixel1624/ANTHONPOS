@@ -9,8 +9,7 @@ import java.io.IOException;
 
 public class MainController {
 
-    @FXML
-    private BorderPane contentPane;
+    @FXML private BorderPane contentPane;
 
     @FXML
     public void initialize() {
@@ -28,54 +27,26 @@ public class MainController {
 
     @FXML
     public void loadHome() {
-        try {
-            loadPage("Home/Home.fxml");
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        try { loadPage("Home/Home.fxml"); } catch (IOException e) { e.printStackTrace(); }
     }
 
     @FXML
     public void loadOrder() {
-        try {
-            loadPage("Ordering/Order.fxml");
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        try { loadPage("Ordering/Order.fxml"); } catch (IOException e) { e.printStackTrace(); }
     }
 
     @FXML
     public void loadStocks() {
-        try {
-            loadPage("Inventory/Inventory.fxml");
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        try { loadPage("Inventory/Inventory.fxml"); } catch (IOException e) { e.printStackTrace(); }
     }
 
     @FXML
     public void loadReservation() {
-        try {
-            loadPage("Reservation/Reservation.fxml");
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        try { loadPage("Reservation/Reservation.fxml"); } catch (IOException e) { e.printStackTrace(); }
     }
 
     @FXML
-    public void loadSales() {
-        try {
-            loadPage("SalesReport/Sales Report.fxml");
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-    @FXML
-    public void loadMenuManagement() {
-        try {
-            loadPage("MenuManagement/MenuManagement.fxml");
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    public void loadManagement() {
+        try { loadPage("Management/ManagementController.fxml"); } catch (IOException e) { e.printStackTrace(); }
     }
 }

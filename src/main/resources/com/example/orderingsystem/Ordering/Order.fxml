@@ -13,22 +13,15 @@
     <!-- TOP BAR -->
     <top>
         <HBox alignment="CENTER_LEFT" spacing="16"
-              style="-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 1 0;">
+              style="-fx-background-color: #ffffff;
+                     -fx-border-color: #e5e7eb;
+                     -fx-border-width: 0 0 1 0;">
             <padding><Insets top="14" right="20" bottom="14" left="20"/></padding>
 
             <Label text="Place Order"
                    style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
 
             <Region HBox.hgrow="ALWAYS"/>
-
-            <Button fx:id="viewHistoryBtn" text="View Order History"
-                    onAction="#handleViewHistory"
-                    style="-fx-background-color: #1a1a2e;
-                           -fx-text-fill: white;
-                           -fx-font-size: 13px;
-                           -fx-background-radius: 10;
-                           -fx-cursor: hand;
-                           -fx-padding: 8 18;"/>
 
             <Button fx:id="printReceiptBtn"
                     text="🖨 Print Receipt"
@@ -47,12 +40,13 @@
 
             <!-- LEFT: Category Panel -->
             <VBox spacing="10" minWidth="210" maxWidth="210"
-                  style="-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; -fx-border-width: 0 1 0 0;">
+                  style="-fx-background-color: #ffffff;
+                         -fx-border-color: #e5e7eb;
+                         -fx-border-width: 0 1 0 0;">
                 <padding><Insets top="16" right="12" bottom="16" left="12"/></padding>
 
                 <Label text="Categories"
                        style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
-
                 <Separator/>
 
                 <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
@@ -72,7 +66,6 @@
                     <Label fx:id="selectedCategoryLabel" text="Select a Category"
                            style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;"/>
                 </HBox>
-
                 <Separator/>
 
                 <StackPane VBox.vgrow="ALWAYS">
@@ -94,7 +87,9 @@
 
             <!-- RIGHT: Cart Panel -->
             <VBox spacing="8" minWidth="360" maxWidth="400"
-                  style="-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 0 1;">
+                  style="-fx-background-color: #ffffff;
+                         -fx-border-color: #e5e7eb;
+                         -fx-border-width: 0 0 0 1;">
                 <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
 
                 <Label text="Your Cart"
@@ -119,8 +114,7 @@
                        style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #374151;"/>
                 <TextArea fx:id="orderNotesField"
                           promptText="e.g. less ice, no onions, extra spicy…"
-                          prefRowCount="2"
-                          wrapText="true"
+                          prefRowCount="2" wrapText="true"
                           style="-fx-background-radius: 8;
                                  -fx-border-color: #e5e7eb;
                                  -fx-border-radius: 8;
@@ -164,8 +158,7 @@
                       visible="false" managed="false">
                     <Label text="Received (₱):"
                            style="-fx-font-size: 13px; -fx-text-fill: #374151;"/>
-                    <TextField fx:id="cashReceivedField"
-                               promptText="0.00"
+                    <TextField fx:id="cashReceivedField" promptText="0.00"
                                HBox.hgrow="ALWAYS"
                                style="-fx-background-radius: 8;
                                       -fx-border-color: #e5e7eb;
@@ -174,7 +167,6 @@
                                       -fx-font-size: 13px;"/>
                 </HBox>
 
-                <!-- CHANGE LABEL -->
                 <Label fx:id="changeLabel" text=""
                        style="-fx-font-size: 13px; -fx-font-weight: bold;"/>
 

@@ -38,12 +38,8 @@ public class OrderDAO {
                 stmt.executeUpdate();
 
                 ResultSet rs = stmt.getGeneratedKeys();
-                if (rs.next()) {
-                    orderId = rs.getInt(1);
-                } else {
-                    conn.rollback();
-                    return -1;
-                }
+                if (rs.next()) orderId = rs.getInt(1);
+                else { conn.rollback(); return -1; }
             }
 
             try (PreparedStatement stmt = conn.prepareStatement(detailSql)) {
@@ -68,102 +64,18 @@ public class OrderDAO {
         }
     }
 
-    // ── DEDUCT INVENTORY BY ORDER ID ─────────────────────────────────────────
-    public static void deductInventoryByOrderId(int orderId) {
-        String selectSql =
-                "SELECT od.quantity AS order_qty, " +
-                        "       mi.inventory_id, " +
-                        "       mi.quantity_required " +
-                        "FROM order_details od " +
-                        "JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
-                        "WHERE od.order_id = ?";
-
-        String deductSql =
-                "UPDATE inventory " +
-                        "SET quantity = GREATEST(0, quantity - ?) " +
-                        "WHERE id = ?";
-
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement selectStmt = conn.prepareStatement(selectSql);
-             PreparedStatement deductStmt = conn.prepareStatement(deductSql)) {
-
-            System.out.println("[DEDUCT] Connected to DB, querying ingredients for order " + orderId);
-            selectStmt.setInt(1, orderId);
-            ResultSet rs = selectStmt.executeQuery();
-
-            int rowCount = 0;
-            while (rs.next()) {
-                rowCount++;
-                int    orderQty         = rs.getInt("order_qty");
-                int    inventoryId      = rs.getInt("inventory_id");
-                double quantityRequired = rs.getDouble("quantity_required");
-                double totalDeduct      = quantityRequired * orderQty;
-
-                System.out.println("[DEDUCT] Row " + rowCount +
-                        ": inventory_id=" + inventoryId +
-                        " qty_required=" + quantityRequired +
-                        " order_qty=" + orderQty +
-                        " total_deduct=" + totalDeduct);
-
-                deductStmt.setDouble(1, totalDeduct);
-                deductStmt.setInt(2, inventoryId);
-                deductStmt.addBatch();
-            }
-
-            System.out.println("[DEDUCT] Total ingredient rows found: " + rowCount);
-
-            if (rowCount == 0) {
-                System.out.println("[DEDUCT] WARNING: No rows matched — nothing was deducted!");
-            } else {
-                int[] results = deductStmt.executeBatch();
-                System.out.println("[DEDUCT] Batch executed. Rows updated: " + results.length);
-                for (int i = 0; i < results.length; i++) {
-                    System.out.println("[DEDUCT]   batch[" + i + "] = " + results[i]);
-                }
-            }
-
-        } catch (Exception e) {
-            System.out.println("[DEDUCT] EXCEPTION: " + e.getMessage());
-            e.printStackTrace();
-        }
-    }
-
-    // ── LOW STOCK WARNINGS BY ORDER ID ───────────────────────────────────────
-    public static List<String> getLowStockWarningsByOrderId(int orderId) {
-        List<String> warnings = new ArrayList<>();
-
-        String sql =
-                "SELECT DISTINCT i.ingredient_name " +
-                        "FROM inventory i " +
-                        "JOIN menu_ingredients mi ON mi.inventory_id = i.id " +
-                        "JOIN order_details od    ON od.food_id = mi.food_id " +
-                        "WHERE od.order_id = ? " +
-                        "  AND i.quantity <= i.low_stock_threshold";
-
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setInt(1, orderId);
-            ResultSet rs = stmt.executeQuery();
-            while (rs.next()) {
-                warnings.add(rs.getString("ingredient_name"));
-            }
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
-        return warnings;
-    }
-
-    // ── GET ALL ORDERS ────────────────────────────────────────────────────────
+    // ── GET ALL ORDERS — FIXED: now passes all 8 fields to Order constructor ──
     public static List<Order> getAllOrders() {
         List<Order> orders = new ArrayList<>();
-        String sql = "SELECT * FROM orders ORDER BY order_date DESC";
+        String sql =
+                "SELECT id, customer_name, order_date, total_amount, status, " +
+                        "       notes, payment_method, payment_reference " +
+                        "FROM orders " +
+                        "ORDER BY order_date DESC";
 
         try (Connection conn = DatabaseConnection.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
 
             while (rs.next()) {
                 orders.add(new Order(
@@ -171,7 +83,10 @@ public class OrderDAO {
                         rs.getString("customer_name"),
                         rs.getTimestamp("order_date").toLocalDateTime(),
                         rs.getDouble("total_amount"),
-                        rs.getString("status")
+                        rs.getString("status"),
+                        rs.getString("notes"),              // ← ADDED
+                        rs.getString("payment_method"),     // ← ADDED
+                        rs.getString("payment_reference")   // ← ADDED
                 ));
             }
 
@@ -192,7 +107,6 @@ public class OrderDAO {
 
             stmt.setInt(1, orderId);
             ResultSet rs = stmt.executeQuery();
-
             while (rs.next()) {
                 details.add(new OrderDetail(
                         orderId,
@@ -210,17 +124,73 @@ public class OrderDAO {
         return details;
     }
 
-    // ── UPDATE STATUS ─────────────────────────────────────────────────────────
-    public static void updateOrderStatus(int orderId, String status) {
-        String sql = "UPDATE orders SET status = ? WHERE id = ?";
+    // ── DEDUCT INVENTORY BY ORDER ID ─────────────────────────────────────────
+    public static void deductInventoryByOrderId(int orderId) {
+        String selectSql =
+                "SELECT od.quantity AS order_qty, mi.inventory_id, mi.quantity_required " +
+                        "FROM order_details od " +
+                        "JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
+                        "WHERE od.order_id = ?";
+
+        String deductSql =
+                "UPDATE inventory SET quantity = GREATEST(0, quantity - ?) WHERE id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement selectStmt = conn.prepareStatement(selectSql);
+             PreparedStatement deductStmt = conn.prepareStatement(deductSql)) {
+
+            selectStmt.setInt(1, orderId);
+            ResultSet rs = selectStmt.executeQuery();
+            int rowCount = 0;
+
+            while (rs.next()) {
+                rowCount++;
+                int    orderQty         = rs.getInt("order_qty");
+                int    inventoryId      = rs.getInt("inventory_id");
+                double quantityRequired = rs.getDouble("quantity_required");
+                double totalDeduct      = quantityRequired * orderQty;
+
+                deductStmt.setDouble(1, totalDeduct);
+                deductStmt.setInt(2, inventoryId);
+                deductStmt.addBatch();
+            }
+
+            if (rowCount > 0) deductStmt.executeBatch();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    // ── LOW STOCK WARNINGS BY ORDER ID ───────────────────────────────────────
+    public static List<String> getLowStockWarningsByOrderId(int orderId) {
+        List<String> warnings = new ArrayList<>();
+        String sql =
+                "SELECT DISTINCT i.ingredient_name FROM inventory i " +
+                        "JOIN menu_ingredients mi ON mi.inventory_id = i.id " +
+                        "JOIN order_details od    ON od.food_id = mi.food_id " +
+                        "WHERE od.order_id = ? AND i.quantity <= i.low_stock_threshold";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, orderId);
+            ResultSet rs = stmt.executeQuery();
+            while (rs.next()) warnings.add(rs.getString("ingredient_name"));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
+        return warnings;
+    }
+
+    // ── UPDATE STATUS ─────────────────────────────────────────────────────────
+    public static void updateOrderStatus(int orderId, String status) {
+        String sql = "UPDATE orders SET status = ? WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, status);
             stmt.setInt(2, orderId);
             stmt.executeUpdate();
-
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -229,13 +199,10 @@ public class OrderDAO {
     // ── DELETE ORDER ──────────────────────────────────────────────────────────
     public static void deleteOrder(int orderId) {
         String sql = "DELETE FROM orders WHERE id = ?";
-
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
-
             stmt.setInt(1, orderId);
             stmt.executeUpdate();
-
         } catch (Exception e) {
             e.printStackTrace();
         }

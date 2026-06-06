@@ -25,6 +25,8 @@ module com.example.orderingsystem {
     opens com.example.orderingsystem.Home to javafx.fxml;
     exports com.example.orderingsystem.Database;
     opens com.example.orderingsystem.Database to javafx.fxml;
+    exports com.example.orderingsystem.Management;
+    opens com.example.orderingsystem.Management to javafx.fxml;
 
 
 }
