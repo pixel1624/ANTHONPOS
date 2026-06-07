@@ -16,7 +16,6 @@
                      -fx-border-color: #2d2d4e;
                      -fx-border-width: 0 0 1 0;">
             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
-
             <Label text="⚙"
                    style="-fx-font-size: 22px; -fx-text-fill: #4a6cf7;"/>
             <Label text="Management Console"
@@ -110,11 +109,8 @@
                             </HBox>
                         </VBox>
                     </top>
-
                     <center>
                         <VBox spacing="0" style="-fx-background-color: #0f0f1a;">
-
-                            <!-- Orders Table -->
                             <VBox spacing="6" VBox.vgrow="ALWAYS"
                                   style="-fx-background-color: #0f0f1a; -fx-padding: 16 20 10 20;">
                                 <Label text="All Orders"
@@ -143,10 +139,7 @@
                                     </columnResizePolicy>
                                 </TableView>
                             </VBox>
-
                             <Separator style="-fx-background-color: #2d2d4e;"/>
-
-                            <!-- Details Table -->
                             <VBox spacing="6" VBox.vgrow="ALWAYS"
                                   style="-fx-background-color: #0f0f1a; -fx-padding: 10 20 16 20;">
                                 <Label fx:id="selectedOrderLabel"
@@ -170,7 +163,99 @@
                                     </columnResizePolicy>
                                 </TableView>
                             </VBox>
+                        </VBox>
+                    </center>
+                </BorderPane>
+            </Tab>
 
+            <!-- ══ TAB 3: RESERVATION HISTORY ══ -->
+            <Tab text="📅  Reservation History">
+                <BorderPane style="-fx-background-color: #0f0f1a;">
+                    <top>
+                        <VBox style="-fx-background-color: #1a1a2e;
+                                     -fx-border-color: #2d2d4e;
+                                     -fx-border-width: 0 0 1 0;">
+                            <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+                            <Label text="Reservation History"
+                                   style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                            <Label text="Completed and past reservations with full details"
+                                   style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 12 0;"/>
+                            <HBox spacing="10" alignment="CENTER_LEFT">
+                                <TextField fx:id="rhSearchName"
+                                           promptText="🔍  Search by customer name..."
+                                           prefHeight="36" prefWidth="220"
+                                           style="-fx-font-size: 13px;
+                                                  -fx-background-color: #0f0f1a;
+                                                  -fx-text-fill: #e2e8f0;
+                                                  -fx-prompt-text-fill: #4b5563;
+                                                  -fx-background-radius: 8;
+                                                  -fx-border-color: #2d2d4e;
+                                                  -fx-border-radius: 8;
+                                                  -fx-padding: 6 12;"/>
+                                <DatePicker fx:id="rhDatePicker"
+                                            promptText="Completed date"
+                                            prefHeight="36" prefWidth="170"
+                                            style="-fx-font-size: 13px;
+                                                   -fx-background-color: #0f0f1a;
+                                                   -fx-background-radius: 8;
+                                                   -fx-border-color: #2d2d4e;
+                                                   -fx-border-radius: 8;"/>
+                                <ComboBox fx:id="rhTypeFilter"
+                                          prefHeight="36" prefWidth="120"
+                                          style="-fx-font-size: 13px;
+                                                 -fx-background-color: #0f0f1a;
+                                                 -fx-background-radius: 8;
+                                                 -fx-border-color: #2d2d4e;
+                                                 -fx-border-radius: 8;"/>
+                                <Button text="🔍  Search" onAction="#handleResHistSearch"
+                                        prefHeight="36"
+                                        style="-fx-background-color: #4a6cf7;
+                                               -fx-text-fill: white;
+                                               -fx-font-size: 13px;
+                                               -fx-font-weight: bold;
+                                               -fx-background-radius: 8;
+                                               -fx-cursor: hand;
+                                               -fx-padding: 0 18;"/>
+                                <Button text="✕  Clear" onAction="#handleResHistClear"
+                                        prefHeight="36"
+                                        style="-fx-background-color: #2d2d4e;
+                                               -fx-text-fill: #9ca3af;
+                                               -fx-font-size: 13px;
+                                               -fx-background-radius: 8;
+                                               -fx-border-color: #3d3d5e;
+                                               -fx-border-width: 1;
+                                               -fx-border-radius: 8;
+                                               -fx-cursor: hand;
+                                               -fx-padding: 0 18;"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                            </HBox>
+                        </VBox>
+                    </top>
+                    <center>
+                        <VBox spacing="6" style="-fx-background-color: #0f0f1a; -fx-padding: 16 20;">
+                            <TableView fx:id="resHistTable" VBox.vgrow="ALWAYS"
+                                       style="-fx-background-color: #1a1a2e;
+                                              -fx-border-color: #2d2d4e;
+                                              -fx-border-radius: 10;
+                                              -fx-background-radius: 10;
+                                              -fx-font-size: 13px;">
+                                <columns>
+                                    <TableColumn fx:id="rhNameCol"      text="Client"          prefWidth="130"/>
+                                    <TableColumn fx:id="rhTypeCol"      text="Type"            prefWidth="70"/>
+                                    <TableColumn fx:id="rhDateCol"      text="Event Date"      prefWidth="140"/>
+                                    <TableColumn fx:id="rhPackageCol"   text="Package"         prefWidth="110"/>
+                                    <TableColumn fx:id="rhGuestsCol"    text="Guests"          prefWidth="60"/>
+                                    <TableColumn fx:id="rhAddressCol"   text="Address"         prefWidth="160"/>
+                                    <TableColumn fx:id="rhPaymentCol"   text="Payment"         prefWidth="80"/>
+                                    <TableColumn fx:id="rhPriceCol"     text="Price"           prefWidth="90"/>
+                                    <TableColumn fx:id="rhStatusCol"    text="Status"          prefWidth="85"/>
+                                    <TableColumn fx:id="rhCompletedCol" text="Completed Date"  prefWidth="110"/>
+                                    <TableColumn fx:id="rhNotesCol"     text="Notes"           prefWidth="150"/>
+                                </columns>
+                                <columnResizePolicy>
+                                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                                </columnResizePolicy>
+                            </TableView>
                         </VBox>
                     </center>
                 </BorderPane>
