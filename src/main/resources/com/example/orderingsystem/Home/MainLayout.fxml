@@ -4,7 +4,7 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
 
-<BorderPane xmlns="http://javafx.com/javafx/17.0.12"
+<BorderPane xmlns="http://javafx.com/javafx/17"
             xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.example.orderingsystem.MainController"
             style="-fx-background-color: #f4f6fb;">
@@ -21,31 +21,36 @@
                      -fx-border-color: #e5e7eb;
                      -fx-border-width: 1 0 0 0;">
 
-            <Button text="Home"
+            <Button fx:id="homeButton"
+                    text="Home"
                     onAction="#loadHome"
                     prefWidth="130" prefHeight="40"
                     style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
                            -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
 
-            <Button text="Orders"
+            <Button fx:id="ordersButton"
+                    text="Orders"
                     onAction="#loadOrder"
                     prefWidth="130" prefHeight="40"
                     style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
                            -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
 
-            <Button text="Inventory"
+            <Button fx:id="inventoryButton"
+                    text="Inventory"
                     onAction="#loadStocks"
                     prefWidth="130" prefHeight="40"
                     style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
                            -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
 
-            <Button text="Reservation"
+            <Button fx:id="reservationButton"
+                    text="Reservation"
                     onAction="#loadReservation"
                     prefWidth="130" prefHeight="40"
                     style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
                            -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
 
-            <Button text="Management"
+            <Button fx:id="managementButton"
+                    text="Management"
                     onAction="#loadManagement"
                     prefWidth="150" prefHeight="40"
                     style="-fx-background-color: #1a1a2e; -fx-text-fill: #ffffff;

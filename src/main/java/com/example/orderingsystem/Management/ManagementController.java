@@ -1,6 +1,7 @@
 package com.example.orderingsystem.Management;
 
 import com.example.orderingsystem.AddFood.FoodPageController;
+import com.example.orderingsystem.Auth.UserManagementController;
 import com.example.orderingsystem.Database.DatabaseConnection;
 import com.example.orderingsystem.MenuManagement.Category;
 import com.example.orderingsystem.MenuManagement.CategoryDAO;
@@ -16,10 +17,10 @@ import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
@@ -77,12 +78,13 @@ public class ManagementController {
     @FXML private DatePicker       rhDatePicker;
     @FXML private ComboBox<String> rhTypeFilter;
 
+    // ── User Management — fx:id="userManagement" → field name = userManagementController ──
+    @FXML private UserManagementController userManagementController;
+
     private final ObservableList<ResHistoryRow> resHistRows = FXCollections.observableArrayList();
 
     private static final DateTimeFormatter FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
-    // ─────────────────────────────────────────────────────────────────────────
 
     @FXML
     public void initialize() {
@@ -299,10 +301,8 @@ public class ManagementController {
                     order.setStatus("Completed");
                     getTableView().refresh();
                     if (!lowStock.isEmpty()) {
-                        StringBuilder warn = new StringBuilder(
-                                "The following ingredients are running low:\n\n");
+                        StringBuilder warn = new StringBuilder("The following ingredients are running low:\n\n");
                         for (String name : lowStock) warn.append("  - ").append(name).append("\n");
-                        warn.append("\nPlease restock before the next order.");
                         Alert a = new Alert(Alert.AlertType.WARNING);
                         a.setTitle("Low Stock Warning");
                         a.setHeaderText("Stock alert for " + lowStock.size() + " ingredient(s)");
@@ -383,7 +383,7 @@ public class ManagementController {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // RESERVATION HISTORY TAB
+    // RESERVATION HISTORY
     // ══════════════════════════════════════════════════════════════════════════
 
     private void setupResHistoryTable() {
@@ -391,7 +391,6 @@ public class ManagementController {
         resHistTable.setPlaceholder(new Label("No reservation history found."));
 
         rhNameCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().name));
-
         rhTypeCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().type));
         rhTypeCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
@@ -402,12 +401,10 @@ public class ManagementController {
                 setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
             }
         });
-
         rhDateCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().date));
         rhPackageCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().packageDisplay));
         rhGuestsCol.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().totalGuests).asObject());
         rhAddressCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().address));
-
         rhPaymentCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().paymentMethod));
         rhPaymentCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
@@ -418,7 +415,6 @@ public class ManagementController {
                 setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
             }
         });
-
         rhPriceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().price).asObject());
         rhPriceCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double v, boolean empty) {
@@ -428,7 +424,6 @@ public class ManagementController {
                 setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
             }
         });
-
         rhStatusCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().status));
         rhStatusCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
@@ -440,24 +435,20 @@ public class ManagementController {
                 setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
             }
         });
-
         rhCompletedCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().completedDate));
         rhCompletedCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
                 if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                setText(v);
-                setStyle("-fx-text-fill: #22c55e;");
+                setText(v); setStyle("-fx-text-fill: #22c55e;");
             }
         });
-
         rhNotesCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().notes));
         rhNotesCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
                 if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                setText(v);
-                setStyle("-fx-text-fill: #e2e8f0;");
+                setText(v); setStyle("-fx-text-fill: #e2e8f0;");
             }
         });
 
@@ -485,36 +476,23 @@ public class ManagementController {
         loadResHistory(null, null, null);
     }
 
-    // FIX 1: Table name lowercase, column names lowercase, ORDER BY id instead of rowid
     private void loadResHistory(String name, String date, String type) {
         resHistRows.clear();
-
-        // FIX 1: Use lowercase table name (PostgreSQL folds identifiers to lowercase)
-        // FIX 2: Use lowercase column references in WHERE clause
-        // FIX 3: ORDER BY id DESC — PostgreSQL has no rowid
-        StringBuilder sql = new StringBuilder(
-                "SELECT * FROM history_of_reservation WHERE 1=1");
-        if (name != null && !name.isEmpty())
-            sql.append(" AND LOWER(name_of_client) LIKE LOWER(?)");
-        if (date != null && !date.isEmpty())
-            sql.append(" AND completed_date = ?");
-        if (type != null && !type.isEmpty())
-            sql.append(" AND LOWER(type_of_reservation) = LOWER(?)");
-        sql.append(" ORDER BY id DESC");   // <-- FIX 3: was "rowid DESC" (SQLite only)
+        StringBuilder sql = new StringBuilder("SELECT * FROM history_of_reservation WHERE 1=1");
+        if (name != null && !name.isEmpty()) sql.append(" AND LOWER(name_of_client) LIKE LOWER(?)");
+        if (date != null && !date.isEmpty()) sql.append(" AND completed_date = ?");
+        if (type != null && !type.isEmpty()) sql.append(" AND LOWER(type_of_reservation) = LOWER(?)");
+        sql.append(" ORDER BY id DESC");
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql.toString())) {
-
             int idx = 1;
             if (name != null && !name.isEmpty()) stmt.setString(idx++, "%" + name + "%");
             if (date != null && !date.isEmpty()) stmt.setString(idx++, date);
             if (type != null && !type.isEmpty()) stmt.setString(idx++, type);
-
             ResultSet rs = stmt.executeQuery();
             while (rs.next()) {
                 ResHistoryRow row = new ResHistoryRow();
-
-                // FIX 4: All column names must be LOWERCASE to match PostgreSQL metadata
                 row.name          = nullToEmpty(rs.getString("name_of_client"));
                 row.type          = nullToEmpty(rs.getString("type_of_reservation"));
                 row.date          = nullToEmpty(rs.getString("date"));
@@ -525,23 +503,19 @@ public class ManagementController {
                 row.paymentMethod = nullToEmpty(rs.getString("payment_method"));
                 row.notes         = nullToEmpty(rs.getString("notes"));
                 row.completedDate = nullToEmpty(rs.getString("completed_date"));
-
                 String pkgName = rs.getString("package_name");
                 int    pkgNum  = rs.getInt("order_package");
                 row.packageDisplay = (pkgName != null && !pkgName.isBlank())
                         ? pkgName : (pkgNum > 0 ? "Package " + pkgNum : "—");
-
                 resHistRows.add(row);
             }
-
         } catch (SQLException e) {
-            // FIX 5: Print a more informative error so you can debug future issues
             System.err.println("[loadResHistory] SQL ERROR: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
-    // ── Parsing helpers ───────────────────────────────────────────────────────
+    // ── Helpers ───────────────────────────────────────────────────────────────
 
     private String parseReceived(String ref) {
         if (ref == null || ref.isBlank()) return "";
@@ -561,8 +535,6 @@ public class ManagementController {
         return "";
     }
 
-    // ── General helpers ───────────────────────────────────────────────────────
-
     private String nullToEmpty(String s) { return s == null ? "" : s; }
 
     private void setStatus(String message) {
@@ -576,8 +548,6 @@ public class ManagementController {
         alert.setContentText(message);
         alert.showAndWait();
     }
-
-    // ── Inner row class ───────────────────────────────────────────────────────
 
     public static class ResHistoryRow {
         public String name, type, date, packageDisplay, address,

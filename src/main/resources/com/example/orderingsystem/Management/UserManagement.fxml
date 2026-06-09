@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17.0.12"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.example.orderingsystem.Auth.UserManagementController"
+            style="-fx-background-color: #0f0f1a;">
+
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE"
+                 style="-fx-background-color: #0f0f1a;">
+
+            <!-- ══ TAB 1: PENDING USERS ══ -->
+            <Tab text="⏳  Pending Requests">
+                <BorderPane style="-fx-background-color: #0f0f1a;">
+                    <top>
+                        <VBox style="-fx-background-color: #1a1a2e;
+                                     -fx-border-color: #2d2d4e;
+                                     -fx-border-width: 0 0 1 0;">
+                            <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+                            <Label text="Access Requests"
+                                   style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                            <HBox spacing="10" alignment="CENTER_LEFT">
+                                <Label fx:id="pendingCountLabel"
+                                       text="0 pending"
+                                       style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="🔄  Refresh" onAction="#refresh"
+                                        style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                               -fx-font-size: 13px; -fx-font-weight: bold;
+                                               -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
+                            </HBox>
+                        </VBox>
+                    </top>
+                    <center>
+                        <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20;">
+                            <ScrollPane fitToWidth="true"
+                                        style="-fx-background-color: #0f0f1a;
+                                               -fx-border-color: transparent;">
+                                <VBox fx:id="pendingList"
+                                      spacing="10"
+                                      style="-fx-background-color: #0f0f1a;"/>
+                            </ScrollPane>
+                        </VBox>
+                    </center>
+                </BorderPane>
+            </Tab>
+
+            <!-- ══ TAB 2: APPROVED USERS ══ -->
+            <Tab text="✔  Approved Users">
+                <BorderPane style="-fx-background-color: #0f0f1a;">
+                    <top>
+                        <VBox style="-fx-background-color: #1a1a2e;
+                                     -fx-border-color: #2d2d4e;
+                                     -fx-border-width: 0 0 1 0;">
+                            <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+                            <Label text="System Users"
+                                   style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                            <HBox spacing="10" alignment="CENTER_LEFT">
+                                <Label fx:id="approvedCountLabel"
+                                       text="0 users"
+                                       style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="🔄  Refresh" onAction="#refresh"
+                                        style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                               -fx-font-size: 13px; -fx-font-weight: bold;
+                                               -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
+                            </HBox>
+                        </VBox>
+                    </top>
+                    <center>
+                        <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20;">
+                            <ScrollPane fitToWidth="true"
+                                        style="-fx-background-color: #0f0f1a;
+                                               -fx-border-color: transparent;">
+                                <VBox fx:id="approvedList"
+                                      spacing="10"
+                                      style="-fx-background-color: #0f0f1a;"/>
+                            </ScrollPane>
+                        </VBox>
+                    </center>
+                </BorderPane>
+            </Tab>
+
+        </TabPane>
+    </center>
+
+</BorderPane>

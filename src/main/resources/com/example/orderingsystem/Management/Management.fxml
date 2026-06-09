@@ -261,6 +261,12 @@
                 </BorderPane>
             </Tab>
 
+            <!-- ══ TAB 4: USER MANAGEMENT (ADMIN ONLY) ══ -->
+            <Tab text="👥  User Management">
+                <fx:include fx:id="userManagement"
+                            source="UserManagement.fxml"/>
+            </Tab>
+
         </TabPane>
     </center>
 
