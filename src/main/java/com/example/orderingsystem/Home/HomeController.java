@@ -251,7 +251,13 @@ public class HomeController {
                 sb.append("Status      : ").append(
                         rs.getString("STATUS_OF_ORDER") == null ? "Pending" : rs.getString("STATUS_OF_ORDER")).append("\n");
                 sb.append("Price       : ").append(
-                        rs.getDouble("PRICE") <= 0 ? "Not set" : "₱" + rs.getDouble("PRICE")).append("\n");
+                        rs.getDouble("PRICE") <= 0 ? "Not set" : "₱" + String.format("%,.2f", rs.getDouble("PRICE"))).append("\n");
+                // ── NEW: Payment Type info ──
+                String payType = rs.getString("PAYMENT_TYPE");
+                sb.append("Pay Type    : ").append(payType == null || payType.isEmpty() ? "Full" : payType).append("\n");
+                sb.append("Amount Paid : ₱").append(String.format("%,.2f", rs.getDouble("AMOUNT_PAID"))).append("\n");
+                double bal = rs.getDouble("BALANCE");
+                sb.append("Balance     : ").append(bal <= 0 ? "None" : "₱" + String.format("%,.2f", bal)).append("\n");
                 if ("Food".equals(type))
                     sb.append("Order       : ").append(
                             rs.getString("CUSTOM_ORDER") == null ? "N/A" : rs.getString("CUSTOM_ORDER")).append("\n");
@@ -268,7 +274,8 @@ public class HomeController {
 
                 VBox layout = new VBox(15, infoLabel, closeBtn);
                 layout.setStyle("-fx-padding: 20; -fx-alignment: center;");
-                infoStage.setScene(new Scene(layout, 420, 380));
+                // Increased height slightly for new payment fields
+                infoStage.setScene(new Scene(layout, 420, 430));
                 infoStage.showAndWait();
             }
         } catch (SQLException e) {
@@ -568,6 +575,17 @@ public class HomeController {
                 : "Cancelled".equals(r.status) ? "#dc2626" : "#d97706";
         status.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: " + statusColor + ";");
 
+        // ── NEW: Payment status label ──
+        String paymentType = (r.paymentType == null || r.paymentType.isEmpty()) ? "Full" : r.paymentType;
+        Label paymentLabel;
+        if ("Down".equals(paymentType) && r.balance > 0) {
+            paymentLabel = new Label("Balance: ₱" + String.format("%,.2f", r.balance) + " remaining");
+            paymentLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #d97706;");
+        } else {
+            paymentLabel = new Label("✅ Fully Paid");
+            paymentLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #16a34a;");
+        }
+
         HBox buttons = new HBox(6);
         buttons.setPadding(new javafx.geometry.Insets(4, 0, 0, 0));
 
@@ -596,7 +614,8 @@ public class HomeController {
         cancelBtn.setOnAction(e -> markAsCancelled(r, status, cancelBtn, completeBtn));
 
         buttons.getChildren().addAll(viewBtn, completeBtn, cancelBtn);
-        card.getChildren().addAll(typeLabel, name, date, pkg, address, status, buttons);
+        // ── paymentLabel added here ──
+        card.getChildren().addAll(typeLabel, name, date, pkg, address, status, paymentLabel, buttons);
         return card;
     }
 
@@ -605,6 +624,7 @@ public class HomeController {
         infoStage.initModality(Modality.APPLICATION_MODAL);
         infoStage.setTitle("Reservation Info");
 
+        String payType = (r.paymentType == null || r.paymentType.isEmpty()) ? "Full" : r.paymentType;
         String info =
                 "Name        : " + r.name + "\n" +
                         "Type        : " + (r.type == null ? "N/A" : r.type) + "\n" +
@@ -613,7 +633,10 @@ public class HomeController {
                         "Total Guests: " + r.totalGuests + "\n" +
                         "Address     : " + r.address + "\n" +
                         "Status      : " + (r.status == null || r.status.isEmpty() ? "Pending" : r.status) + "\n" +
-                        "Price       : " + (r.price <= 0 ? "Not set" : "₱" + r.price);
+                        "Price       : " + (r.price <= 0 ? "Not set" : "₱" + String.format("%,.2f", r.price)) + "\n" +
+                        "Pay Type    : " + payType + "\n" +
+                        "Amount Paid : ₱" + String.format("%,.2f", r.amountPaid) + "\n" +
+                        "Balance     : " + (r.balance <= 0 ? "None" : "₱" + String.format("%,.2f", r.balance));
 
         Label infoLabel = new Label(info);
         infoLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 13; -fx-padding: 20;");
@@ -623,7 +646,7 @@ public class HomeController {
 
         VBox layout = new VBox(15, infoLabel, closeBtn);
         layout.setStyle("-fx-padding: 20; -fx-alignment: center;");
-        infoStage.setScene(new Scene(layout, 350, 280));
+        infoStage.setScene(new Scene(layout, 350, 320));
         infoStage.showAndWait();
     }
 
@@ -713,6 +736,10 @@ public class HomeController {
                 r.address      = rs.getString("ADDRESS");
                 r.status       = rs.getString("STATUS_OF_ORDER");
                 r.price        = rs.getDouble("PRICE");
+                // ── NEW: read payment columns ──
+                r.paymentType  = rs.getString("PAYMENT_TYPE");
+                r.amountPaid   = rs.getDouble("AMOUNT_PAID");
+                r.balance      = rs.getDouble("BALANCE");
                 list.add(r);
             }
         } catch (SQLException e) {
@@ -727,5 +754,8 @@ public class HomeController {
         int orderPackage, totalGuests;
         double price;
         String paymentMethod, notes, contact, customOrder, completedDate, packageName;
+        // NEW:
+        String paymentType;
+        double amountPaid, balance;
     }
 }

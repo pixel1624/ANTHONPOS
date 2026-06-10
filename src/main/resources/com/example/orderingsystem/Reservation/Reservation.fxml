@@ -56,7 +56,27 @@
 
                         <TextField fx:id="eventGuestsField" prefHeight="44" promptText="Total Guests" style="-fx-font-size: 14px; -fx-background-radius: 10;                                           -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
 
-                        <ComboBox fx:id="eventPaymentComboBox" prefHeight="44" prefWidth="520" promptText="Payment Method" style="-fx-font-size: 14px; -fx-background-radius: 10;                                          -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                        <ComboBox fx:id="eventPaymentComboBox" prefHeight="44" prefWidth="520" promptText="Payment Method" managed="false" visible="false" style="-fx-font-size: 14px; -fx-background-radius: 10;                                          -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+
+                        <ComboBox fx:id="eventPaymentfullORdown" prefHeight="44" prefWidth="520"
+                                  promptText="Full or Down Payment"
+                                  managed="false" visible="false"
+                                  style="-fx-font-size: 14px; -fx-background-radius: 10;
+                 -fx-border-radius: 10; -fx-border-color: #e5e7eb;"
+                                  onAction="#handlePaymentTypeChanged" />
+
+                        <!-- Amount Paid field — only visible when Half/Down Payment is selected -->
+                        <TextField fx:id="eventAmountPaidField"
+                                   prefHeight="44"
+                                   promptText="Amount Paid (₱)"
+                                   managed="false" visible="false"
+                                   style="-fx-font-size: 14px; -fx-background-radius: 10;
+                  -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+
+                        <!-- Balance display label — only visible when Half/Down Payment is selected -->
+                        <Label fx:id="eventBalanceLabel"
+                               managed="false" visible="false"
+                               style="-fx-font-size: 13px; -fx-text-fill: #d97706; -fx-font-weight: bold;" />
 
                         <HBox alignment="CENTER_LEFT" spacing="8">
                             <TextField fx:id="eventPackageField" editable="false" prefHeight="44" promptText="Selected Package" style="-fx-font-size: 14px; -fx-background-radius: 10;                                               -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" HBox.hgrow="ALWAYS" />

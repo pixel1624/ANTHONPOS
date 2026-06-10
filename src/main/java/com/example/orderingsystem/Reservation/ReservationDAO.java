@@ -11,12 +11,13 @@ public class ReservationDAO {
     public boolean addReservation(String name, String contact, String type,
                                   String date, int orderPackage, int totalGuests,
                                   String address, String paymentMethod, String notes,
-                                  String packageName, double price, String customOrder) {
+                                  String packageName, double price, String customOrder,
+                                  String paymentType, double amountPaid, double balance) {
 
         String sql = "INSERT INTO Reservation (NAME_OF_CLIENT, CONTACT_NUMBER, TYPE_OF_RESERVATION, " +
                 "DATE, ORDER_PACKAGE, TOTAL_GUESTS, ADDRESS, PAYMENT_METHOD, NOTES, " +
-                "PACKAGE_NAME, PRICE, CUSTOM_ORDER) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                "PACKAGE_NAME, PRICE, CUSTOM_ORDER, PAYMENT_TYPE, AMOUNT_PAID, BALANCE) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -33,6 +34,9 @@ public class ReservationDAO {
             stmt.setString(10, packageName);
             stmt.setDouble(11, price);
             stmt.setString(12, customOrder);
+            stmt.setString(13, paymentType);
+            stmt.setDouble(14, amountPaid);
+            stmt.setDouble(15, balance);
 
             stmt.executeUpdate();
             return true;
