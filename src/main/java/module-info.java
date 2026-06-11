@@ -15,8 +15,6 @@ module com.example.orderingsystem {
 
     exports com.example.orderingsystem.AddFood;
     opens com.example.orderingsystem.AddFood to javafx.fxml;
-    exports com.example.orderingsystem.SalesReport;
-    opens com.example.orderingsystem.SalesReport to javafx.fxml;
     exports com.example.orderingsystem.Order;
     opens com.example.orderingsystem.Order to javafx.fxml;
     exports com.example.orderingsystem.Inventory;

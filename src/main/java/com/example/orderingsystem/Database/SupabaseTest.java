@@ -1,6 +1,4 @@
-package com.example.orderingsystem;
-
-import com.example.orderingsystem.Database.DatabaseConnection;
+package com.example.orderingsystem.Database;
 
 import java.sql.Connection;
 

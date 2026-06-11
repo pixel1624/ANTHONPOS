@@ -1,4 +1,4 @@
-package com.example.orderingsystem;
+package com.example.orderingsystem.Home;
 
 import com.example.orderingsystem.Auth.SessionManager;
 import javafx.fxml.FXML;
