@@ -1,7 +1,6 @@
 package com.example.orderingsystem.Auth;
 
 import com.example.orderingsystem.Auth.UserManagementService.ApprovedUser;
-import com.example.orderingsystem.Auth.UserManagementService.PendingUser;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -13,9 +12,7 @@ import java.util.Optional;
 
 public class UserManagementController {
 
-    @FXML private VBox pendingList;
-    @FXML private VBox approvedList;
-    @FXML private Label pendingCountLabel;
+    @FXML private VBox  approvedList;
     @FXML private Label approvedCountLabel;
 
     private final UserManagementService service = new UserManagementService();
@@ -27,118 +24,51 @@ public class UserManagementController {
 
     @FXML
     public void refresh() {
-        loadPending();
         loadApproved();
     }
 
-    // ── PENDING USERS ─────────────────────────────────────────────
+    // ── ADD USER ──────────────────────────────────────────────────
 
-    private void loadPending() {
-        pendingList.getChildren().clear();
-        List<PendingUser> list = service.getAllPendingUsers();
+    @FXML
+    private void handleAddUser() {
+        // Step 1: Email
+        TextInputDialog emailDialog = new TextInputDialog();
+        emailDialog.setTitle("Add User");
+        emailDialog.setHeaderText("Create a new user account");
+        emailDialog.setContentText("Email address:");
+        Optional<String> emailOpt = emailDialog.showAndWait();
+        if (emailOpt.isEmpty() || emailOpt.get().trim().isEmpty()) return;
+        String email = emailOpt.get().trim();
 
-        if (pendingCountLabel != null)
-            pendingCountLabel.setText(list.size() + " pending");
-
-        if (list.isEmpty()) {
-            Label empty = new Label("No pending access requests.");
-            empty.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 12px; -fx-padding: 10;");
-            pendingList.getChildren().add(empty);
-            return;
-        }
-
-        for (PendingUser user : list) {
-            pendingList.getChildren().add(buildPendingCard(user));
-        }
-    }
-
-    private HBox buildPendingCard(PendingUser user) {
-        HBox card = new HBox(10);
-        card.setAlignment(Pos.CENTER_LEFT);
-        card.setPadding(new Insets(10, 14, 10, 14));
-        card.setStyle(
-                "-fx-background-color: #1a1a2e;" +
-                        "-fx-border-color: #2d2d4e;" +
-                        "-fx-border-width: 1;" +
-                        "-fx-border-radius: 8;" +
-                        "-fx-background-radius: 8;");
-
-        Label emailLabel = new Label(user.email);
-        emailLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #e2e8f0; -fx-font-weight: bold;");
-        HBox.setHgrow(emailLabel, Priority.ALWAYS);
-
-        String dateDisplay = user.requestDate != null && user.requestDate.length() > 10
-                ? user.requestDate.substring(0, 10)
-                : (user.requestDate != null ? user.requestDate : "—");
-        Label dateLabel = new Label(dateDisplay);
-        dateLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #6b7280;");
-
-        Button approveBtn = new Button("✔ Approve");
-        approveBtn.setStyle(
-                "-fx-background-color: #22c55e; -fx-text-fill: white;" +
-                        "-fx-font-weight: bold; -fx-font-size: 11px;" +
-                        "-fx-background-radius: 6; -fx-cursor: hand; -fx-padding: 6 12;");
-        approveBtn.setOnAction(e -> handleApprove(user));
-
-        Button rejectBtn = new Button("✖ Reject");
-        rejectBtn.setStyle(
-                "-fx-background-color: #ef4444; -fx-text-fill: white;" +
-                        "-fx-font-weight: bold; -fx-font-size: 11px;" +
-                        "-fx-background-radius: 6; -fx-cursor: hand; -fx-padding: 6 12;");
-        rejectBtn.setOnAction(e -> handleReject(user));
-
-        card.getChildren().addAll(emailLabel, dateLabel, approveBtn, rejectBtn);
-        return card;
-    }
-
-    private void handleApprove(PendingUser user) {
-        // Ask for role
-        ChoiceDialog<String> roleDialog = new ChoiceDialog<>("regular", "regular", "admin");
-        roleDialog.setTitle("Assign Role");
-        roleDialog.setHeaderText("Approve: " + user.email);
-        roleDialog.setContentText("Select role:");
-        Optional<String> roleChoice = roleDialog.showAndWait();
-        if (roleChoice.isEmpty()) return;
-
-        String role = roleChoice.get();
-
-        // Ask for temporary password
+        // Step 2: Password
         TextInputDialog passDialog = new TextInputDialog();
         passDialog.setTitle("Set Password");
-        passDialog.setHeaderText("Set a temporary password for " + user.email);
+        passDialog.setHeaderText("Set password for " + email);
         passDialog.setContentText("Password:");
-        Optional<String> passChoice = passDialog.showAndWait();
-        if (passChoice.isEmpty() || passChoice.get().trim().isEmpty()) {
+        Optional<String> passOpt = passDialog.showAndWait();
+        if (passOpt.isEmpty() || passOpt.get().trim().isEmpty()) {
             showAlert(Alert.AlertType.WARNING, "Password cannot be empty.");
             return;
         }
+        String password = passOpt.get().trim();
 
-        String tempPassword = passChoice.get().trim();
-        boolean ok = service.approveUser(user.email, role, tempPassword);
+        // Step 3: Role
+        ChoiceDialog<String> roleDialog = new ChoiceDialog<>("regular", "regular", "admin");
+        roleDialog.setTitle("Assign Role");
+        roleDialog.setHeaderText("Select role for " + email);
+        roleDialog.setContentText("Role:");
+        Optional<String> roleOpt = roleDialog.showAndWait();
+        if (roleOpt.isEmpty()) return;
+        String role = roleOpt.get();
 
+        boolean ok = service.addUser(email, password, role);
         if (ok) {
             showAlert(Alert.AlertType.INFORMATION,
-                    user.email + " approved as " + role + ".\nTemporary password: " + tempPassword);
+                    "User added successfully!\n\nEmail: " + email + "\nRole: " + role);
             refresh();
         } else {
-            showAlert(Alert.AlertType.ERROR, "Failed to approve user.");
-        }
-    }
-
-    private void handleReject(PendingUser user) {
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Reject User");
-        confirm.setHeaderText("Reject " + user.email + "?");
-        confirm.setContentText("This will permanently remove their access request.");
-        Optional<ButtonType> result = confirm.showAndWait();
-        if (result.isPresent() && result.get() == ButtonType.OK) {
-            boolean ok = service.rejectUser(user.email);
-            if (ok) {
-                showAlert(Alert.AlertType.INFORMATION, user.email + " has been rejected.");
-                refresh();
-            } else {
-                showAlert(Alert.AlertType.ERROR, "Failed to reject user.");
-            }
+            showAlert(Alert.AlertType.ERROR,
+                    "Failed to add user. The email may already exist.");
         }
     }
 
@@ -152,7 +82,7 @@ public class UserManagementController {
             approvedCountLabel.setText(list.size() + " users");
 
         if (list.isEmpty()) {
-            Label empty = new Label("No approved users yet.");
+            Label empty = new Label("No users yet. Use the Add User button to create one.");
             empty.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 12px; -fx-padding: 10;");
             approvedList.getChildren().add(empty);
             return;
@@ -191,7 +121,6 @@ public class UserManagementController {
         Label dateLabel = new Label("Joined: " + dateDisplay);
         dateLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #6b7280;");
 
-        // Protect the super admin account from changes
         boolean isSuperAdmin = "lizardoethan@gmail.com".equalsIgnoreCase(user.email);
 
         Button changeRoleBtn = new Button("Change Role");
@@ -232,7 +161,7 @@ public class UserManagementController {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
         confirm.setTitle("Remove User");
         confirm.setHeaderText("Remove " + user.email + "?");
-        confirm.setContentText("This will delete their account. They will need to request access again.");
+        confirm.setContentText("This will delete their account permanently.");
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             boolean ok = service.deleteUser(user.id);
