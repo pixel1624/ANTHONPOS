@@ -146,44 +146,6 @@
 
                 <Separator/>
 
-                <!-- PAYMENT METHOD -->
-                <HBox alignment="CENTER_LEFT" spacing="8">
-                    <Label text="Payment:"
-                           style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #374151;"/>
-                    <ChoiceBox fx:id="paymentMethodBox" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                </HBox>
-
-                <!-- CASH FIELDS -->
-                <HBox fx:id="cashBox" spacing="8" alignment="CENTER_LEFT"
-                      visible="false" managed="false">
-                    <Label text="Received (₱):"
-                           style="-fx-font-size: 13px; -fx-text-fill: #374151;"/>
-                    <TextField fx:id="cashReceivedField" promptText="0.00"
-                               HBox.hgrow="ALWAYS"
-                               style="-fx-background-radius: 8;
-                                      -fx-border-color: #e5e7eb;
-                                      -fx-border-radius: 8;
-                                      -fx-padding: 6 10;
-                                      -fx-font-size: 13px;"/>
-                </HBox>
-
-                <Label fx:id="changeLabel" text=""
-                       style="-fx-font-size: 13px; -fx-font-weight: bold;"/>
-
-                <!-- GCASH FIELDS -->
-                <HBox fx:id="gcashBox" spacing="8" alignment="CENTER_LEFT"
-                      visible="false" managed="false">
-                    <Label text="Ref No.:"
-                           style="-fx-font-size: 13px; -fx-text-fill: #374151;"/>
-                    <TextField fx:id="gcashRefField"
-                               promptText="GCash reference number"
-                               HBox.hgrow="ALWAYS"
-                               style="-fx-background-radius: 8;
-                                      -fx-border-color: #e5e7eb;
-                                      -fx-border-radius: 8;
-                                      -fx-padding: 6 10;
-                                      -fx-font-size: 13px;"/>
-                </HBox>
 
                 <!-- BUTTONS -->
                 <HBox spacing="10" alignment="CENTER">

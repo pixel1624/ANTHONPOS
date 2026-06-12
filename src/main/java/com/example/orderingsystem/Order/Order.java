@@ -12,21 +12,15 @@ public class Order {
     private String status;
     private List<OrderDetail> orderDetails;
     private String notes;
-    private String paymentMethod;
-    private String paymentReference;
 
-    // ── FIXED: constructor now accepts and properly assigns all 8 fields ──
     public Order(int id, String customerName, LocalDateTime orderDate,
-                 double totalAmount, String status,
-                 String notes, String paymentMethod, String paymentReference) {
-        this.id               = id;
-        this.customerName     = customerName;
-        this.orderDate        = orderDate;
-        this.totalAmount      = totalAmount;
-        this.status           = status;
-        this.notes            = notes;
-        this.paymentMethod    = paymentMethod;
-        this.paymentReference = paymentReference;
+                 double totalAmount, String status, String notes) {
+        this.id           = id;
+        this.customerName = customerName;
+        this.orderDate    = orderDate;
+        this.totalAmount  = totalAmount;
+        this.status       = status;
+        this.notes        = notes;
     }
 
     public int getId()                         { return id; }
@@ -36,11 +30,7 @@ public class Order {
     public String getStatus()                  { return status; }
     public List<OrderDetail> getOrderDetails() { return orderDetails; }
     public String getNotes()                   { return notes; }
-    public String getPaymentMethod()           { return paymentMethod; }
-    public String getPaymentReference()        { return paymentReference; }
 
-    public void setStatus(String status)               { this.status = status; }
-    public void setNotes(String notes)                 { this.notes = notes; }
-    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
-    public void setPaymentReference(String ref)        { this.paymentReference = ref; }
+    public void setStatus(String status) { this.status = status; }
+    public void setNotes(String notes)   { this.notes = notes; }
 }

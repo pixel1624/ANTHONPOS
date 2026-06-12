@@ -12,12 +12,11 @@ public class OrderDAO {
 
     // ── SAVE ORDER ────────────────────────────────────────────────────────────
     public static int saveOrder(ObservableList<CartItem> cartItems, double totalAmount,
-                                String customerName, String notes,
-                                String paymentMethod, String paymentReference) {
+                                String customerName, String notes) {
 
         String orderSql =
-                "INSERT INTO orders(customer_name, order_date, total_amount, status, " +
-                        "notes, payment_method, payment_reference) VALUES(?,?,?,?,?,?,?)";
+                "INSERT INTO orders(customer_name, order_date, total_amount, status, notes) " +
+                        "VALUES(?,?,?,?,?)";
 
         String detailSql =
                 "INSERT INTO order_details(order_id, food_id, food_name, quantity, price, subtotal) " +
@@ -33,8 +32,6 @@ public class OrderDAO {
                 stmt.setDouble(3, totalAmount);
                 stmt.setString(4, "Pending");
                 stmt.setString(5, (notes == null || notes.isEmpty()) ? null : notes);
-                stmt.setString(6, paymentMethod);
-                stmt.setString(7, (paymentReference == null || paymentReference.isEmpty()) ? null : paymentReference);
                 stmt.executeUpdate();
 
                 ResultSet rs = stmt.getGeneratedKeys();
@@ -64,12 +61,11 @@ public class OrderDAO {
         }
     }
 
-    // ── GET ALL ORDERS — FIXED: now passes all 8 fields to Order constructor ──
+    // ── GET ALL ORDERS ────────────────────────────────────────────────────────
     public static List<Order> getAllOrders() {
         List<Order> orders = new ArrayList<>();
         String sql =
-                "SELECT id, customer_name, order_date, total_amount, status, " +
-                        "       notes, payment_method, payment_reference " +
+                "SELECT id, customer_name, order_date, total_amount, status, notes " +
                         "FROM orders " +
                         "ORDER BY order_date DESC";
 
@@ -84,9 +80,7 @@ public class OrderDAO {
                         rs.getTimestamp("order_date").toLocalDateTime(),
                         rs.getDouble("total_amount"),
                         rs.getString("status"),
-                        rs.getString("notes"),              // ← ADDED
-                        rs.getString("payment_method"),     // ← ADDED
-                        rs.getString("payment_reference")   // ← ADDED
+                        rs.getString("notes")
                 ));
             }
 

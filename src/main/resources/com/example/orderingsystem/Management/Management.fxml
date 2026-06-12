@@ -123,16 +123,13 @@
                                                   -fx-background-radius: 10;
                                                   -fx-font-size: 13px;">
                                     <columns>
-                                        <TableColumn fx:id="orderIdCol"       text="#"          prefWidth="45"/>
-                                        <TableColumn fx:id="orderCustomerCol" text="Customer"   prefWidth="110"/>
-                                        <TableColumn fx:id="orderDateCol"     text="Date"       prefWidth="130"/>
-                                        <TableColumn fx:id="orderTotalCol"    text="Total"      prefWidth="80"/>
-                                        <TableColumn fx:id="orderPaymentCol"  text="Payment"    prefWidth="80"/>
-                                        <TableColumn fx:id="orderReceivedCol" text="Received"   prefWidth="90"/>
-                                        <TableColumn fx:id="orderChangeCol"   text="Change"     prefWidth="90"/>
-                                        <TableColumn fx:id="orderNotesCol"    text="Notes"      prefWidth="110"/>
-                                        <TableColumn fx:id="orderStatusCol"   text="Status"     prefWidth="80"/>
-                                        <TableColumn fx:id="orderActionsCol"  text="Actions"    prefWidth="200"/>
+                                        <TableColumn fx:id="orderIdCol"       text="#"        prefWidth="45"/>
+                                        <TableColumn fx:id="orderCustomerCol" text="Customer" prefWidth="130"/>
+                                        <TableColumn fx:id="orderDateCol"     text="Date"     prefWidth="140"/>
+                                        <TableColumn fx:id="orderTotalCol"    text="Total"    prefWidth="90"/>
+                                        <TableColumn fx:id="orderNotesCol"    text="Notes"    prefWidth="150"/>
+                                        <TableColumn fx:id="orderStatusCol"   text="Status"   prefWidth="85"/>
+                                        <TableColumn fx:id="orderActionsCol"  text="Actions"  prefWidth="200"/>
                                     </columns>
                                     <columnResizePolicy>
                                         <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
