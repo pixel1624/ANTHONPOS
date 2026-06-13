@@ -13,7 +13,6 @@
         <VBox alignment="CENTER" spacing="0"
               maxWidth="420" maxHeight="700">
 
-            <!-- CARD -->
             <VBox spacing="20"
                   style="-fx-background-color: #1a1a2e;
                          -fx-background-radius: 16;
@@ -23,7 +22,6 @@
                          -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);
                          -fx-padding: 40 40 36 40;">
 
-                <!-- LOGO / TITLE -->
                 <VBox alignment="CENTER" spacing="6">
                     <Label text="🍽"
                            style="-fx-font-size: 40px;"/>
@@ -33,33 +31,8 @@
                            style="-fx-font-size: 13px; -fx-text-fill: #6b7280;"/>
                 </VBox>
 
-                <!-- DIVIDER -->
                 <Separator style="-fx-background-color: #2d2d4e;"/>
 
-                <!-- GOOGLE BUTTON -->
-                <Button text="🔵  Continue with Google"
-                        maxWidth="Infinity"
-                        prefHeight="42"
-                        onAction="#handleGoogleLogin"
-                        style="-fx-background-color: #ffffff;
-                               -fx-text-fill: #1f2937;
-                               -fx-font-size: 13px;
-                               -fx-font-weight: bold;
-                               -fx-background-radius: 8;
-                               -fx-border-color: #d1d5db;
-                               -fx-border-width: 1;
-                               -fx-border-radius: 8;
-                               -fx-cursor: hand;"/>
-
-                <!-- OR DIVIDER -->
-                <HBox alignment="CENTER" spacing="10">
-                    <Separator HBox.hgrow="ALWAYS"/>
-                    <Label text="or sign in with email"
-                           style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
-                    <Separator HBox.hgrow="ALWAYS"/>
-                </HBox>
-
-                <!-- EMAIL FIELD -->
                 <VBox spacing="6">
                     <Label text="Email Address"
                            style="-fx-font-size: 12px; -fx-text-fill: #9ca3af; -fx-font-weight: bold;"/>
@@ -76,7 +49,6 @@
                                       -fx-padding: 10 14;"/>
                 </VBox>
 
-                <!-- PASSWORD FIELD -->
                 <VBox spacing="6">
                     <Label text="Password"
                            style="-fx-font-size: 12px; -fx-text-fill: #9ca3af; -fx-font-weight: bold;"/>
@@ -93,14 +65,12 @@
                                          -fx-padding: 10 14;"/>
                 </VBox>
 
-                <!-- MESSAGE LABEL -->
                 <Label fx:id="messageLabel"
                        text=""
                        wrapText="true"
                        maxWidth="340"
                        style="-fx-font-size: 12px; -fx-text-fill: #ef4444;"/>
 
-                <!-- LOGIN BUTTON -->
                 <Button fx:id="loginButton"
                         text="Sign In"
                         maxWidth="Infinity"
@@ -114,14 +84,12 @@
                                -fx-background-radius: 8;
                                -fx-cursor: hand;"/>
 
-                <!-- FOOTER NOTE -->
-                <Label text="Don't have an account? Sign in with your email to request access."
+                <Label text="Contact your administrator to get access."
                        wrapText="true"
                        maxWidth="340"
                        style="-fx-font-size: 11px; -fx-text-fill: #4b5563; -fx-text-alignment: center;"/>
 
             </VBox>
-
         </VBox>
     </center>
 

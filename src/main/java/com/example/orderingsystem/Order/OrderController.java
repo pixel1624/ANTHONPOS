@@ -47,14 +47,18 @@ public class OrderController {
     // Customer info
     @FXML private TextField customerNameField;
 
+    // Notes
+    @FXML private TextArea orderNotesField;
+
     // Payment fields
-    @FXML private TextArea    orderNotesField;
-    @FXML private ChoiceBox<String> paymentMethodBox;
-    @FXML private HBox        cashBox;
-    @FXML private TextField   cashReceivedField;
-    @FXML private Label       changeLabel;
-    @FXML private HBox        gcashBox;
-    @FXML private TextField   gcashRefField;
+    @FXML private ToggleGroup paymentToggleGroup;
+    @FXML private RadioButton cashRadio;
+    @FXML private RadioButton gcashRadio;
+    @FXML private VBox  cashPaymentBox;
+    @FXML private VBox  gcashPaymentBox;
+    @FXML private TextField amountReceivedField;
+    @FXML private Label     changeLabel;
+    @FXML private TextField gcashReferenceField;
 
     private final ObservableList<CartItem> cartItems = FXCollections.observableArrayList();
     private Category currentCategory;
@@ -65,37 +69,55 @@ public class OrderController {
         loadCategories();
         noFoodLabel.setVisible(true);
         foodItemsPane.setVisible(false);
+        setupPaymentToggle();
+    }
 
-        paymentMethodBox.getItems().addAll("Cash", "GCash");
-        paymentMethodBox.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {
-            boolean isCash  = "Cash".equals(now);
-            boolean isGCash = "GCash".equals(now);
-            cashBox.setVisible(isCash);
-            cashBox.setManaged(isCash);
-            gcashBox.setVisible(isGCash);
-            gcashBox.setManaged(isGCash);
-            changeLabel.setText("");
+    // ── Payment toggle logic ──────────────────────────────────────────────────
+
+    private void setupPaymentToggle() {
+        // Default: Cash selected, show cash box
+        cashPaymentBox.setVisible(true);
+        cashPaymentBox.setManaged(true);
+        gcashPaymentBox.setVisible(false);
+        gcashPaymentBox.setManaged(false);
+
+        paymentToggleGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
+            if (newToggle == cashRadio) {
+                cashPaymentBox.setVisible(true);
+                cashPaymentBox.setManaged(true);
+                gcashPaymentBox.setVisible(false);
+                gcashPaymentBox.setManaged(false);
+                recalcChange();
+            } else {
+                cashPaymentBox.setVisible(false);
+                cashPaymentBox.setManaged(false);
+                gcashPaymentBox.setVisible(true);
+                gcashPaymentBox.setManaged(true);
+            }
         });
 
-        cashReceivedField.textProperty().addListener((obs, old, now) -> recalcChange());
+        amountReceivedField.textProperty().addListener((obs, o, n) -> recalcChange());
     }
 
     private void recalcChange() {
         try {
-            double received = Double.parseDouble(cashReceivedField.getText().trim());
+            double received = Double.parseDouble(amountReceivedField.getText().trim());
             double total    = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
             double change   = received - total;
             if (change < 0) {
-                changeLabel.setText(String.format("Short by ₱%.2f", Math.abs(change)));
-                changeLabel.setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold; -fx-font-size: 13px;");
+                changeLabel.setText("Change:  ₱0.00  ⚠ Insufficient");
+                changeLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #ef4444;");
             } else {
-                changeLabel.setText(String.format("Change: ₱%.2f", change));
-                changeLabel.setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold; -fx-font-size: 13px;");
+                changeLabel.setText(String.format("Change:  ₱%.2f", change));
+                changeLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #22c55e;");
             }
         } catch (NumberFormatException e) {
-            changeLabel.setText("");
+            changeLabel.setText("Change:  ₱0.00");
+            changeLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
         }
     }
+
+    // ── Categories ────────────────────────────────────────────────────────────
 
     private void loadCategories() {
         categoryContainer.getChildren().clear();
@@ -115,16 +137,9 @@ public class OrderController {
         Button btn = new Button(c.getName());
         btn.setPrefWidth(180);
         btn.setPrefHeight(45);
-        String idle = "-fx-background-color:#ffffff;-fx-border-color:#e0e0e0;" +
-                "-fx-border-radius:8;-fx-background-radius:8;" +
-                "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#333333;";
-        String hover = "-fx-background-color:#f0f4ff;-fx-border-color:#4a6cf7;" +
-                "-fx-border-radius:8;-fx-background-radius:8;" +
-                "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#4a6cf7;";
-        String active = "-fx-background-color:#4a6cf7;-fx-border-color:#4a6cf7;" +
-                "-fx-border-radius:8;-fx-background-radius:8;" +
-                "-fx-font-size:14px;-fx-cursor:hand;" +
-                "-fx-text-fill:white;-fx-font-weight:bold;";
+        String idle   = "-fx-background-color:#ffffff;-fx-border-color:#e0e0e0;-fx-border-radius:8;-fx-background-radius:8;-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#333333;";
+        String hover  = "-fx-background-color:#f0f4ff;-fx-border-color:#4a6cf7;-fx-border-radius:8;-fx-background-radius:8;-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#4a6cf7;";
+        String active = "-fx-background-color:#4a6cf7;-fx-border-color:#4a6cf7;-fx-border-radius:8;-fx-background-radius:8;-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:white;-fx-font-weight:bold;";
         btn.setStyle(idle);
         btn.setOnMouseEntered(e -> { if (currentCategory == null || currentCategory.getId() != c.getId()) btn.setStyle(hover); });
         btn.setOnMouseExited(e  -> { if (currentCategory == null || currentCategory.getId() != c.getId()) btn.setStyle(idle); });
@@ -138,12 +153,8 @@ public class OrderController {
     }
 
     private void resetAllCategoryButtons() {
-        String idle = "-fx-background-color:#ffffff;-fx-border-color:#e0e0e0;" +
-                "-fx-border-radius:8;-fx-background-radius:8;" +
-                "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#333333;";
-        categoryContainer.getChildren().forEach(node -> {
-            if (node instanceof Button b) b.setStyle(idle);
-        });
+        String idle = "-fx-background-color:#ffffff;-fx-border-color:#e0e0e0;-fx-border-radius:8;-fx-background-radius:8;-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#333333;";
+        categoryContainer.getChildren().forEach(node -> { if (node instanceof Button b) b.setStyle(idle); });
     }
 
     private void loadFoodsForCategory(Category category) {
@@ -167,15 +178,11 @@ public class OrderController {
         card.setPrefHeight(130);
         card.setAlignment(Pos.CENTER);
         card.setPadding(new Insets(12));
-        String idle = "-fx-background-color:#ffffff;-fx-border-color:#e8e8e8;" +
-                "-fx-border-radius:12;-fx-background-radius:12;" +
-                "-fx-effect:dropshadow(gaussian,rgba(0,0,0,0.08),6,0,0,2);-fx-cursor:hand;";
-        String hover = "-fx-background-color:#f5f7ff;-fx-border-color:#4a6cf7;" +
-                "-fx-border-radius:12;-fx-background-radius:12;" +
-                "-fx-effect:dropshadow(gaussian,rgba(74,108,247,0.2),10,0,0,3);-fx-cursor:hand;";
+        String idle  = "-fx-background-color:#ffffff;-fx-border-color:#e8e8e8;-fx-border-radius:12;-fx-background-radius:12;-fx-effect:dropshadow(gaussian,rgba(0,0,0,0.08),6,0,0,2);-fx-cursor:hand;";
+        String hover = "-fx-background-color:#f5f7ff;-fx-border-color:#4a6cf7;-fx-border-radius:12;-fx-background-radius:12;-fx-effect:dropshadow(gaussian,rgba(74,108,247,0.2),10,0,0,3);-fx-cursor:hand;";
         card.setStyle(idle);
 
-        Label nameLabel = new Label(item.getName());
+        Label nameLabel  = new Label(item.getName());
         nameLabel.setFont(Font.font("System", FontWeight.BOLD, 14));
         nameLabel.setTextFill(Color.web("#222222"));
         nameLabel.setWrapText(true);
@@ -186,8 +193,7 @@ public class OrderController {
         priceLabel.setTextFill(Color.web("#4a6cf7"));
 
         Button addBtn = new Button("+ Add to Cart");
-        addBtn.setStyle("-fx-background-color:#4a6cf7;-fx-text-fill:white;" +
-                "-fx-font-size:12px;-fx-background-radius:6;-fx-cursor:hand;-fx-padding:5 10;");
+        addBtn.setStyle("-fx-background-color:#4a6cf7;-fx-text-fill:white;-fx-font-size:12px;-fx-background-radius:6;-fx-cursor:hand;-fx-padding:5 10;");
         addBtn.setOnAction(e -> addToCart(item));
 
         card.setOnMouseEntered(e -> card.setStyle(hover));
@@ -209,14 +215,15 @@ public class OrderController {
         recalcChange();
     }
 
+    // ── Cart Table ────────────────────────────────────────────────────────────
+
     private void setupCartTable() {
         cartTable.setItems(cartItems);
         cartTable.setPlaceholder(new Label("Cart is empty"));
 
         cartNameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getName()));
 
-        cartQtyCol.setCellValueFactory(data ->
-                new SimpleIntegerProperty(data.getValue().getQuantity()).asObject());
+        cartQtyCol.setCellValueFactory(data -> new SimpleIntegerProperty(data.getValue().getQuantity()).asObject());
         cartQtyCol.setCellFactory(col -> new TableCell<>() {
             private final Button minus    = new Button("-");
             private final Label  qtyLabel = new Label();
@@ -224,8 +231,7 @@ public class OrderController {
             private final HBox   box      = new HBox(6, minus, qtyLabel, plus);
             {
                 box.setAlignment(Pos.CENTER);
-                String s = "-fx-background-color:#f0f0f0;-fx-font-weight:bold;" +
-                        "-fx-background-radius:4;-fx-min-width:26;-fx-min-height:26;-fx-cursor:hand;";
+                String s = "-fx-background-color:#f0f0f0;-fx-font-weight:bold;-fx-background-radius:4;-fx-min-width:26;-fx-min-height:26;-fx-cursor:hand;";
                 minus.setStyle(s); plus.setStyle(s);
                 qtyLabel.setMinWidth(24);
                 qtyLabel.setAlignment(Pos.CENTER);
@@ -249,8 +255,7 @@ public class OrderController {
             }
         });
 
-        cartPriceCol.setCellValueFactory(data ->
-                new SimpleDoubleProperty(data.getValue().getPrice()).asObject());
+        cartPriceCol.setCellValueFactory(data -> new SimpleDoubleProperty(data.getValue().getPrice()).asObject());
         cartPriceCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double price, boolean empty) {
                 super.updateItem(price, empty);
@@ -258,8 +263,7 @@ public class OrderController {
             }
         });
 
-        cartSubtotalCol.setCellValueFactory(data ->
-                new SimpleDoubleProperty(data.getValue().getSubtotal()).asObject());
+        cartSubtotalCol.setCellValueFactory(data -> new SimpleDoubleProperty(data.getValue().getSubtotal()).asObject());
         cartSubtotalCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double subtotal, boolean empty) {
                 super.updateItem(subtotal, empty);
@@ -273,16 +277,14 @@ public class OrderController {
         totalLabel.setText(String.format("Total:  ₱%.2f", total));
     }
 
-    private void resetPaymentFields() {
-        paymentMethodBox.getSelectionModel().clearSelection();
-        cashReceivedField.clear();
-        gcashRefField.clear();
-        changeLabel.setText("");
-        cashBox.setVisible(false);  cashBox.setManaged(false);
-        gcashBox.setVisible(false); gcashBox.setManaged(false);
+    @FXML private void handleClearCart() {
+        cartItems.clear();
+        updateTotal();
+        amountReceivedField.clear();
+        recalcChange();
     }
 
-    @FXML private void handleClearCart() { cartItems.clear(); updateTotal(); recalcChange(); }
+    // ── Place Order ───────────────────────────────────────────────────────────
 
     @FXML
     private void handlePlaceOrder() {
@@ -294,31 +296,39 @@ public class OrderController {
             return;
         }
 
-        String notes     = orderNotesField.getText().trim();
-        String payMethod = paymentMethodBox.getValue();
-        if (payMethod == null || payMethod.isEmpty()) {
-            new Alert(Alert.AlertType.WARNING, "Please select a payment method.").show();
-            return;
-        }
+        String notes         = orderNotesField.getText().trim();
+        double total         = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+        boolean isCash       = cashRadio.isSelected();
+        String paymentMethod = isCash ? "Cash" : "GCash";
 
-        String payRef = "";
-        double total  = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+        double amountReceived = 0;
+        double changeAmount   = 0;
+        String gcashReference = "";
 
-        if ("Cash".equals(payMethod)) {
-            String receivedText = cashReceivedField.getText().trim();
-            if (receivedText.isEmpty()) { new Alert(Alert.AlertType.WARNING, "Please enter the amount received.").show(); return; }
-            double received;
-            try { received = Double.parseDouble(receivedText); }
-            catch (NumberFormatException e) { new Alert(Alert.AlertType.WARNING, "Invalid amount entered.").show(); return; }
-            if (received < total) {
-                new Alert(Alert.AlertType.WARNING,
-                        String.format("Amount received (₱%.2f) is less than the total (₱%.2f).", received, total)).show();
+        if (isCash) {
+            String receivedText = amountReceivedField.getText().trim();
+            if (receivedText.isEmpty()) {
+                new Alert(Alert.AlertType.WARNING, "Please enter the amount received.").show();
                 return;
             }
-            payRef = String.format("Received: ₱%.2f | Change: ₱%.2f", received, received - total);
-        } else if ("GCash".equals(payMethod)) {
-            payRef = gcashRefField.getText().trim();
-            if (payRef.isEmpty()) { new Alert(Alert.AlertType.WARNING, "Please enter the GCash reference number.").show(); return; }
+            try {
+                amountReceived = Double.parseDouble(receivedText);
+            } catch (NumberFormatException e) {
+                new Alert(Alert.AlertType.WARNING, "Amount received must be a valid number.").show();
+                return;
+            }
+            if (amountReceived < total) {
+                new Alert(Alert.AlertType.WARNING,
+                        String.format("Amount received (₱%.2f) is less than the total (₱%.2f).", amountReceived, total)).show();
+                return;
+            }
+            changeAmount = amountReceived - total;
+        } else {
+            gcashReference = gcashReferenceField.getText().trim();
+            if (gcashReference.isEmpty()) {
+                new Alert(Alert.AlertType.WARNING, "Please enter the GCash reference number.").show();
+                return;
+            }
         }
 
         // Low-stock check
@@ -340,10 +350,17 @@ public class OrderController {
             }
         } catch (Exception e) { e.printStackTrace(); }
 
+        // Build summary
         StringBuilder summary = new StringBuilder("Order Summary:\n\n");
-        summary.append("Customer: ").append(customerName).append("\n");
-        summary.append("Payment:  ").append(payMethod).append("\n");
-        if (!notes.isEmpty()) summary.append("Notes:    ").append(notes).append("\n");
+        summary.append("Customer : ").append(customerName).append("\n");
+        summary.append("Payment  : ").append(paymentMethod).append("\n");
+        if (isCash) {
+            summary.append(String.format("Received : ₱%.2f%n", amountReceived));
+            summary.append(String.format("Change   : ₱%.2f%n", changeAmount));
+        } else {
+            summary.append("GCash Ref: ").append(gcashReference).append("\n");
+        }
+        if (!notes.isEmpty()) summary.append("Notes    : ").append(notes).append("\n");
         summary.append("\n");
         cartItems.forEach(ci -> summary.append(
                 String.format("%-20s x%d  ₱%.2f%n", ci.getName(), ci.getQuantity(), ci.getSubtotal())));
@@ -354,21 +371,38 @@ public class OrderController {
         confirm.setHeaderText("Place this order?");
         confirm.setContentText(summary.toString());
 
-        final String finalPayRef = payRef;
+        final double finalAmountReceived = amountReceived;
+        final double finalChangeAmount   = changeAmount;
+        final String finalGcashRef       = gcashReference;
+
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
-                int orderId = OrderDAO.saveOrder(cartItems, total, customerName, notes, payMethod, finalPayRef);
+                int orderId = OrderDAO.saveOrder(
+                        cartItems, total, customerName, notes,
+                        paymentMethod, finalGcashRef,
+                        finalAmountReceived, finalChangeAmount);
+
                 if (orderId > 0) {
                     cartItems.clear(); updateTotal();
-                    customerNameField.clear(); orderNotesField.clear();
-                    resetPaymentFields();
+                    customerNameField.clear();
+                    orderNotesField.clear();
+                    amountReceivedField.clear();
+                    gcashReferenceField.clear();
+                    recalcChange();
+
+                    String successMsg = "Order #" + orderId + " for " + customerName +
+                            " has been placed.\n\nTotal: ₱" + String.format("%.2f", total) +
+                            "\nPayment: " + paymentMethod;
+                    if (isCash)
+                        successMsg += String.format("\nReceived: ₱%.2f  |  Change: ₱%.2f", finalAmountReceived, finalChangeAmount);
+                    else
+                        successMsg += "\nGCash Ref: " + finalGcashRef;
+                    successMsg += "\n\nInventory will be deducted when the order is marked Complete.";
+
                     Alert success = new Alert(Alert.AlertType.INFORMATION);
                     success.setTitle("Success");
                     success.setHeaderText("Order Placed!");
-                    success.setContentText("Order #" + orderId + " for " + customerName +
-                            " has been placed.\n\nTotal: ₱" + String.format("%.2f", total) +
-                            "\nPayment: " + payMethod +
-                            "\n\nInventory will be deducted when the order is marked Complete.");
+                    success.setContentText(successMsg);
                     success.showAndWait();
                 } else {
                     new Alert(Alert.AlertType.ERROR, "Failed to save order. Please try again.").show();
@@ -377,16 +411,32 @@ public class OrderController {
         });
     }
 
+    // ── Print Receipt ─────────────────────────────────────────────────────────
+
     @FXML
     private void handlePrintReceipt() {
         if (cartItems.isEmpty()) { new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to print.").show(); return; }
         String customerName = customerNameField.getText().trim();
         if (customerName.isEmpty()) { new Alert(Alert.AlertType.WARNING, "Please enter the customer name before printing.").show(); return; }
 
-        double total     = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
-        String notes     = orderNotesField.getText().trim();
-        String payMethod = paymentMethodBox.getValue() == null ? "" : paymentMethodBox.getValue();
-        String receiptText = buildReceiptText(customerName, total, notes, payMethod);
+        double total  = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+        String notes  = orderNotesField.getText().trim();
+        boolean isCash = cashRadio.isSelected();
+        String paymentMethod = isCash ? "Cash" : "GCash";
+
+        double amountReceived = 0;
+        double changeAmount   = 0;
+        String gcashRef       = "";
+
+        if (isCash) {
+            try { amountReceived = Double.parseDouble(amountReceivedField.getText().trim()); } catch (Exception ignored) {}
+            changeAmount = Math.max(0, amountReceived - total);
+        } else {
+            gcashRef = gcashReferenceField.getText().trim();
+        }
+
+        String receiptText = buildReceiptText(customerName, total, notes, paymentMethod,
+                amountReceived, changeAmount, gcashRef);
 
         javafx.scene.text.Text printText = new javafx.scene.text.Text(receiptText);
         printText.setFont(Font.font("Monospace", 12));
@@ -414,21 +464,39 @@ public class OrderController {
         }
     }
 
-    private String buildReceiptText(String customerName, double total, String notes, String payMethod) {
+    private String buildReceiptText(String customerName, double total, String notes,
+                                    String paymentMethod, double amountReceived,
+                                    double changeAmount, String gcashRef) {
         StringBuilder sb = new StringBuilder();
         String line  = "================================\n";
         String dline = "--------------------------------\n";
-        sb.append(line).append("                ZNK             \n").append("              Receipt            \n").append(line);
+        sb.append(line)
+                .append("                ZNK             \n")
+                .append("              Receipt            \n")
+                .append(line);
         sb.append(String.format("Customer : %s%n", customerName));
         sb.append(String.format("Date     : %s%n",
                 java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy  HH:mm"))));
-        sb.append(String.format("Payment  : %s%n", payMethod.isEmpty() ? "N/A" : payMethod));
+        sb.append(String.format("Payment  : %s%n", paymentMethod));
         if (!notes.isEmpty()) sb.append(String.format("Notes    : %s%n", notes));
-        sb.append(dline).append(String.format("%-18s %4s  %8s%n", "Item", "Qty", "Subtotal")).append(dline);
+        sb.append(dline)
+                .append(String.format("%-18s %4s  %8s%n", "Item", "Qty", "Subtotal"))
+                .append(dline);
         for (CartItem item : cartItems)
             sb.append(String.format("%-18s x%-3d  ₱%7.2f%n", item.getName(), item.getQuantity(), item.getSubtotal()));
-        sb.append(dline).append(String.format("%-18s       ₱%7.2f%n", "TOTAL:", total));
-        sb.append(line).append("      Thank you for dining!     \n").append("       Please come again :)     \n").append(line);
+        sb.append(dline)
+                .append(String.format("%-18s       ₱%7.2f%n", "TOTAL:", total));
+        sb.append(dline);
+        if ("Cash".equals(paymentMethod)) {
+            sb.append(String.format("%-18s       ₱%7.2f%n", "Received:", amountReceived));
+            sb.append(String.format("%-18s       ₱%7.2f%n", "Change:", changeAmount));
+        } else {
+            sb.append(String.format("GCash Ref: %s%n", gcashRef));
+        }
+        sb.append(line)
+                .append("      Thank you for dining!     \n")
+                .append("       Please come again :)     \n")
+                .append(line);
         return sb.toString();
     }
 }

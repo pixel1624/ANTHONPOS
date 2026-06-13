@@ -17,21 +17,14 @@
                      -fx-border-color: #e5e7eb;
                      -fx-border-width: 0 0 1 0;">
             <padding><Insets top="14" right="20" bottom="14" left="20"/></padding>
-
             <Label text="Place Order"
                    style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
-
             <Region HBox.hgrow="ALWAYS"/>
-
-            <Button fx:id="printReceiptBtn"
-                    text="🖨 Print Receipt"
+            <Button text="🖨 Print Receipt"
                     onAction="#handlePrintReceipt"
-                    style="-fx-background-color: #111827;
-                           -fx-text-fill: white;
-                           -fx-font-weight: bold;
-                           -fx-background-radius: 8;
-                           -fx-cursor: hand;
-                           -fx-padding: 8 16;"/>
+                    style="-fx-background-color: #111827; -fx-text-fill: white;
+                           -fx-font-weight: bold; -fx-background-radius: 8;
+                           -fx-cursor: hand; -fx-padding: 8 16;"/>
         </HBox>
     </top>
 
@@ -44,11 +37,9 @@
                          -fx-border-color: #e5e7eb;
                          -fx-border-width: 0 1 0 0;">
                 <padding><Insets top="16" right="12" bottom="16" left="12"/></padding>
-
                 <Label text="Categories"
                        style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
                 <Separator/>
-
                 <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
                             style="-fx-background-color: transparent; -fx-padding: 0;">
                     <VBox fx:id="categoryContainer" spacing="6"/>
@@ -59,7 +50,6 @@
             <VBox spacing="10" HBox.hgrow="ALWAYS"
                   style="-fx-background-color: #f4f6fb;">
                 <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
-
                 <HBox alignment="CENTER_LEFT" spacing="10">
                     <Label text="Menu /"
                            style="-fx-text-fill: #9ca3af; -fx-font-size: 14px;"/>
@@ -67,17 +57,14 @@
                            style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;"/>
                 </HBox>
                 <Separator/>
-
                 <StackPane VBox.vgrow="ALWAYS">
                     <Label fx:id="noFoodLabel"
                            text="Please select a category to view items."
                            style="-fx-text-fill: #6b7280; -fx-font-size: 14px;"
                            visible="true"/>
-
                     <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
                                 style="-fx-background-color: transparent;">
-                        <FlowPane fx:id="foodItemsPane" hgap="16" vgap="16"
-                                  visible="false"
+                        <FlowPane fx:id="foodItemsPane" hgap="16" vgap="16" visible="false"
                                   style="-fx-background-color: transparent;">
                             <padding><Insets top="6" right="6" bottom="6" left="6"/></padding>
                         </FlowPane>
@@ -86,7 +73,7 @@
             </VBox>
 
             <!-- RIGHT: Cart Panel -->
-            <VBox spacing="8" minWidth="360" maxWidth="400"
+            <VBox spacing="8" minWidth="380" maxWidth="420"
                   style="-fx-background-color: #ffffff;
                          -fx-border-color: #e5e7eb;
                          -fx-border-width: 0 0 0 1;">
@@ -102,11 +89,8 @@
                     <TextField fx:id="customerNameField"
                                promptText="Enter customer name…"
                                HBox.hgrow="ALWAYS"
-                               style="-fx-background-radius: 8;
-                                      -fx-border-color: #e5e7eb;
-                                      -fx-border-radius: 8;
-                                      -fx-padding: 6 10;
-                                      -fx-font-size: 13px;"/>
+                               style="-fx-background-radius: 8; -fx-border-color: #e5e7eb;
+                                      -fx-border-radius: 8; -fx-padding: 6 10; -fx-font-size: 13px;"/>
                 </HBox>
 
                 <!-- ORDER NOTES -->
@@ -115,10 +99,59 @@
                 <TextArea fx:id="orderNotesField"
                           promptText="e.g. less ice, no onions, extra spicy…"
                           prefRowCount="2" wrapText="true"
-                          style="-fx-background-radius: 8;
-                                 -fx-border-color: #e5e7eb;
-                                 -fx-border-radius: 8;
-                                 -fx-font-size: 13px;"/>
+                          style="-fx-background-radius: 8; -fx-border-color: #e5e7eb;
+                                 -fx-border-radius: 8; -fx-font-size: 13px;"/>
+
+                <Separator/>
+
+                <!-- PAYMENT METHOD -->
+                <Label text="Payment Method:"
+                       style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #374151;"/>
+
+                <HBox spacing="16" alignment="CENTER_LEFT">
+                    <RadioButton fx:id="cashRadio" text="💵 Cash"
+                                 selected="true"
+                                 style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827; -fx-cursor: hand;">
+                        <toggleGroup><ToggleGroup fx:id="paymentToggleGroup"/></toggleGroup>
+                    </RadioButton>
+                    <RadioButton fx:id="gcashRadio" text="📱 GCash"
+                                 toggleGroup="$paymentToggleGroup"
+                                 style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #0077ff; -fx-cursor: hand;"/>
+                </HBox>
+
+                <!-- CASH PAYMENT BOX -->
+                <VBox fx:id="cashPaymentBox" spacing="6"
+                      style="-fx-background-color: #f9fafb; -fx-background-radius: 8;
+                             -fx-border-color: #e5e7eb; -fx-border-radius: 8; -fx-padding: 10;">
+                    <HBox alignment="CENTER_LEFT" spacing="8">
+                        <Label text="Amount Received:"
+                               style="-fx-font-size: 13px; -fx-text-fill: #374151; -fx-min-width: 130;"/>
+                        <TextField fx:id="amountReceivedField"
+                                   promptText="0.00"
+                                   HBox.hgrow="ALWAYS"
+                                   style="-fx-background-radius: 6; -fx-border-color: #e5e7eb;
+                                          -fx-border-radius: 6; -fx-padding: 6 10; -fx-font-size: 13px;"/>
+                    </HBox>
+                    <Label fx:id="changeLabel" text="Change:  ₱0.00"
+                           style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                </VBox>
+
+                <!-- GCASH PAYMENT BOX -->
+                <VBox fx:id="gcashPaymentBox" spacing="6" visible="false" managed="false"
+                      style="-fx-background-color: #eff6ff; -fx-background-radius: 8;
+                             -fx-border-color: #bfdbfe; -fx-border-radius: 8; -fx-padding: 10;">
+                    <HBox alignment="CENTER_LEFT" spacing="8">
+                        <Label text="GCash Ref #:"
+                               style="-fx-font-size: 13px; -fx-text-fill: #1d4ed8; -fx-min-width: 130;"/>
+                        <TextField fx:id="gcashReferenceField"
+                                   promptText="e.g. 1234567890"
+                                   HBox.hgrow="ALWAYS"
+                                   style="-fx-background-radius: 6; -fx-border-color: #bfdbfe;
+                                          -fx-border-radius: 6; -fx-padding: 6 10; -fx-font-size: 13px;"/>
+                    </HBox>
+                    <Label text="📱 Enter the 13-digit GCash reference number"
+                           style="-fx-font-size: 11px; -fx-text-fill: #3b82f6;"/>
+                </VBox>
 
                 <Separator/>
 
@@ -146,67 +179,20 @@
 
                 <Separator/>
 
-                <!-- PAYMENT METHOD -->
-                <HBox alignment="CENTER_LEFT" spacing="8">
-                    <Label text="Payment:"
-                           style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #374151;"/>
-                    <ChoiceBox fx:id="paymentMethodBox" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-                </HBox>
-
-                <!-- CASH FIELDS -->
-                <HBox fx:id="cashBox" spacing="8" alignment="CENTER_LEFT"
-                      visible="false" managed="false">
-                    <Label text="Received (₱):"
-                           style="-fx-font-size: 13px; -fx-text-fill: #374151;"/>
-                    <TextField fx:id="cashReceivedField" promptText="0.00"
-                               HBox.hgrow="ALWAYS"
-                               style="-fx-background-radius: 8;
-                                      -fx-border-color: #e5e7eb;
-                                      -fx-border-radius: 8;
-                                      -fx-padding: 6 10;
-                                      -fx-font-size: 13px;"/>
-                </HBox>
-
-                <Label fx:id="changeLabel" text=""
-                       style="-fx-font-size: 13px; -fx-font-weight: bold;"/>
-
-                <!-- GCASH FIELDS -->
-                <HBox fx:id="gcashBox" spacing="8" alignment="CENTER_LEFT"
-                      visible="false" managed="false">
-                    <Label text="Ref No.:"
-                           style="-fx-font-size: 13px; -fx-text-fill: #374151;"/>
-                    <TextField fx:id="gcashRefField"
-                               promptText="GCash reference number"
-                               HBox.hgrow="ALWAYS"
-                               style="-fx-background-radius: 8;
-                                      -fx-border-color: #e5e7eb;
-                                      -fx-border-radius: 8;
-                                      -fx-padding: 6 10;
-                                      -fx-font-size: 13px;"/>
-                </HBox>
-
                 <!-- BUTTONS -->
                 <HBox spacing="10" alignment="CENTER">
                     <Button fx:id="clearCartBtn" text="Clear Cart"
                             onAction="#handleClearCart"
                             HBox.hgrow="ALWAYS" maxWidth="Infinity"
-                            style="-fx-background-color: #f3f4f6;
-                                   -fx-text-fill: #374151;
-                                   -fx-font-size: 13px;
-                                   -fx-background-radius: 10;
-                                   -fx-cursor: hand;
-                                   -fx-padding: 10 0;"/>
-
+                            style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
+                                   -fx-font-size: 13px; -fx-background-radius: 10;
+                                   -fx-cursor: hand; -fx-padding: 10 0;"/>
                     <Button fx:id="placeOrderBtn" text="Place Order"
                             onAction="#handlePlaceOrder"
                             HBox.hgrow="ALWAYS" maxWidth="Infinity"
                             style="-fx-background-color: linear-gradient(to right, #4a6cf7, #6c8cff);
-                                   -fx-text-fill: white;
-                                   -fx-font-size: 13px;
-                                   -fx-font-weight: bold;
-                                   -fx-background-radius: 10;
-                                   -fx-cursor: hand;
-                                   -fx-padding: 10 0;"/>
+                                   -fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: bold;
+                                   -fx-background-radius: 10; -fx-cursor: hand; -fx-padding: 10 0;"/>
                 </HBox>
             </VBox>
 

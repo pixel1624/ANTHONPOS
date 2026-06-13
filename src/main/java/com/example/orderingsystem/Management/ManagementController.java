@@ -42,11 +42,12 @@ public class ManagementController {
     @FXML private TableColumn<Order, String>  orderCustomerCol;
     @FXML private TableColumn<Order, String>  orderDateCol;
     @FXML private TableColumn<Order, Double>  orderTotalCol;
-    @FXML private TableColumn<Order, String>  orderPaymentCol;
-    @FXML private TableColumn<Order, String>  orderReceivedCol;
-    @FXML private TableColumn<Order, String>  orderChangeCol;
     @FXML private TableColumn<Order, String>  orderNotesCol;
     @FXML private TableColumn<Order, String>  orderStatusCol;
+    @FXML private TableColumn<Order, String>  orderPaymentCol;
+    @FXML private TableColumn<Order, String>  orderGcashCol;
+    @FXML private TableColumn<Order, Double>  orderReceivedCol;
+    @FXML private TableColumn<Order, Double>  orderChangeCol;
     @FXML private TableColumn<Order, Void>    orderActionsCol;
 
     @FXML private TableView<OrderDetail>            detailsTable;
@@ -78,7 +79,6 @@ public class ManagementController {
     @FXML private DatePicker       rhDatePicker;
     @FXML private ComboBox<String> rhTypeFilter;
 
-    // ── User Management — fx:id="userManagement" → field name = userManagementController ──
     @FXML private UserManagementController userManagementController;
 
     private final ObservableList<ResHistoryRow> resHistRows = FXCollections.observableArrayList();
@@ -196,8 +196,10 @@ public class ManagementController {
 
         orderIdCol.setCellValueFactory(data ->
                 new SimpleIntegerProperty(data.getValue().getId()).asObject());
+
         orderCustomerCol.setCellValueFactory(data ->
                 new SimpleStringProperty(nullToEmpty(data.getValue().getCustomerName())));
+
         orderDateCol.setCellValueFactory(data ->
                 new SimpleStringProperty(data.getValue().getOrderDate().format(FORMATTER)));
 
@@ -211,52 +213,13 @@ public class ManagementController {
             }
         });
 
-        orderPaymentCol.setCellValueFactory(data ->
-                new SimpleStringProperty(nullToEmpty(data.getValue().getPaymentMethod())));
-        orderPaymentCol.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String v, boolean empty) {
-                super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText(null); setStyle(""); return; }
-                setText(v);
-                String color = "GCash".equalsIgnoreCase(v) ? "#06b6d4" : "#a78bfa";
-                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
-            }
-        });
-
-        orderReceivedCol.setCellValueFactory(data -> {
-            String ref = nullToEmpty(data.getValue().getPaymentReference());
-            return new SimpleStringProperty(parseReceived(ref));
-        });
-        orderReceivedCol.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String v, boolean empty) {
-                super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                setText(v);
-                setStyle("-fx-text-fill: #e2e8f0;");
-            }
-        });
-
-        orderChangeCol.setCellValueFactory(data -> {
-            String ref = nullToEmpty(data.getValue().getPaymentReference());
-            return new SimpleStringProperty(parseChange(ref));
-        });
-        orderChangeCol.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String v, boolean empty) {
-                super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                setText(v);
-                setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
-            }
-        });
-
         orderNotesCol.setCellValueFactory(data ->
                 new SimpleStringProperty(nullToEmpty(data.getValue().getNotes())));
         orderNotesCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
                 if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                setText(v);
-                setStyle("-fx-text-fill: #e2e8f0;");
+                setText(v); setStyle("-fx-text-fill: #e2e8f0;");
             }
         });
 
@@ -275,6 +238,55 @@ public class ManagementController {
             }
         });
 
+        // ── Payment Method ──
+        orderPaymentCol.setCellValueFactory(data ->
+                new SimpleStringProperty(nullToEmpty(data.getValue().getPaymentMethod())));
+        orderPaymentCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(v);
+                String color = "GCash".equalsIgnoreCase(v) ? "#0077ff" : "#16a34a";
+                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+            }
+        });
+
+        // ── GCash Reference ──
+        orderGcashCol.setCellValueFactory(data ->
+                new SimpleStringProperty(nullToEmpty(data.getValue().getGcashReference())));
+        orderGcashCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(v); setStyle("-fx-text-fill: #0077ff;");
+            }
+        });
+
+        // ── Amount Received ──
+        orderReceivedCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getAmountReceived()).asObject());
+        orderReceivedCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v == 0) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(String.format("₱%.2f", v));
+                setStyle("-fx-text-fill: #e2e8f0;");
+            }
+        });
+
+        // ── Change ──
+        orderChangeCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getChangeAmount()).asObject());
+        orderChangeCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v == 0) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(String.format("₱%.2f", v));
+                setStyle("-fx-text-fill: #f59e0b;");
+            }
+        });
+
+        // ── Actions ──
         orderActionsCol.setCellFactory(col -> new TableCell<>() {
             private final Button completeBtn = new Button("Complete");
             private final Button cancelBtn   = new Button("Cancel");
@@ -371,8 +383,7 @@ public class ManagementController {
                 "Order #" + order.getId() +
                         "  -  " + nullToEmpty(order.getCustomerName()) +
                         "  -  " + order.getOrderDate().format(FORMATTER) +
-                        "  -  P" + String.format("%.2f", order.getTotalAmount()) +
-                        (order.getPaymentMethod() != null ? "  -  " + order.getPaymentMethod() : ""));
+                        "  -  ₱" + String.format("%.2f", order.getTotalAmount()));
         details.setAll(OrderDAO.getOrderDetails(order.getId()));
     }
 
@@ -516,24 +527,6 @@ public class ManagementController {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private String parseReceived(String ref) {
-        if (ref == null || ref.isBlank()) return "";
-        try {
-            if (ref.contains("Received:") && ref.contains("|"))
-                return ref.substring(ref.indexOf("Received:") + 9, ref.indexOf("|")).trim();
-        } catch (Exception ignored) {}
-        return "";
-    }
-
-    private String parseChange(String ref) {
-        if (ref == null || ref.isBlank()) return "";
-        try {
-            if (ref.contains("Change:"))
-                return ref.substring(ref.indexOf("Change:") + 7).trim();
-        } catch (Exception ignored) {}
-        return "";
-    }
 
     private String nullToEmpty(String s) { return s == null ? "" : s; }
 

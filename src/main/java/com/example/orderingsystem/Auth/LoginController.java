@@ -25,7 +25,6 @@ public class LoginController {
     public void initialize() {
         messageLabel.setText("");
 
-        // Press Enter from either field to trigger login
         emailField.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) handleLogin();
         });
@@ -52,11 +51,7 @@ public class LoginController {
             Platform.runLater(() -> {
                 loginButton.setDisable(false);
                 switch (result) {
-                    case SUCCESS            -> openMainApp();
-                    case PENDING            -> showMessage(
-                            "Your account is still waiting for administrator approval.", "orange");
-                    case SUBMITTED          -> showMessage(
-                            "Your access request has been submitted. Please wait for administrator approval.", "#4a6cf7");
+                    case SUCCESS             -> openMainApp();
                     case INVALID_CREDENTIALS -> showMessage(
                             "Invalid email or password.", "red");
                 }
@@ -64,7 +59,6 @@ public class LoginController {
         }).start();
     }
 
-    // Called by the "Continue with Google" button in FXML
     @FXML
     private void handleGoogleLogin() {
         showMessage("Google Sign-In is not configured yet.", "#6b7280");

@@ -1,695 +1,3 @@
-package com.example.orderingsystem;
-
-import javafx.application.Application;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
-import javafx.scene.Scene;
-import javafx.stage.Stage;
-
-public class Main extends Application {
-
-    @Override
-    public void start(Stage primaryStage) throws Exception {
-        FXMLLoader loader = new FXMLLoader(
-                getClass().getResource("/com/example/orderingsystem/Auth/Login.fxml"));
-        Parent root = loader.load();
-        Scene scene = new Scene(root, 1000, 680);
-        primaryStage.setScene(scene);
-        primaryStage.setTitle("POS System — Login");
-        primaryStage.setResizable(false);
-        primaryStage.centerOnScreen();
-        primaryStage.show();
-    }
-}
-package com.example.orderingsystem.Auth;
-
-import com.example.orderingsystem.Auth.AuthService.LoginResult;
-import javafx.application.Platform;
-import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
-import javafx.scene.Scene;
-import javafx.scene.control.*;
-import javafx.stage.Stage;
-
-import java.net.URL;
-
-public class LoginController {
-
-    @FXML private TextField     emailField;
-    @FXML private PasswordField passwordField;
-    @FXML private Label         messageLabel;
-    @FXML private Button        loginButton;
-
-    private final AuthService authService = new AuthService();
-
-    @FXML
-    public void initialize() {
-        messageLabel.setText("");
-    }
-
-    @FXML
-    private void handleLogin() {
-        String email    = emailField.getText().trim();
-        String password = passwordField.getText();
-
-        if (email.isEmpty() || password.isEmpty()) {
-            showMessage("Please enter your email and password.", "red");
-            return;
-        }
-
-        loginButton.setDisable(true);
-        showMessage("Signing in...", "#4a6cf7");
-
-        new Thread(() -> {
-            LoginResult result = authService.login(email, password);
-            Platform.runLater(() -> {
-                loginButton.setDisable(false);
-                switch (result) {
-                    case SUCCESS -> openMainApp();
-                    case PENDING -> showMessage(
-                            "Your account is still waiting for administrator approval.", "orange");
-                    case SUBMITTED -> showMessage(
-                            "Your access request has been submitted. Please wait for administrator approval.", "#4a6cf7");
-                    case INVALID_CREDENTIALS -> showMessage(
-                            "Invalid email or password.", "red");
-                }
-            });
-        }).start();
-    }
-
-    private void openMainApp() {
-        try {
-            // Load MainLayout.fxml as the root — this contains the nav bar + contentPane
-            URL mainLayoutUrl = LoginController.class
-                    .getResource("/com/example/orderingsystem/Home/MainLayout.fxml");
-
-            if (mainLayoutUrl == null) {
-                showMessage("Error: Cannot find MainLayout.fxml. Check the file path.", "red");
-                System.err.println("[ERROR] MainLayout.fxml not found at:" +
-                        " /com/example/orderingsystem/MainLayout.fxml");
-                return;
-            }
-
-            FXMLLoader loader = new FXMLLoader(mainLayoutUrl);
-            Parent root = loader.load();
-
-            Stage stage = (Stage) loginButton.getScene().getWindow();
-            stage.setResizable(true);
-            stage.setScene(new Scene(root, 1280, 760));
-            stage.setTitle("POS System");
-            stage.setMaximized(true);
-            stage.centerOnScreen();
-            stage.show();
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            showMessage("Failed to open application: " + e.getMessage(), "red");
-        }
-    }
-
-    private void showMessage(String text, String color) {
-        messageLabel.setText(text);
-        messageLabel.setStyle("-fx-text-fill: " + color + "; -fx-font-size: 12px; -fx-wrap-text: true;");
-    }
-}
-
-package com.example.orderingsystem.Auth;
-
-import com.example.orderingsystem.Auth.UserManagementService.ApprovedUser;
-import com.example.orderingsystem.Auth.UserManagementService.PendingUser;
-import javafx.fxml.FXML;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
-import javafx.scene.control.*;
-import javafx.scene.layout.*;
-
-import java.util.List;
-import java.util.Optional;
-
-public class UserManagementController {
-
-    @FXML private VBox pendingList;
-    @FXML private VBox approvedList;
-    @FXML private Label pendingCountLabel;
-    @FXML private Label approvedCountLabel;
-
-    private final UserManagementService service = new UserManagementService();
-
-    @FXML
-    public void initialize() {
-        refresh();
-    }
-
-    @FXML
-    public void refresh() {
-        loadPending();
-        loadApproved();
-    }
-
-    // ── PENDING USERS ─────────────────────────────────────────────
-
-    private void loadPending() {
-        pendingList.getChildren().clear();
-        List<PendingUser> list = service.getAllPendingUsers();
-
-        if (pendingCountLabel != null)
-            pendingCountLabel.setText(list.size() + " pending");
-
-        if (list.isEmpty()) {
-            Label empty = new Label("No pending access requests.");
-            empty.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 12px; -fx-padding: 10;");
-            pendingList.getChildren().add(empty);
-            return;
-        }
-
-        for (PendingUser user : list) {
-            pendingList.getChildren().add(buildPendingCard(user));
-        }
-    }
-
-    private HBox buildPendingCard(PendingUser user) {
-        HBox card = new HBox(10);
-        card.setAlignment(Pos.CENTER_LEFT);
-        card.setPadding(new Insets(10, 14, 10, 14));
-        card.setStyle(
-                "-fx-background-color: #1a1a2e;" +
-                        "-fx-border-color: #2d2d4e;" +
-                        "-fx-border-width: 1;" +
-                        "-fx-border-radius: 8;" +
-                        "-fx-background-radius: 8;");
-
-        Label emailLabel = new Label(user.email);
-        emailLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #e2e8f0; -fx-font-weight: bold;");
-        HBox.setHgrow(emailLabel, Priority.ALWAYS);
-
-        String dateDisplay = user.requestDate != null && user.requestDate.length() > 10
-                ? user.requestDate.substring(0, 10)
-                : (user.requestDate != null ? user.requestDate : "—");
-        Label dateLabel = new Label(dateDisplay);
-        dateLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #6b7280;");
-
-        Button approveBtn = new Button("✔ Approve");
-        approveBtn.setStyle(
-                "-fx-background-color: #22c55e; -fx-text-fill: white;" +
-                        "-fx-font-weight: bold; -fx-font-size: 11px;" +
-                        "-fx-background-radius: 6; -fx-cursor: hand; -fx-padding: 6 12;");
-        approveBtn.setOnAction(e -> handleApprove(user));
-
-        Button rejectBtn = new Button("✖ Reject");
-        rejectBtn.setStyle(
-                "-fx-background-color: #ef4444; -fx-text-fill: white;" +
-                        "-fx-font-weight: bold; -fx-font-size: 11px;" +
-                        "-fx-background-radius: 6; -fx-cursor: hand; -fx-padding: 6 12;");
-        rejectBtn.setOnAction(e -> handleReject(user));
-
-        card.getChildren().addAll(emailLabel, dateLabel, approveBtn, rejectBtn);
-        return card;
-    }
-
-    private void handleApprove(PendingUser user) {
-        // Ask for role
-        ChoiceDialog<String> roleDialog = new ChoiceDialog<>("regular", "regular", "admin");
-        roleDialog.setTitle("Assign Role");
-        roleDialog.setHeaderText("Approve: " + user.email);
-        roleDialog.setContentText("Select role:");
-        Optional<String> roleChoice = roleDialog.showAndWait();
-        if (roleChoice.isEmpty()) return;
-
-        String role = roleChoice.get();
-
-        // Ask for temporary password
-        TextInputDialog passDialog = new TextInputDialog();
-        passDialog.setTitle("Set Password");
-        passDialog.setHeaderText("Set a temporary password for " + user.email);
-        passDialog.setContentText("Password:");
-        Optional<String> passChoice = passDialog.showAndWait();
-        if (passChoice.isEmpty() || passChoice.get().trim().isEmpty()) {
-            showAlert(Alert.AlertType.WARNING, "Password cannot be empty.");
-            return;
-        }
-
-        String tempPassword = passChoice.get().trim();
-        boolean ok = service.approveUser(user.email, role, tempPassword);
-
-        if (ok) {
-            showAlert(Alert.AlertType.INFORMATION,
-                    user.email + " approved as " + role + ".\nTemporary password: " + tempPassword);
-            refresh();
-        } else {
-            showAlert(Alert.AlertType.ERROR, "Failed to approve user.");
-        }
-    }
-
-    private void handleReject(PendingUser user) {
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Reject User");
-        confirm.setHeaderText("Reject " + user.email + "?");
-        confirm.setContentText("This will permanently remove their access request.");
-        Optional<ButtonType> result = confirm.showAndWait();
-        if (result.isPresent() && result.get() == ButtonType.OK) {
-            boolean ok = service.rejectUser(user.email);
-            if (ok) {
-                showAlert(Alert.AlertType.INFORMATION, user.email + " has been rejected.");
-                refresh();
-            } else {
-                showAlert(Alert.AlertType.ERROR, "Failed to reject user.");
-            }
-        }
-    }
-
-    // ── APPROVED USERS ────────────────────────────────────────────
-
-    private void loadApproved() {
-        approvedList.getChildren().clear();
-        List<ApprovedUser> list = service.getAllApprovedUsers();
-
-        if (approvedCountLabel != null)
-            approvedCountLabel.setText(list.size() + " users");
-
-        if (list.isEmpty()) {
-            Label empty = new Label("No approved users yet.");
-            empty.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 12px; -fx-padding: 10;");
-            approvedList.getChildren().add(empty);
-            return;
-        }
-
-        for (ApprovedUser user : list) {
-            approvedList.getChildren().add(buildApprovedCard(user));
-        }
-    }
-
-    private HBox buildApprovedCard(ApprovedUser user) {
-        HBox card = new HBox(10);
-        card.setAlignment(Pos.CENTER_LEFT);
-        card.setPadding(new Insets(10, 14, 10, 14));
-        card.setStyle(
-                "-fx-background-color: #1a1a2e;" +
-                        "-fx-border-color: #2d2d4e;" +
-                        "-fx-border-width: 1;" +
-                        "-fx-border-radius: 8;" +
-                        "-fx-background-radius: 8;");
-
-        String roleColor = "admin".equals(user.role) ? "#4a6cf7" : "#22c55e";
-        Label roleTag = new Label(user.role.toUpperCase());
-        roleTag.setStyle(
-                "-fx-font-size: 9px; -fx-font-weight: bold; -fx-padding: 2 6;" +
-                        "-fx-background-radius: 4; -fx-background-color: " + roleColor + ";" +
-                        "-fx-text-fill: white;");
-
-        Label emailLabel = new Label(user.email);
-        emailLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #e2e8f0;");
-        HBox.setHgrow(emailLabel, Priority.ALWAYS);
-
-        String dateDisplay = user.createdAt != null && user.createdAt.length() > 10
-                ? user.createdAt.substring(0, 10)
-                : (user.createdAt != null ? user.createdAt : "—");
-        Label dateLabel = new Label("Joined: " + dateDisplay);
-        dateLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #6b7280;");
-
-        // Protect the super admin account from changes
-        boolean isSuperAdmin = "lizardoethan@gmail.com".equalsIgnoreCase(user.email);
-
-        Button changeRoleBtn = new Button("Change Role");
-        changeRoleBtn.setStyle(
-                "-fx-background-color: #f59e0b; -fx-text-fill: white;" +
-                        "-fx-font-size: 10px; -fx-background-radius: 5; -fx-cursor: hand; -fx-padding: 5 10;");
-        changeRoleBtn.setDisable(isSuperAdmin);
-        changeRoleBtn.setOnAction(e -> handleChangeRole(user));
-
-        Button deleteBtn = new Button("Remove");
-        deleteBtn.setStyle(
-                "-fx-background-color: #ef4444; -fx-text-fill: white;" +
-                        "-fx-font-size: 10px; -fx-background-radius: 5; -fx-cursor: hand; -fx-padding: 5 10;");
-        deleteBtn.setDisable(isSuperAdmin);
-        deleteBtn.setOnAction(e -> handleDeleteUser(user));
-
-        card.getChildren().addAll(roleTag, emailLabel, dateLabel, changeRoleBtn, deleteBtn);
-        return card;
-    }
-
-    private void handleChangeRole(ApprovedUser user) {
-        String current = user.role;
-        String newRole = "admin".equals(current) ? "regular" : "admin";
-
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Change Role");
-        confirm.setHeaderText("Change role of " + user.email);
-        confirm.setContentText("Change from " + current + " → " + newRole + "?");
-        Optional<ButtonType> result = confirm.showAndWait();
-        if (result.isPresent() && result.get() == ButtonType.OK) {
-            boolean ok = service.changeRole(user.id, newRole);
-            if (ok) { refresh(); }
-            else { showAlert(Alert.AlertType.ERROR, "Failed to change role."); }
-        }
-    }
-
-    private void handleDeleteUser(ApprovedUser user) {
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Remove User");
-        confirm.setHeaderText("Remove " + user.email + "?");
-        confirm.setContentText("This will delete their account. They will need to request access again.");
-        Optional<ButtonType> result = confirm.showAndWait();
-        if (result.isPresent() && result.get() == ButtonType.OK) {
-            boolean ok = service.deleteUser(user.id);
-            if (ok) { refresh(); }
-            else { showAlert(Alert.AlertType.ERROR, "Failed to delete user."); }
-        }
-    }
-
-    private void showAlert(Alert.AlertType type, String msg) {
-        Alert alert = new Alert(type);
-        alert.setHeaderText(null);
-        alert.setContentText(msg);
-        alert.showAndWait();
-    }
-}
-package com.example.orderingsystem.Auth;
-
-import com.example.orderingsystem.Database.DatabaseConnection;
-
-import java.sql.*;
-import java.util.ArrayList;
-import java.util.List;
-
-/**
- * Service for admin user management operations.
- */
-public class UserManagementService {
-
-    // ── Model class for pending user rows ────────────────────────
-    public static class PendingUser {
-        public String id;
-        public String email;
-        public String requestDate;
-
-        public PendingUser(String id, String email, String requestDate) {
-            this.id          = id;
-            this.email       = email;
-            this.requestDate = requestDate;
-        }
-    }
-
-    // ── Model class for approved user rows ───────────────────────
-    public static class ApprovedUser {
-        public String id;
-        public String email;
-        public String role;
-        public String createdAt;
-
-        public ApprovedUser(String id, String email, String role, String createdAt) {
-            this.id        = id;
-            this.email     = email;
-            this.role      = role;
-            this.createdAt = createdAt;
-        }
-    }
-
-    /** Load all records from pending_users table. */
-    public List<PendingUser> getAllPendingUsers() {
-        List<PendingUser> list = new ArrayList<>();
-        String sql = "SELECT id, email, request_date FROM pending_users ORDER BY request_date ASC";
-        try (Connection conn = DatabaseConnection.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-            while (rs.next()) {
-                list.add(new PendingUser(
-                        rs.getString("id"),
-                        rs.getString("email"),
-                        rs.getString("request_date")
-                ));
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return list;
-    }
-
-    /** Load all approved users (excluding the super admin for display clarity). */
-    public List<ApprovedUser> getAllApprovedUsers() {
-        List<ApprovedUser> list = new ArrayList<>();
-        String sql = "SELECT id, email, role, created_at FROM users WHERE approved = true ORDER BY created_at ASC";
-        try (Connection conn = DatabaseConnection.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-            while (rs.next()) {
-                list.add(new ApprovedUser(
-                        rs.getString("id"),
-                        rs.getString("email"),
-                        rs.getString("role"),
-                        rs.getString("created_at")
-                ));
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return list;
-    }
-
-    /**
-     * Approve a pending user:
-     * 1. Insert into users with given role, approved=true, password=email (they must change later or admin sets it)
-     * 2. Remove from pending_users
-     */
-    public boolean approveUser(String pendingEmail, String role, String tempPassword) {
-        try (Connection conn = DatabaseConnection.getConnection()) {
-            conn.setAutoCommit(false);
-
-            // Insert into users
-            String insertSql = "INSERT INTO users (email, password, role, approved) VALUES (?, ?, ?, true)";
-            try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
-                ps.setString(1, pendingEmail);
-                ps.setString(2, tempPassword);
-                ps.setString(3, role);
-                ps.executeUpdate();
-            }
-
-            // Remove from pending_users
-            String deleteSql = "DELETE FROM pending_users WHERE LOWER(email) = LOWER(?)";
-            try (PreparedStatement ps = conn.prepareStatement(deleteSql)) {
-                ps.setString(1, pendingEmail);
-                ps.executeUpdate();
-            }
-
-            conn.commit();
-            return true;
-
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    /** Reject a pending user — just deletes from pending_users. */
-    public boolean rejectUser(String pendingEmail) {
-        String sql = "DELETE FROM pending_users WHERE LOWER(email) = LOWER(?)";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, pendingEmail);
-            ps.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    /** Delete an approved user. */
-    public boolean deleteUser(String userId) {
-        String sql = "DELETE FROM users WHERE id = CAST(? AS UUID)";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, userId);
-            ps.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    /** Change the role of an approved user. */
-    public boolean changeRole(String userId, String newRole) {
-        String sql = "UPDATE users SET role = ? WHERE id = CAST(? AS UUID)";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, newRole);
-            ps.setString(2, userId);
-            ps.executeUpdate();
-            return true;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-}
-package com.example.orderingsystem.Auth;
-
-import com.example.orderingsystem.Database.DatabaseConnection;
-
-import java.sql.*;
-
-/**
- * All authentication logic lives here — no UI code.
- */
-public class AuthService {
-
-    public enum LoginResult {
-        SUCCESS,
-        PENDING,
-        SUBMITTED,   // just inserted into pending_users
-        INVALID_CREDENTIALS
-    }
-
-    /**
-     * Main login method.
-     * Returns a LoginResult and — on SUCCESS — populates SessionManager.
-     */
-    public LoginResult login(String email, String password) {
-        email = email.trim().toLowerCase();
-
-        // ── 1. Check users table ─────────────────────────────────
-        try (Connection conn = DatabaseConnection.getConnection()) {
-
-            String sql = "SELECT id, email, role, approved, password FROM users WHERE LOWER(email) = ?";
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setString(1, email);
-                ResultSet rs = ps.executeQuery();
-
-                if (rs.next()) {
-                    boolean approved = rs.getBoolean("approved");
-                    String storedPassword = rs.getString("password");
-                    String role  = rs.getString("role");
-                    String id    = rs.getString("id");
-
-                    if (!approved) {
-                        // Account exists but not approved (edge case)
-                        return LoginResult.PENDING;
-                    }
-
-                    if (!storedPassword.equals(password)) {
-                        return LoginResult.INVALID_CREDENTIALS;
-                    }
-
-                    // ── SUCCESS: populate session ─────────────────
-                    SessionManager session = SessionManager.getInstance();
-                    session.setEmail(rs.getString("email"));
-                    session.setRole(role);
-                    session.setUserId(id);
-                    return LoginResult.SUCCESS;
-                }
-            }
-
-            // ── 2. Not in users — check pending_users ─────────────
-            String pendingSql = "SELECT id FROM pending_users WHERE LOWER(email) = ?";
-            try (PreparedStatement ps = conn.prepareStatement(pendingSql)) {
-                ps.setString(1, email);
-                ResultSet rs = ps.executeQuery();
-                if (rs.next()) {
-                    return LoginResult.PENDING;
-                }
-            }
-
-            // ── 3. Brand new — insert into pending_users ──────────
-            String insertSql = "INSERT INTO pending_users (email) VALUES (?)";
-            try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
-                ps.setString(1, email);
-                ps.executeUpdate();
-            }
-            return LoginResult.SUBMITTED;
-
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return LoginResult.INVALID_CREDENTIALS;
-        }
-    }
-}
-package com.example.orderingsystem.Auth;
-
-/**
- * Singleton that stores the currently logged-in user for the session.
- */
-public class SessionManager {
-
-    private static SessionManager instance;
-
-    private String email;
-    private String role;
-    private String userId;
-
-    private SessionManager() {}
-
-    public static SessionManager getInstance() {
-        if (instance == null) {
-            instance = new SessionManager();
-        }
-        return instance;
-    }
-
-    // ── Setters ──────────────────────────────────────────────────
-    public void setEmail(String email)   { this.email  = email;  }
-    public void setRole(String role)     { this.role   = role;   }
-    public void setUserId(String userId) { this.userId = userId; }
-
-    // ── Getters ──────────────────────────────────────────────────
-    public String getEmail()  { return email;  }
-    public String getRole()   { return role;   }
-    public String getUserId() { return userId; }
-
-    // ── Role helpers ─────────────────────────────────────────────
-    public boolean isAdmin()   { return "admin".equalsIgnoreCase(role);   }
-    public boolean isRegular() { return "regular".equalsIgnoreCase(role); }
-
-    // ── Clear on logout ──────────────────────────────────────────
-    public void clear() {
-        email  = null;
-        role   = null;
-        userId = null;
-    }
-}
-package com.example.orderingsystem.Database;
-
-import java.io.IOException;
-import java.io.InputStream;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.SQLException;
-import java.util.Properties;
-
-// SUPABASE — credentials loaded from db.properties (NOT committed to git)
-public class DatabaseConnection {
-
-    private static String URL;
-    private static String USER;
-    private static String PASSWORD;
-
-    static {
-        Properties props = new Properties();
-        try (InputStream input = DatabaseConnection.class
-                .getClassLoader()
-                .getResourceAsStream("db.properties")) {
-
-            if (input != null) {
-                props.load(input);
-                URL      = props.getProperty("DB_URL");
-                USER     = props.getProperty("DB_USER");
-                PASSWORD = props.getProperty("DB_PASSWORD");
-            } else {
-                // Fallback: read from system environment variables
-                URL      = System.getenv("DB_URL");
-                USER     = System.getenv("DB_USER");
-                PASSWORD = System.getenv("DB_PASSWORD");
-            }
-
-        } catch (IOException e) {
-            throw new ExceptionInInitializerError("Could not load db.properties: " + e.getMessage());
-        }
-    }
-
-    public static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(URL, USER, PASSWORD);
-    }
-}
 package com.example.orderingsystem.Home;
 
 import com.example.orderingsystem.Database.DatabaseConnection;
@@ -943,7 +251,13 @@ public class HomeController {
                 sb.append("Status      : ").append(
                         rs.getString("STATUS_OF_ORDER") == null ? "Pending" : rs.getString("STATUS_OF_ORDER")).append("\n");
                 sb.append("Price       : ").append(
-                        rs.getDouble("PRICE") <= 0 ? "Not set" : "₱" + rs.getDouble("PRICE")).append("\n");
+                        rs.getDouble("PRICE") <= 0 ? "Not set" : "₱" + String.format("%,.2f", rs.getDouble("PRICE"))).append("\n");
+                // ── NEW: Payment Type info ──
+                String payType = rs.getString("PAYMENT_TYPE");
+                sb.append("Pay Type    : ").append(payType == null || payType.isEmpty() ? "Full" : payType).append("\n");
+                sb.append("Amount Paid : ₱").append(String.format("%,.2f", rs.getDouble("AMOUNT_PAID"))).append("\n");
+                double bal = rs.getDouble("BALANCE");
+                sb.append("Balance     : ").append(bal <= 0 ? "None" : "₱" + String.format("%,.2f", bal)).append("\n");
                 if ("Food".equals(type))
                     sb.append("Order       : ").append(
                             rs.getString("CUSTOM_ORDER") == null ? "N/A" : rs.getString("CUSTOM_ORDER")).append("\n");
@@ -960,7 +274,8 @@ public class HomeController {
 
                 VBox layout = new VBox(15, infoLabel, closeBtn);
                 layout.setStyle("-fx-padding: 20; -fx-alignment: center;");
-                infoStage.setScene(new Scene(layout, 420, 380));
+                // Increased height slightly for new payment fields
+                infoStage.setScene(new Scene(layout, 420, 430));
                 infoStage.showAndWait();
             }
         } catch (SQLException e) {
@@ -1025,9 +340,7 @@ public class HomeController {
                         rs.getTimestamp("order_date").toLocalDateTime(),
                         rs.getDouble("total_amount"),
                         rs.getString("status"),
-                        rs.getString("notes"),
-                        rs.getString("payment_method"),
-                        rs.getString("payment_reference")
+                        rs.getString("notes")
                 ));
             }
         } catch (SQLException e) {
@@ -1260,6 +573,17 @@ public class HomeController {
                 : "Cancelled".equals(r.status) ? "#dc2626" : "#d97706";
         status.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: " + statusColor + ";");
 
+        // ── NEW: Payment status label ──
+        String paymentType = (r.paymentType == null || r.paymentType.isEmpty()) ? "Full" : r.paymentType;
+        Label paymentLabel;
+        if ("Down".equals(paymentType) && r.balance > 0) {
+            paymentLabel = new Label("Balance: ₱" + String.format("%,.2f", r.balance) + " remaining");
+            paymentLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #d97706;");
+        } else {
+            paymentLabel = new Label("✅ Fully Paid");
+            paymentLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #16a34a;");
+        }
+
         HBox buttons = new HBox(6);
         buttons.setPadding(new javafx.geometry.Insets(4, 0, 0, 0));
 
@@ -1288,7 +612,8 @@ public class HomeController {
         cancelBtn.setOnAction(e -> markAsCancelled(r, status, cancelBtn, completeBtn));
 
         buttons.getChildren().addAll(viewBtn, completeBtn, cancelBtn);
-        card.getChildren().addAll(typeLabel, name, date, pkg, address, status, buttons);
+        // ── paymentLabel added here ──
+        card.getChildren().addAll(typeLabel, name, date, pkg, address, status, paymentLabel, buttons);
         return card;
     }
 
@@ -1297,6 +622,7 @@ public class HomeController {
         infoStage.initModality(Modality.APPLICATION_MODAL);
         infoStage.setTitle("Reservation Info");
 
+        String payType = (r.paymentType == null || r.paymentType.isEmpty()) ? "Full" : r.paymentType;
         String info =
                 "Name        : " + r.name + "\n" +
                         "Type        : " + (r.type == null ? "N/A" : r.type) + "\n" +
@@ -1305,7 +631,10 @@ public class HomeController {
                         "Total Guests: " + r.totalGuests + "\n" +
                         "Address     : " + r.address + "\n" +
                         "Status      : " + (r.status == null || r.status.isEmpty() ? "Pending" : r.status) + "\n" +
-                        "Price       : " + (r.price <= 0 ? "Not set" : "₱" + r.price);
+                        "Price       : " + (r.price <= 0 ? "Not set" : "₱" + String.format("%,.2f", r.price)) + "\n" +
+                        "Pay Type    : " + payType + "\n" +
+                        "Amount Paid : ₱" + String.format("%,.2f", r.amountPaid) + "\n" +
+                        "Balance     : " + (r.balance <= 0 ? "None" : "₱" + String.format("%,.2f", r.balance));
 
         Label infoLabel = new Label(info);
         infoLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 13; -fx-padding: 20;");
@@ -1315,7 +644,7 @@ public class HomeController {
 
         VBox layout = new VBox(15, infoLabel, closeBtn);
         layout.setStyle("-fx-padding: 20; -fx-alignment: center;");
-        infoStage.setScene(new Scene(layout, 350, 280));
+        infoStage.setScene(new Scene(layout, 350, 320));
         infoStage.showAndWait();
     }
 
@@ -1405,6 +734,10 @@ public class HomeController {
                 r.address      = rs.getString("ADDRESS");
                 r.status       = rs.getString("STATUS_OF_ORDER");
                 r.price        = rs.getDouble("PRICE");
+                // ── NEW: read payment columns ──
+                r.paymentType  = rs.getString("PAYMENT_TYPE");
+                r.amountPaid   = rs.getDouble("AMOUNT_PAID");
+                r.balance      = rs.getDouble("BALANCE");
                 list.add(r);
             }
         } catch (SQLException e) {
@@ -1419,6 +752,9 @@ public class HomeController {
         int orderPackage, totalGuests;
         double price;
         String paymentMethod, notes, contact, customOrder, completedDate, packageName;
+        // NEW:
+        String paymentType;
+        double amountPaid, balance;
     }
 }
 package com.example.orderingsystem.Management;
@@ -1465,9 +801,6 @@ public class ManagementController {
     @FXML private TableColumn<Order, String>  orderCustomerCol;
     @FXML private TableColumn<Order, String>  orderDateCol;
     @FXML private TableColumn<Order, Double>  orderTotalCol;
-    @FXML private TableColumn<Order, String>  orderPaymentCol;
-    @FXML private TableColumn<Order, String>  orderReceivedCol;
-    @FXML private TableColumn<Order, String>  orderChangeCol;
     @FXML private TableColumn<Order, String>  orderNotesCol;
     @FXML private TableColumn<Order, String>  orderStatusCol;
     @FXML private TableColumn<Order, Void>    orderActionsCol;
@@ -1501,7 +834,6 @@ public class ManagementController {
     @FXML private DatePicker       rhDatePicker;
     @FXML private ComboBox<String> rhTypeFilter;
 
-    // ── User Management (injected child controller) ───────────────────────────
     @FXML private UserManagementController userManagementController;
 
     private final ObservableList<ResHistoryRow> resHistRows = FXCollections.observableArrayList();
@@ -1634,44 +966,6 @@ public class ManagementController {
             }
         });
 
-        orderPaymentCol.setCellValueFactory(data ->
-                new SimpleStringProperty(nullToEmpty(data.getValue().getPaymentMethod())));
-        orderPaymentCol.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String v, boolean empty) {
-                super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText(null); setStyle(""); return; }
-                setText(v);
-                String color = "GCash".equalsIgnoreCase(v) ? "#06b6d4" : "#a78bfa";
-                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
-            }
-        });
-
-        orderReceivedCol.setCellValueFactory(data -> {
-            String ref = nullToEmpty(data.getValue().getPaymentReference());
-            return new SimpleStringProperty(parseReceived(ref));
-        });
-        orderReceivedCol.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String v, boolean empty) {
-                super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                setText(v);
-                setStyle("-fx-text-fill: #e2e8f0;");
-            }
-        });
-
-        orderChangeCol.setCellValueFactory(data -> {
-            String ref = nullToEmpty(data.getValue().getPaymentReference());
-            return new SimpleStringProperty(parseChange(ref));
-        });
-        orderChangeCol.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String v, boolean empty) {
-                super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                setText(v);
-                setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
-            }
-        });
-
         orderNotesCol.setCellValueFactory(data ->
                 new SimpleStringProperty(nullToEmpty(data.getValue().getNotes())));
         orderNotesCol.setCellFactory(col -> new TableCell<>() {
@@ -1794,8 +1088,7 @@ public class ManagementController {
                 "Order #" + order.getId() +
                         "  -  " + nullToEmpty(order.getCustomerName()) +
                         "  -  " + order.getOrderDate().format(FORMATTER) +
-                        "  -  P" + String.format("%.2f", order.getTotalAmount()) +
-                        (order.getPaymentMethod() != null ? "  -  " + order.getPaymentMethod() : ""));
+                        "  -  ₱" + String.format("%.2f", order.getTotalAmount()));
         details.setAll(OrderDAO.getOrderDetails(order.getId()));
     }
 
@@ -1940,24 +1233,6 @@ public class ManagementController {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private String parseReceived(String ref) {
-        if (ref == null || ref.isBlank()) return "";
-        try {
-            if (ref.contains("Received:") && ref.contains("|"))
-                return ref.substring(ref.indexOf("Received:") + 9, ref.indexOf("|")).trim();
-        } catch (Exception ignored) {}
-        return "";
-    }
-
-    private String parseChange(String ref) {
-        if (ref == null || ref.isBlank()) return "";
-        try {
-            if (ref.contains("Change:"))
-                return ref.substring(ref.indexOf("Change:") + 7).trim();
-        } catch (Exception ignored) {}
-        return "";
-    }
-
     private String nullToEmpty(String s) { return s == null ? "" : s; }
 
     private void setStatus(String message) {
@@ -1979,561 +1254,919 @@ public class ManagementController {
         public double price;
     }
 }
-package com.example.orderingsystem;
+package com.example.orderingsystem.Order;
 
-import com.example.orderingsystem.Auth.SessionManager;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.layout.BorderPane;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
 
-import java.io.IOException;
-import java.net.URL;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 
-public class MainController {
+public class OrderHistoryController {
 
-    @FXML private BorderPane contentPane;
-    @FXML private Button     managementButton;
+    // ── Orders table ──────────────────────────────────────────────────────────
+    @FXML private TableView<Order>            ordersTable;
+    @FXML private TableColumn<Order, Integer> orderIdCol;
+    @FXML private TableColumn<Order, String>  orderCustomerCol;
+    @FXML private TableColumn<Order, String>  orderDateCol;
+    @FXML private TableColumn<Order, Double>  orderTotalCol;
+    @FXML private TableColumn<Order, String>  orderStatusCol;
+    @FXML private TableColumn<Order, Void>    orderActionsCol;
 
-    // Track current loaded page to avoid re-loading the same one
-    private String currentPage = "";
+    // ── Notes column (programmatic) ───────────────────────────────────────────
+    private final TableColumn<Order, String> orderNotesCol = new TableColumn<>("Notes");
+
+    // ── Details table ─────────────────────────────────────────────────────────
+    @FXML private TableView<OrderDetail>            detailsTable;
+    @FXML private TableColumn<OrderDetail, String>  detailNameCol;
+    @FXML private TableColumn<OrderDetail, Integer> detailQtyCol;
+    @FXML private TableColumn<OrderDetail, Double>  detailPriceCol;
+    @FXML private TableColumn<OrderDetail, Double>  detailSubtotalCol;
+
+    @FXML private Label selectedOrderLabel;
+
+    private final ObservableList<Order>       orders  = FXCollections.observableArrayList();
+    private final ObservableList<OrderDetail> details = FXCollections.observableArrayList();
+
+    private static final DateTimeFormatter FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     @FXML
     public void initialize() {
-        SessionManager session = SessionManager.getInstance();
-        if (session.isAdmin()) {
-            managementButton.setVisible(true);
-            managementButton.setManaged(true);
-        } else {
-            managementButton.setVisible(false);
-            managementButton.setManaged(false);
-        }
+        setupOrdersTable();
+        setupDetailsTable();
+        loadAllOrders();
 
-        loadHome();
+        ordersTable.getSelectionModel().selectedItemProperty().addListener(
+                (obs, oldVal, newVal) -> {
+                    if (newVal != null) loadOrderDetails(newVal);
+                }
+        );
     }
 
-    private void loadPage(String absoluteFxmlPath) {
-        // Guard: never load MainLayout into itself
-        if (absoluteFxmlPath.contains("MainLayout")) {
-            System.err.println("[MainController] BLOCKED attempt to load MainLayout into contentPane!");
-            return;
+    @SuppressWarnings("unchecked")
+    private void setupOrdersTable() {
+        ordersTable.setItems(orders);
+        ordersTable.setPlaceholder(new Label("No orders found."));
+
+        orderIdCol.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().getId()).asObject());
+
+        orderCustomerCol.setCellValueFactory(data ->
+                new SimpleStringProperty(
+                        data.getValue().getCustomerName() == null ? ""
+                                : data.getValue().getCustomerName()));
+
+        orderDateCol.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getOrderDate().format(FORMATTER)));
+
+        orderTotalCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getTotalAmount()).asObject());
+        orderTotalCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Double total, boolean empty) {
+                super.updateItem(total, empty);
+                setText(empty || total == null ? null : String.format("₱%.2f", total));
+            }
+        });
+
+        orderStatusCol.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getStatus()));
+        orderStatusCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String status, boolean empty) {
+                super.updateItem(status, empty);
+                if (empty || status == null) {
+                    setText(null); setStyle("");
+                } else {
+                    setText(status);
+                    switch (status) {
+                        case "Completed" -> setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
+                        case "Cancelled" -> setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold;");
+                        default          -> setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
+                    }
+                }
+            }
+        });
+
+        // ── Notes (programmatic) ──
+        orderNotesCol.setPrefWidth(160);
+        orderNotesCol.setCellValueFactory(data ->
+                new SimpleStringProperty(
+                        data.getValue().getNotes() == null ? ""
+                                : data.getValue().getNotes()));
+        orderNotesCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String note, boolean empty) {
+                super.updateItem(note, empty);
+                if (empty || note == null || note.isBlank()) {
+                    setText(null); setTooltip(null);
+                } else {
+                    String display = note.length() > 30 ? note.substring(0, 28) + "..." : note;
+                    setText(display);
+                    setTooltip(new Tooltip(note));
+                }
+            }
+        });
+
+        // ── Actions ──
+        orderActionsCol.setCellFactory(col -> new TableCell<>() {
+            private final Button completeBtn = new Button("Complete");
+            private final Button cancelBtn   = new Button("Cancel");
+            private final Button deleteBtn   = new Button("Delete");
+            private final HBox   box         = new HBox(6, completeBtn, cancelBtn, deleteBtn);
+
+            {
+                box.setAlignment(Pos.CENTER);
+                completeBtn.setStyle("""
+                        -fx-background-color: #22c55e;
+                        -fx-text-fill: white; -fx-font-size: 11px;
+                        -fx-background-radius: 4; -fx-cursor: hand;
+                        """);
+                cancelBtn.setStyle("""
+                        -fx-background-color: #f59e0b;
+                        -fx-text-fill: white; -fx-font-size: 11px;
+                        -fx-background-radius: 4; -fx-cursor: hand;
+                        """);
+                deleteBtn.setStyle("""
+                        -fx-background-color: #ef4444;
+                        -fx-text-fill: white; -fx-font-size: 11px;
+                        -fx-background-radius: 4; -fx-cursor: hand;
+                        """);
+
+                completeBtn.setOnAction(e -> {
+                    Order order = getTableView().getItems().get(getIndex());
+                    if ("Completed".equals(order.getStatus())) return;
+                    OrderDAO.updateOrderStatus(order.getId(), "Completed");
+                    OrderDAO.deductInventoryByOrderId(order.getId());
+                    List<String> lowStock = OrderDAO.getLowStockWarningsByOrderId(order.getId());
+                    order.setStatus("Completed");
+                    getTableView().refresh();
+                    if (!lowStock.isEmpty()) {
+                        StringBuilder warn = new StringBuilder("The following ingredients are running low:\n\n");
+                        for (String name : lowStock) warn.append("  [!]  ").append(name).append("\n");
+                        warn.append("\nPlease restock before the next order.");
+                        Alert lowAlert = new Alert(Alert.AlertType.WARNING);
+                        lowAlert.setTitle("Low Stock Warning");
+                        lowAlert.setHeaderText("Stock alert for " + lowStock.size() + " ingredient(s)");
+                        lowAlert.setContentText(warn.toString());
+                        lowAlert.getDialogPane().setMinWidth(420);
+                        lowAlert.show();
+                    }
+                });
+
+                cancelBtn.setOnAction(e -> {
+                    Order order = getTableView().getItems().get(getIndex());
+                    OrderDAO.updateOrderStatus(order.getId(), "Cancelled");
+                    order.setStatus("Cancelled");
+                    getTableView().refresh();
+                });
+
+                deleteBtn.setOnAction(e -> {
+                    Order order = getTableView().getItems().get(getIndex());
+                    Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                            "Delete Order #" + order.getId() + "?",
+                            ButtonType.YES, ButtonType.NO);
+                    confirm.showAndWait().ifPresent(r -> {
+                        if (r == ButtonType.YES) {
+                            OrderDAO.deleteOrder(order.getId());
+                            orders.remove(order);
+                            details.clear();
+                            selectedOrderLabel.setText("Select an order to view details");
+                        }
+                    });
+                });
+            }
+
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty ? null : box);
+            }
+        });
+
+        // Add Notes column before Actions
+        int actionsIndex = ordersTable.getColumns().indexOf(orderActionsCol);
+        if (actionsIndex >= 0) {
+            ordersTable.getColumns().add(actionsIndex, orderNotesCol);
+        } else {
+            ordersTable.getColumns().add(orderNotesCol);
+        }
+    }
+
+    private void setupDetailsTable() {
+        detailsTable.setItems(details);
+        detailsTable.setPlaceholder(new Label("Select an order to view its items."));
+
+        detailNameCol.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().getFoodName()));
+        detailQtyCol.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().getQuantity()).asObject());
+        detailPriceCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getPrice()).asObject());
+        detailPriceCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double price, boolean empty) {
+                super.updateItem(price, empty);
+                setText(empty || price == null ? null : String.format("₱%.2f", price));
+            }
+        });
+        detailSubtotalCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getSubtotal()).asObject());
+        detailSubtotalCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double subtotal, boolean empty) {
+                super.updateItem(subtotal, empty);
+                setText(empty || subtotal == null ? null : String.format("₱%.2f", subtotal));
+            }
+        });
+    }
+
+    private void loadAllOrders() {
+        orders.setAll(OrderDAO.getAllOrders());
+    }
+
+    private void loadOrderDetails(Order order) {
+        StringBuilder label = new StringBuilder();
+        label.append("Items for Order #").append(order.getId());
+        label.append("  |  Customer: ")
+                .append(order.getCustomerName() == null ? "N/A" : order.getCustomerName());
+        label.append("  |  ").append(order.getOrderDate().format(FORMATTER));
+        label.append("  |  Total: ₱").append(String.format("%.2f", order.getTotalAmount()));
+        if (order.getNotes() != null && !order.getNotes().isBlank())
+            label.append("  |  Notes: ").append(order.getNotes());
+        selectedOrderLabel.setText(label.toString());
+        details.setAll(OrderDAO.getOrderDetails(order.getId()));
+    }
+
+    @FXML
+    private void handleRefresh() {
+        loadAllOrders();
+        details.clear();
+        selectedOrderLabel.setText("Select an order to view details");
+    }
+}
+package com.example.orderingsystem.Order;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+public class Order {
+
+    private int id;
+    private String customerName;
+    private LocalDateTime orderDate;
+    private double totalAmount;
+    private String status;
+    private List<OrderDetail> orderDetails;
+    private String notes;
+
+    public Order(int id, String customerName, LocalDateTime orderDate,
+                 double totalAmount, String status, String notes) {
+        this.id           = id;
+        this.customerName = customerName;
+        this.orderDate    = orderDate;
+        this.totalAmount  = totalAmount;
+        this.status       = status;
+        this.notes        = notes;
+    }
+
+    public int getId()                         { return id; }
+    public String getCustomerName()            { return customerName; }
+    public LocalDateTime getOrderDate()        { return orderDate; }
+    public double getTotalAmount()             { return totalAmount; }
+    public String getStatus()                  { return status; }
+    public List<OrderDetail> getOrderDetails() { return orderDetails; }
+    public String getNotes()                   { return notes; }
+
+    public void setStatus(String status) { this.status = status; }
+    public void setNotes(String notes)   { this.notes = notes; }
+}
+package com.example.orderingsystem.Order;
+
+import com.example.orderingsystem.Database.DatabaseConnection;
+import javafx.collections.ObservableList;
+
+import java.sql.*;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+public class OrderDAO {
+
+    // ── SAVE ORDER ────────────────────────────────────────────────────────────
+    public static int saveOrder(ObservableList<CartItem> cartItems, double totalAmount,
+                                String customerName, String notes) {
+
+        String orderSql =
+                "INSERT INTO orders(customer_name, order_date, total_amount, status, notes) " +
+                        "VALUES(?,?,?,?,?)";
+
+        String detailSql =
+                "INSERT INTO order_details(order_id, food_id, food_name, quantity, price, subtotal) " +
+                        "VALUES (?,?,?,?,?,?)";
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+
+            int orderId;
+            try (PreparedStatement stmt = conn.prepareStatement(orderSql, Statement.RETURN_GENERATED_KEYS)) {
+                stmt.setString(1, customerName);
+                stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+                stmt.setDouble(3, totalAmount);
+                stmt.setString(4, "Pending");
+                stmt.setString(5, (notes == null || notes.isEmpty()) ? null : notes);
+                stmt.executeUpdate();
+
+                ResultSet rs = stmt.getGeneratedKeys();
+                if (rs.next()) orderId = rs.getInt(1);
+                else { conn.rollback(); return -1; }
+            }
+
+            try (PreparedStatement stmt = conn.prepareStatement(detailSql)) {
+                for (CartItem item : cartItems) {
+                    stmt.setInt(1, orderId);
+                    stmt.setInt(2, item.getId());
+                    stmt.setString(3, item.getName());
+                    stmt.setInt(4, item.getQuantity());
+                    stmt.setDouble(5, item.getPrice());
+                    stmt.setDouble(6, item.getSubtotal());
+                    stmt.addBatch();
+                }
+                stmt.executeBatch();
+            }
+
+            conn.commit();
+            return orderId;
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return -1;
+        }
+    }
+
+    // ── GET ALL ORDERS ────────────────────────────────────────────────────────
+    public static List<Order> getAllOrders() {
+        List<Order> orders = new ArrayList<>();
+        String sql =
+                "SELECT id, customer_name, order_date, total_amount, status, notes " +
+                        "FROM orders " +
+                        "ORDER BY order_date DESC";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                orders.add(new Order(
+                        rs.getInt("id"),
+                        rs.getString("customer_name"),
+                        rs.getTimestamp("order_date").toLocalDateTime(),
+                        rs.getDouble("total_amount"),
+                        rs.getString("status"),
+                        rs.getString("notes")
+                ));
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
         }
 
-        // Guard: don't reload the same page twice
-        if (absoluteFxmlPath.equals(currentPage)) return;
+        return orders;
+    }
 
-        try {
-            URL url = MainController.class.getResource(absoluteFxmlPath);
-            if (url == null) {
-                System.err.println("[MainController] FXML not found: " + absoluteFxmlPath);
-                return;
+    // ── GET ORDER DETAILS ─────────────────────────────────────────────────────
+    public static List<OrderDetail> getOrderDetails(int orderId) {
+        List<OrderDetail> details = new ArrayList<>();
+        String sql = "SELECT * FROM order_details WHERE order_id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, orderId);
+            ResultSet rs = stmt.executeQuery();
+            while (rs.next()) {
+                details.add(new OrderDetail(
+                        orderId,
+                        rs.getInt("food_id"),
+                        rs.getString("food_name"),
+                        rs.getInt("quantity"),
+                        rs.getDouble("price")
+                ));
             }
-            Node view = FXMLLoader.load(url);
-            contentPane.setCenter(view);
-            currentPage = absoluteFxmlPath;
-        } catch (IOException e) {
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return details;
+    }
+
+    // ── DEDUCT INVENTORY BY ORDER ID ─────────────────────────────────────────
+    public static void deductInventoryByOrderId(int orderId) {
+        String selectSql =
+                "SELECT od.quantity AS order_qty, mi.inventory_id, mi.quantity_required " +
+                        "FROM order_details od " +
+                        "JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
+                        "WHERE od.order_id = ?";
+
+        String deductSql =
+                "UPDATE inventory SET quantity = GREATEST(0, quantity - ?) WHERE id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement selectStmt = conn.prepareStatement(selectSql);
+             PreparedStatement deductStmt = conn.prepareStatement(deductSql)) {
+
+            selectStmt.setInt(1, orderId);
+            ResultSet rs = selectStmt.executeQuery();
+            int rowCount = 0;
+
+            while (rs.next()) {
+                rowCount++;
+                int    orderQty         = rs.getInt("order_qty");
+                int    inventoryId      = rs.getInt("inventory_id");
+                double quantityRequired = rs.getDouble("quantity_required");
+                double totalDeduct      = quantityRequired * orderQty;
+
+                deductStmt.setDouble(1, totalDeduct);
+                deductStmt.setInt(2, inventoryId);
+                deductStmt.addBatch();
+            }
+
+            if (rowCount > 0) deductStmt.executeBatch();
+
+        } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
-    @FXML
-    public void loadHome() {
-        loadPage("/com/example/orderingsystem/Home/Main.fxml");
+    // ── LOW STOCK WARNINGS BY ORDER ID ───────────────────────────────────────
+    public static List<String> getLowStockWarningsByOrderId(int orderId) {
+        List<String> warnings = new ArrayList<>();
+        String sql =
+                "SELECT DISTINCT i.ingredient_name FROM inventory i " +
+                        "JOIN menu_ingredients mi ON mi.inventory_id = i.id " +
+                        "JOIN order_details od    ON od.food_id = mi.food_id " +
+                        "WHERE od.order_id = ? AND i.quantity <= i.low_stock_threshold";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, orderId);
+            ResultSet rs = stmt.executeQuery();
+            while (rs.next()) warnings.add(rs.getString("ingredient_name"));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return warnings;
     }
 
-    @FXML
-    public void loadOrder() {
-        loadPage("/com/example/orderingsystem/Ordering/Order.fxml");
+    // ── UPDATE STATUS ─────────────────────────────────────────────────────────
+    public static void updateOrderStatus(int orderId, String status) {
+        String sql = "UPDATE orders SET status = ? WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, status);
+            stmt.setInt(2, orderId);
+            stmt.executeUpdate();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
-    @FXML
-    public void loadStocks() {
-        loadPage("/com/example/orderingsystem/Inventory/Inventory.fxml");
-    }
-
-    @FXML
-    public void loadReservation() {
-        loadPage("/com/example/orderingsystem/Reservation/Reservation.fxml");
-    }
-
-    @FXML
-    public void loadManagement() {
-        loadPage("/com/example/orderingsystem/Management/Management.fxml");
+    // ── DELETE ORDER ──────────────────────────────────────────────────────────
+    public static void deleteOrder(int orderId) {
+        String sql = "DELETE FROM orders WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, orderId);
+            stmt.executeUpdate();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 }
-
-<?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
-
-<VBox xmlns="http://javafx.com/javafx/17"
-      xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.example.orderingsystem.Auth.UserManagementController"
-      spacing="16"
-      style="-fx-background-color: #0f0f1a; -fx-padding: 20;">
-
-    <!-- HEADER -->
-    <HBox alignment="CENTER_LEFT" spacing="12">
-        <Label text="👥  User Management"
-               style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
-        <Region HBox.hgrow="ALWAYS"/>
-        <Button text="↻ Refresh"
-                onAction="#refresh"
-                style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
-                       -fx-font-size: 12px; -fx-font-weight: bold;
-                       -fx-background-radius: 7; -fx-cursor: hand; -fx-padding: 6 14;"/>
-    </HBox>
-
-    <Separator style="-fx-background-color: #2d2d4e;"/>
-
-    <!-- PENDING REQUESTS SECTION -->
-    <VBox spacing="10">
-        <HBox alignment="CENTER_LEFT" spacing="10">
-            <Label text="⏳  Pending Requests"
-                   style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #f59e0b;"/>
-            <Label fx:id="pendingCountLabel" text="0 pending"
-                   style="-fx-font-size: 11px; -fx-text-fill: #6b7280;
-                          -fx-background-color: #2d2d4e;
-                          -fx-background-radius: 12;
-                          -fx-padding: 2 8;"/>
-        </HBox>
-
-        <ScrollPane fitToWidth="true" prefHeight="220"
-                    style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;">
-            <VBox fx:id="pendingList" spacing="8" style="-fx-padding: 2;"/>
-        </ScrollPane>
-    </VBox>
-
-    <Separator style="-fx-background-color: #2d2d4e;"/>
-
-    <!-- APPROVED USERS SECTION -->
-    <VBox spacing="10" VBox.vgrow="ALWAYS">
-        <HBox alignment="CENTER_LEFT" spacing="10">
-            <Label text="✅  Approved Users"
-                   style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #22c55e;"/>
-            <Label fx:id="approvedCountLabel" text="0 users"
-                   style="-fx-font-size: 11px; -fx-text-fill: #6b7280;
-                          -fx-background-color: #2d2d4e;
-                          -fx-background-radius: 12;
-                          -fx-padding: 2 8;"/>
-        </HBox>
-
-        <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS"
-                    style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;">
-            <VBox fx:id="approvedList" spacing="8" style="-fx-padding: 2;"/>
-        </ScrollPane>
-    </VBox>
-
-</VBox>
-
-<?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
-
-<BorderPane xmlns="http://javafx.com/javafx/17"
-            xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.example.orderingsystem.Auth.LoginController"
-            style="-fx-background-color: #0f0f1a;">
-
-    <center>
-        <VBox alignment="CENTER" spacing="0"
-              maxWidth="420" maxHeight="600">
-
-            <!-- CARD -->
-            <VBox spacing="20"
-                  style="-fx-background-color: #1a1a2e;
-                         -fx-background-radius: 16;
-                         -fx-border-color: #2d2d4e;
-                         -fx-border-width: 1;
-                         -fx-border-radius: 16;
-                         -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);
-                         -fx-padding: 40 40 36 40;">
-
-                <!-- LOGO / TITLE -->
-                <VBox alignment="CENTER" spacing="6">
-                    <Label text="🍽"
-                           style="-fx-font-size: 40px;"/>
-                    <Label text="POS System"
-                           style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
-                    <Label text="Sign in to your account"
-                           style="-fx-font-size: 13px; -fx-text-fill: #6b7280;"/>
-                </VBox>
-
-                <!-- DIVIDER -->
-                <Separator style="-fx-background-color: #2d2d4e;"/>
-
-                <!-- EMAIL FIELD -->
-                <VBox spacing="6">
-                    <Label text="Email Address"
-                           style="-fx-font-size: 12px; -fx-text-fill: #9ca3af; -fx-font-weight: bold;"/>
-                    <TextField fx:id="emailField"
-                               promptText="Enter your email"
-                               style="-fx-background-color: #0f0f1a;
-                                      -fx-text-fill: #e2e8f0;
-                                      -fx-prompt-text-fill: #4b5563;
-                                      -fx-font-size: 14px;
-                                      -fx-background-radius: 8;
-                                      -fx-border-color: #2d2d4e;
-                                      -fx-border-radius: 8;
-                                      -fx-border-width: 1;
-                                      -fx-padding: 10 14;"/>
-                </VBox>
-
-                <!-- PASSWORD FIELD -->
-                <VBox spacing="6">
-                    <Label text="Password"
-                           style="-fx-font-size: 12px; -fx-text-fill: #9ca3af; -fx-font-weight: bold;"/>
-                    <PasswordField fx:id="passwordField"
-                                   promptText="Enter your password"
-                                   style="-fx-background-color: #0f0f1a;
-                                         -fx-text-fill: #e2e8f0;
-                                         -fx-prompt-text-fill: #4b5563;
-                                         -fx-font-size: 14px;
-                                         -fx-background-radius: 8;
-                                         -fx-border-color: #2d2d4e;
-                                         -fx-border-radius: 8;
-                                         -fx-border-width: 1;
-                                         -fx-padding: 10 14;"/>
-                </VBox>
-
-                <!-- MESSAGE LABEL -->
-                <Label fx:id="messageLabel"
-                       text=""
-                       wrapText="true"
-                       maxWidth="340"
-                       style="-fx-font-size: 12px; -fx-text-fill: #ef4444;"/>
-
-                <!-- LOGIN BUTTON -->
-                <Button fx:id="loginButton"
-                        text="Sign In"
-                        maxWidth="Infinity"
-                        prefHeight="44"
-                        onAction="#handleLogin"
-                        style="-fx-background-color: #4a6cf7;
-                               -fx-text-fill: white;
-                               -fx-font-size: 14px;
-                               -fx-font-weight: bold;
-                               -fx-background-radius: 8;
-                               -fx-cursor: hand;"/>
-
-                <!-- FOOTER NOTE -->
-                <Label text="Don't have an account? Sign in with your email to request access."
-                       wrapText="true"
-                       maxWidth="340"
-                       style="-fx-font-size: 11px; -fx-text-fill: #4b5563; -fx-text-alignment: center;"/>
-
-            </VBox>
-
-        </VBox>
-    </center>
-
-</BorderPane>
-
-<?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
-
-<BorderPane xmlns="http://javafx.com/javafx/21"
-            xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.example.orderingsystem.Home.HomeController"
-            style="-fx-background-color: #f0f2f8;">
-
-    <!-- HEADER -->
-    <top>
-        <HBox alignment="CENTER_LEFT" spacing="16"
-              style="-fx-background-color: #ffffff;
-                     -fx-border-color: #e5e7eb;
-                     -fx-border-width: 0 0 1 0;
-                     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 8, 0, 0, 2);">
-            <padding><Insets top="14" right="24" bottom="14" left="24"/></padding>
-
-            <Region prefWidth="4" prefHeight="28"
-                    style="-fx-background-color: #4a6cf7; -fx-background-radius: 2;"/>
-
-            <Label text="Dashboard"
-                   style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
-
-            <Region HBox.hgrow="ALWAYS"/>
-
-            <Label text="Reservation &amp; Order Hub"
-                   style="-fx-font-size: 11px; -fx-text-fill: #6b7280;
-                          -fx-background-color: #f3f4f6;
-                          -fx-background-radius: 20;
-                          -fx-padding: 4 12;"/>
-
-            <Button text="🔄  Refresh"
-                    onAction="#handleRefreshOrders"
-                    style="-fx-background-color: #4a6cf7;
-                           -fx-text-fill: white;
-                           -fx-font-weight: bold;
-                           -fx-font-size: 12px;
-                           -fx-background-radius: 20;
-                           -fx-padding: 6 16;
-                           -fx-cursor: hand;"/>
-        </HBox>
-    </top>
-
-    <!-- CENTER -->
-    <center>
-        <VBox spacing="14" style="-fx-padding: 16;">
-
-            <!-- STAT CARDS -->
-            <HBox spacing="12">
-
-                <VBox spacing="4" prefWidth="180"
-                      style="-fx-background-color: #ffffff;
-                             -fx-padding: 16 20;
-                             -fx-background-radius: 12;
-                             -fx-border-color: #e5e7eb;
-                             -fx-border-width: 1;
-                             -fx-border-radius: 12;
-                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 6, 0, 0, 2);">
-                    <HBox spacing="8" alignment="CENTER_LEFT">
-                        <Label text="🛒" style="-fx-font-size: 18px;"/>
-                        <VBox>
-                            <Label text="Orders Today"
-                                   style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
-                            <Label fx:id="ordersCountLabel" text="0"
-                                   style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
-                        </VBox>
-                    </HBox>
-                </VBox>
-
-                <VBox spacing="4" prefWidth="200"
-                      style="-fx-background-color: #ffffff;
-                             -fx-padding: 16 20;
-                             -fx-background-radius: 12;
-                             -fx-border-color: #e5e7eb;
-                             -fx-border-width: 1;
-                             -fx-border-radius: 12;
-                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 6, 0, 0, 2);">
-                    <HBox spacing="8" alignment="CENTER_LEFT">
-                        <Label text="📋" style="-fx-font-size: 18px;"/>
-                        <VBox>
-                            <Label text="Active Reservations"
-                                   style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
-                            <Label fx:id="reservationsCountLabel" text="0"
-                                   style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
-                        </VBox>
-                    </HBox>
-                </VBox>
-
-            </HBox>
-
-            <!-- CALENDAR + ORDER MONITOR ROW -->
-            <HBox spacing="14" VBox.vgrow="ALWAYS">
-
-                <!-- CALENDAR -->
-                <VBox spacing="10" prefWidth="340"
-                      style="-fx-background-color: #ffffff;
-                             -fx-padding: 16;
-                             -fx-background-radius: 14;
-                             -fx-border-color: #e5e7eb;
-                             -fx-border-width: 1;
-                             -fx-border-radius: 14;
-                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 8, 0, 0, 3);">
-
-                    <HBox alignment="CENTER" spacing="0"
-                          style="-fx-background-color: #f9fafb;
-                                 -fx-background-radius: 8;
-                                 -fx-padding: 4 6;">
-                        <Button text="◀" onAction="#handlePrevMonth"
-                                style="-fx-background-color: transparent;
-                                       -fx-font-size: 12px; -fx-text-fill: #6b7280;
-                                       -fx-cursor: hand; -fx-padding: 4 10;"/>
-                        <Label fx:id="monthYearLabel" text="Month Year"
-                               style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #111827;"
-                               HBox.hgrow="ALWAYS" alignment="CENTER" maxWidth="Infinity"/>
-                        <Button text="▶" onAction="#handleNextMonth"
-                                style="-fx-background-color: transparent;
-                                       -fx-font-size: 12px; -fx-text-fill: #6b7280;
-                                       -fx-cursor: hand; -fx-padding: 4 10;"/>
-                    </HBox>
-
-                    <GridPane fx:id="calendarGrid" hgap="3" vgap="3" style="-fx-padding: 2;"/>
-
-                    <HBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 2 0 0 2;">
-                        <Label text="■" style="-fx-text-fill: #4a6cf7; -fx-font-size: 10px;"/>
-                        <Label text="Today + Reservation"
-                               style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
-                        <Label text="■" style="-fx-text-fill: #1d4ed8; -fx-font-size: 10px;"/>
-                        <Label text="Has Reservation"
-                               style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
-                    </HBox>
-
-                    <Separator/>
-
-                    <Label fx:id="selectedDateLabel"
-                           text="Click a highlighted date to view reservations"
-                           style="-fx-font-size: 11px; -fx-text-fill: #6b7280; -fx-font-style: italic;"
-                           wrapText="true"/>
-
-                    <ScrollPane fitToWidth="true" prefHeight="130"
-                                style="-fx-background-color: transparent;
-                                       -fx-background: transparent;
-                                       -fx-border-color: transparent;">
-                        <VBox fx:id="calendarReservationList" spacing="5"/>
-                    </ScrollPane>
-
-                </VBox>
-
-                <!-- ORDER MONITOR -->
-                <VBox spacing="10" HBox.hgrow="ALWAYS"
-                      style="-fx-background-color: #ffffff;
-                             -fx-padding: 16;
-                             -fx-background-radius: 14;
-                             -fx-border-color: #e5e7eb;
-                             -fx-border-width: 1;
-                             -fx-border-radius: 14;
-                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 8, 0, 0, 3);">
-
-                    <HBox alignment="CENTER_LEFT" spacing="10">
-                        <Label text="🛒" style="-fx-font-size: 16px;"/>
-                        <Label text="Orders Monitor"
-                               style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #111827;"
-                               HBox.hgrow="ALWAYS"/>
-                        <Label text="Today + Pending"
-                               style="-fx-font-size: 10px; -fx-text-fill: #9ca3af;
-                                      -fx-background-color: #f3f4f6;
-                                      -fx-background-radius: 20; -fx-padding: 3 10;"/>
-                    </HBox>
-
-                    <Separator/>
-
-                    <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS"
-                                style="-fx-background-color: transparent;
-                                       -fx-background: transparent;
-                                       -fx-border-color: transparent;">
-                        <VBox fx:id="orderMonitorList" spacing="10" style="-fx-padding: 2;"/>
-                    </ScrollPane>
-
-                </VBox>
-
-            </HBox>
-        </VBox>
-    </center>
-
-    <!-- RIGHT PANEL — Reservation Monitor only, no history button -->
-    <right>
-        <VBox prefWidth="290" spacing="10"
-              style="-fx-background-color: #ffffff;
-                     -fx-padding: 16;
-                     -fx-border-color: #e5e7eb;
-                     -fx-border-width: 0 0 0 1;
-                     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.04), 8, -2, 0, 0);">
-
-            <HBox alignment="CENTER_LEFT" spacing="8">
-                <Label text="📋" style="-fx-font-size: 16px;"/>
-                <Label text="Reservation Monitor"
-                       style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #111827;"
-                       HBox.hgrow="ALWAYS"/>
-            </HBox>
-
-            <Label text="Active &amp; pending reservations"
-                   style="-fx-font-size: 11px; -fx-text-fill: #9ca3af;"/>
-
-            <HBox spacing="6" alignment="CENTER_LEFT">
-                <TextField fx:id="reservationSearchField"
-                           promptText="🔍  Search by name..."
-                           prefHeight="34"
-                           HBox.hgrow="ALWAYS"
-                           style="-fx-font-size: 12px;
-                                  -fx-background-radius: 20;
-                                  -fx-border-radius: 20;
-                                  -fx-border-color: #e5e7eb;
-                                  -fx-padding: 6 14;"/>
-                <Button text="✕" onAction="#handleClearSearch"
-                        prefHeight="34" prefWidth="34"
-                        style="-fx-background-color: #f3f4f6;
-                               -fx-background-radius: 20;
-                               -fx-font-size: 11px;
-                               -fx-cursor: hand;"/>
-            </HBox>
-
-            <Separator/>
-
-            <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS"
-                        style="-fx-background-color: transparent;
-                               -fx-background: transparent;
-                               -fx-border-color: transparent;">
-                <VBox fx:id="reservationList" spacing="8" style="-fx-padding: 2;"/>
-            </ScrollPane>
-
-        </VBox>
-    </right>
-
-</BorderPane>
-
-<?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
-
-<BorderPane xmlns="http://javafx.com/javafx/17"
-            xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.example.orderingsystem.MainController"
-            style="-fx-background-color: #f4f6fb;">
-
-    <center>
-        <BorderPane fx:id="contentPane"
-                    style="-fx-background-color: transparent;"/>
-    </center>
-
-    <bottom>
-        <HBox alignment="CENTER" spacing="12"
-              style="-fx-background-color: #ffffff;
-                     -fx-padding: 14 20;
-                     -fx-border-color: #e5e7eb;
-                     -fx-border-width: 1 0 0 0;">
-
-            <Button fx:id="homeButton"
-                    text="Home"
-                    onAction="#loadHome"
-                    prefWidth="130" prefHeight="40"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
-
-            <Button fx:id="ordersButton"
-                    text="Orders"
-                    onAction="#loadOrder"
-                    prefWidth="130" prefHeight="40"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
-
-            <Button fx:id="inventoryButton"
-                    text="Inventory"
-                    onAction="#loadStocks"
-                    prefWidth="130" prefHeight="40"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
-
-            <Button fx:id="reservationButton"
-                    text="Reservation"
-                    onAction="#loadReservation"
-                    prefWidth="130" prefHeight="40"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
-
-            <Button fx:id="managementButton"
-                    text="Management"
-                    onAction="#loadManagement"
-                    prefWidth="150" prefHeight="40"
-                    style="-fx-background-color: #1a1a2e; -fx-text-fill: #ffffff;
-                           -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
-
-        </HBox>
-    </bottom>
-
-</BorderPane>
-
+package com.example.orderingsystem.Order;
+
+import com.example.orderingsystem.AddFood.FoodDAO;
+import com.example.orderingsystem.AddFood.MenuItem;
+import com.example.orderingsystem.Inventory.InventoryDAO;
+import com.example.orderingsystem.MenuManagement.Category;
+import com.example.orderingsystem.MenuManagement.CategoryDAO;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.stage.Stage;
+
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+
+public class OrderController {
+
+    // Left panel
+    @FXML private VBox categoryContainer;
+
+    // Middle panel
+    @FXML private Label selectedCategoryLabel;
+    @FXML private FlowPane foodItemsPane;
+    @FXML private Label noFoodLabel;
+
+    // Right panel - Cart
+    @FXML private TableView<CartItem> cartTable;
+    @FXML private TableColumn<CartItem, String>  cartNameCol;
+    @FXML private TableColumn<CartItem, Integer> cartQtyCol;
+    @FXML private TableColumn<CartItem, Double>  cartPriceCol;
+    @FXML private TableColumn<CartItem, Double>  cartSubtotalCol;
+    @FXML private Label   totalLabel;
+    @FXML private Button  clearCartBtn;
+    @FXML private Button  placeOrderBtn;
+
+    // Customer info
+    @FXML private TextField customerNameField;
+
+    // Notes only
+    @FXML private TextArea orderNotesField;
+
+    private final ObservableList<CartItem> cartItems = FXCollections.observableArrayList();
+    private Category currentCategory;
+
+    @FXML
+    public void initialize() {
+        setupCartTable();
+        loadCategories();
+        noFoodLabel.setVisible(true);
+        foodItemsPane.setVisible(false);
+    }
+
+    private void loadCategories() {
+        categoryContainer.getChildren().clear();
+        List<Category> categories = CategoryDAO.getAllCategories();
+        if (categories.isEmpty()) {
+            Label empty = new Label("No categories found.");
+            empty.setStyle("-fx-text-fill: #888; -fx-font-size: 13px;");
+            categoryContainer.getChildren().add(empty);
+            return;
+        }
+        for (Category c : categories) {
+            categoryContainer.getChildren().add(createCategoryButton(c));
+        }
+    }
+
+    private Button createCategoryButton(Category c) {
+        Button btn = new Button(c.getName());
+        btn.setPrefWidth(180);
+        btn.setPrefHeight(45);
+        String idle = "-fx-background-color:#ffffff;-fx-border-color:#e0e0e0;" +
+                "-fx-border-radius:8;-fx-background-radius:8;" +
+                "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#333333;";
+        String hover = "-fx-background-color:#f0f4ff;-fx-border-color:#4a6cf7;" +
+                "-fx-border-radius:8;-fx-background-radius:8;" +
+                "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#4a6cf7;";
+        String active = "-fx-background-color:#4a6cf7;-fx-border-color:#4a6cf7;" +
+                "-fx-border-radius:8;-fx-background-radius:8;" +
+                "-fx-font-size:14px;-fx-cursor:hand;" +
+                "-fx-text-fill:white;-fx-font-weight:bold;";
+        btn.setStyle(idle);
+        btn.setOnMouseEntered(e -> { if (currentCategory == null || currentCategory.getId() != c.getId()) btn.setStyle(hover); });
+        btn.setOnMouseExited(e  -> { if (currentCategory == null || currentCategory.getId() != c.getId()) btn.setStyle(idle); });
+        btn.setOnAction(e -> {
+            currentCategory = c;
+            resetAllCategoryButtons();
+            btn.setStyle(active);
+            loadFoodsForCategory(c);
+        });
+        return btn;
+    }
+
+    private void resetAllCategoryButtons() {
+        String idle = "-fx-background-color:#ffffff;-fx-border-color:#e0e0e0;" +
+                "-fx-border-radius:8;-fx-background-radius:8;" +
+                "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#333333;";
+        categoryContainer.getChildren().forEach(node -> {
+            if (node instanceof Button b) b.setStyle(idle);
+        });
+    }
+
+    private void loadFoodsForCategory(Category category) {
+        selectedCategoryLabel.setText(category.getName());
+        foodItemsPane.getChildren().clear();
+        List<MenuItem> foods = FoodDAO.getFoodsByCategory(category.getId());
+        if (foods.isEmpty()) {
+            noFoodLabel.setText("No food items in this category.");
+            noFoodLabel.setVisible(true);
+            foodItemsPane.setVisible(false);
+            return;
+        }
+        noFoodLabel.setVisible(false);
+        foodItemsPane.setVisible(true);
+        for (MenuItem item : foods) foodItemsPane.getChildren().add(createFoodCard(item));
+    }
+
+    private VBox createFoodCard(MenuItem item) {
+        VBox card = new VBox(8);
+        card.setPrefWidth(150);
+        card.setPrefHeight(130);
+        card.setAlignment(Pos.CENTER);
+        card.setPadding(new Insets(12));
+        String idle = "-fx-background-color:#ffffff;-fx-border-color:#e8e8e8;" +
+                "-fx-border-radius:12;-fx-background-radius:12;" +
+                "-fx-effect:dropshadow(gaussian,rgba(0,0,0,0.08),6,0,0,2);-fx-cursor:hand;";
+        String hover = "-fx-background-color:#f5f7ff;-fx-border-color:#4a6cf7;" +
+                "-fx-border-radius:12;-fx-background-radius:12;" +
+                "-fx-effect:dropshadow(gaussian,rgba(74,108,247,0.2),10,0,0,3);-fx-cursor:hand;";
+        card.setStyle(idle);
+
+        Label nameLabel = new Label(item.getName());
+        nameLabel.setFont(Font.font("System", FontWeight.BOLD, 14));
+        nameLabel.setTextFill(Color.web("#222222"));
+        nameLabel.setWrapText(true);
+        nameLabel.setAlignment(Pos.CENTER);
+
+        Label priceLabel = new Label(String.format("₱%.2f", item.getSellingPrice()));
+        priceLabel.setFont(Font.font("System", 13));
+        priceLabel.setTextFill(Color.web("#4a6cf7"));
+
+        Button addBtn = new Button("+ Add to Cart");
+        addBtn.setStyle("-fx-background-color:#4a6cf7;-fx-text-fill:white;" +
+                "-fx-font-size:12px;-fx-background-radius:6;-fx-cursor:hand;-fx-padding:5 10;");
+        addBtn.setOnAction(e -> addToCart(item));
+
+        card.setOnMouseEntered(e -> card.setStyle(hover));
+        card.setOnMouseExited(e  -> card.setStyle(idle));
+        card.getChildren().addAll(nameLabel, priceLabel, addBtn);
+        return card;
+    }
+
+    private void addToCart(MenuItem item) {
+        Optional<CartItem> existing = cartItems.stream()
+                .filter(ci -> ci.getId() == item.getId()).findFirst();
+        if (existing.isPresent()) {
+            existing.get().setQuantity(existing.get().getQuantity() + 1);
+            cartTable.refresh();
+        } else {
+            cartItems.add(new CartItem(item));
+        }
+        updateTotal();
+    }
+
+    private void setupCartTable() {
+        cartTable.setItems(cartItems);
+        cartTable.setPlaceholder(new Label("Cart is empty"));
+
+        cartNameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getName()));
+
+        cartQtyCol.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().getQuantity()).asObject());
+        cartQtyCol.setCellFactory(col -> new TableCell<>() {
+            private final Button minus    = new Button("-");
+            private final Label  qtyLabel = new Label();
+            private final Button plus     = new Button("+");
+            private final HBox   box      = new HBox(6, minus, qtyLabel, plus);
+            {
+                box.setAlignment(Pos.CENTER);
+                String s = "-fx-background-color:#f0f0f0;-fx-font-weight:bold;" +
+                        "-fx-background-radius:4;-fx-min-width:26;-fx-min-height:26;-fx-cursor:hand;";
+                minus.setStyle(s); plus.setStyle(s);
+                qtyLabel.setMinWidth(24);
+                qtyLabel.setAlignment(Pos.CENTER);
+                minus.setOnAction(e -> {
+                    CartItem item = getTableView().getItems().get(getIndex());
+                    if (item.getQuantity() > 1) item.setQuantity(item.getQuantity() - 1);
+                    else cartItems.remove(item);
+                    getTableView().refresh(); updateTotal();
+                });
+                plus.setOnAction(e -> {
+                    CartItem item = getTableView().getItems().get(getIndex());
+                    item.setQuantity(item.getQuantity() + 1);
+                    getTableView().refresh(); updateTotal();
+                });
+            }
+            @Override protected void updateItem(Integer qty, boolean empty) {
+                super.updateItem(qty, empty);
+                if (empty || qty == null) { setGraphic(null); return; }
+                qtyLabel.setText(String.valueOf(qty));
+                setGraphic(box);
+            }
+        });
+
+        cartPriceCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getPrice()).asObject());
+        cartPriceCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double price, boolean empty) {
+                super.updateItem(price, empty);
+                setText(empty || price == null ? null : String.format("₱%.2f", price));
+            }
+        });
+
+        cartSubtotalCol.setCellValueFactory(data ->
+                new SimpleDoubleProperty(data.getValue().getSubtotal()).asObject());
+        cartSubtotalCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double subtotal, boolean empty) {
+                super.updateItem(subtotal, empty);
+                setText(empty || subtotal == null ? null : String.format("₱%.2f", subtotal));
+            }
+        });
+    }
+
+    private void updateTotal() {
+        double total = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+        totalLabel.setText(String.format("Total:  ₱%.2f", total));
+    }
+
+    @FXML private void handleClearCart() { cartItems.clear(); updateTotal(); }
+
+    @FXML
+    private void handlePlaceOrder() {
+        if (cartItems.isEmpty()) { new Alert(Alert.AlertType.WARNING, "Your cart is empty!").show(); return; }
+
+        String customerName = customerNameField.getText().trim();
+        if (customerName.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Please enter the customer name before placing an order.").show();
+            return;
+        }
+
+        String notes = orderNotesField.getText().trim();
+        double total = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+
+        // Low-stock check
+        List<String> menuItemNames = cartItems.stream()
+                .map(CartItem::getName)
+                .collect(java.util.stream.Collectors.toList());
+        try {
+            InventoryDAO inventoryDAO = new InventoryDAO();
+            List<String> lowStockIngredients = inventoryDAO.getLowStockIngredientsForMenuItems(menuItemNames);
+            if (!lowStockIngredients.isEmpty()) {
+                StringBuilder warning = new StringBuilder("⚠️  The following ingredient(s) are running LOW on stock:\n\n");
+                lowStockIngredients.forEach(name -> warning.append("  • ").append(name).append("\n"));
+                warning.append("\nYou can still place the order, but please restock soon.");
+                Alert a = new Alert(Alert.AlertType.WARNING);
+                a.setTitle("Low Stock Warning");
+                a.setHeaderText("Some ingredients are low on stock!");
+                a.setContentText(warning.toString());
+                a.showAndWait();
+            }
+        } catch (Exception e) { e.printStackTrace(); }
+
+        StringBuilder summary = new StringBuilder("Order Summary:\n\n");
+        summary.append("Customer: ").append(customerName).append("\n");
+        if (!notes.isEmpty()) summary.append("Notes:    ").append(notes).append("\n");
+        summary.append("\n");
+        cartItems.forEach(ci -> summary.append(
+                String.format("%-20s x%d  ₱%.2f%n", ci.getName(), ci.getQuantity(), ci.getSubtotal())));
+        summary.append(String.format("%n%-20s       ₱%.2f", "TOTAL:", total));
+
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Confirm Order");
+        confirm.setHeaderText("Place this order?");
+        confirm.setContentText(summary.toString());
+
+        confirm.showAndWait().ifPresent(response -> {
+            if (response == ButtonType.OK) {
+                int orderId = OrderDAO.saveOrder(cartItems, total, customerName, notes);
+                if (orderId > 0) {
+                    cartItems.clear(); updateTotal();
+                    customerNameField.clear(); orderNotesField.clear();
+                    Alert success = new Alert(Alert.AlertType.INFORMATION);
+                    success.setTitle("Success");
+                    success.setHeaderText("Order Placed!");
+                    success.setContentText("Order #" + orderId + " for " + customerName +
+                            " has been placed.\n\nTotal: ₱" + String.format("%.2f", total) +
+                            "\n\nInventory will be deducted when the order is marked Complete.");
+                    success.showAndWait();
+                } else {
+                    new Alert(Alert.AlertType.ERROR, "Failed to save order. Please try again.").show();
+                }
+            }
+        });
+    }
+
+    @FXML
+    private void handlePrintReceipt() {
+        if (cartItems.isEmpty()) { new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to print.").show(); return; }
+        String customerName = customerNameField.getText().trim();
+        if (customerName.isEmpty()) { new Alert(Alert.AlertType.WARNING, "Please enter the customer name before printing.").show(); return; }
+
+        double total  = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+        String notes  = orderNotesField.getText().trim();
+        String receiptText = buildReceiptText(customerName, total, notes);
+
+        javafx.scene.text.Text printText = new javafx.scene.text.Text(receiptText);
+        printText.setFont(Font.font("Monospace", 12));
+        VBox printNode = new VBox(printText);
+        printNode.setPadding(new Insets(20));
+
+        javafx.print.Printer printer = javafx.print.Printer.getDefaultPrinter();
+        if (printer == null) { new Alert(Alert.AlertType.ERROR, "No printer found on this system.").show(); return; }
+        javafx.print.PrinterJob job = javafx.print.PrinterJob.createPrinterJob();
+        if (job == null) { new Alert(Alert.AlertType.ERROR, "Could not create a print job.").show(); return; }
+
+        Stage stage = (Stage) customerNameField.getScene().getWindow();
+        if (job.showPrintDialog(stage)) {
+            javafx.print.PageLayout pageLayout = job.getJobSettings().getPageLayout();
+            printNode.setMaxWidth(pageLayout.getPrintableWidth());
+            printNode.setPrefWidth(pageLayout.getPrintableWidth());
+            printNode.applyCss(); printNode.layout();
+            if (job.printPage(printNode)) {
+                job.endJob();
+                Alert s = new Alert(Alert.AlertType.INFORMATION);
+                s.setTitle("Printed"); s.setHeaderText(null);
+                s.setContentText("Receipt sent to printer successfully!");
+                s.showAndWait();
+            } else { new Alert(Alert.AlertType.ERROR, "Printing failed. Please try again.").show(); }
+        }
+    }
+
+    private String buildReceiptText(String customerName, double total, String notes) {
+        StringBuilder sb = new StringBuilder();
+        String line  = "================================\n";
+        String dline = "--------------------------------\n";
+        sb.append(line).append("                ZNK             \n").append("              Receipt            \n").append(line);
+        sb.append(String.format("Customer : %s%n", customerName));
+        sb.append(String.format("Date     : %s%n",
+                java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy  HH:mm"))));
+        if (!notes.isEmpty()) sb.append(String.format("Notes    : %s%n", notes));
+        sb.append(dline).append(String.format("%-18s %4s  %8s%n", "Item", "Qty", "Subtotal")).append(dline);
+        for (CartItem item : cartItems)
+            sb.append(String.format("%-18s x%-3d  ₱%7.2f%n", item.getName(), item.getQuantity(), item.getSubtotal()));
+        sb.append(dline).append(String.format("%-18s       ₱%7.2f%n", "TOTAL:", total));
+        sb.append(line).append("      Thank you for dining!     \n").append("       Please come again :)     \n").append(line);
+        return sb.toString();
+    }
+}
+package com.example.orderingsystem.Order;
+
+import com.example.orderingsystem.AddFood.MenuItem;
+import javafx.beans.property.*;
+
+public class CartItem {
+
+    private final MenuItem menuItem;
+    private final IntegerProperty quantity = new SimpleIntegerProperty(1);
+    private final DoubleProperty subtotal = new SimpleDoubleProperty();
+
+    public CartItem(MenuItem menuItem) {
+        this.menuItem = menuItem;
+        subtotal.bind(quantity.multiply(menuItem.getSellingPrice()));
+    }
+
+    public MenuItem getMenuItem() { return menuItem; }
+
+    public int getQuantity() { return quantity.get(); }
+    public IntegerProperty quantityProperty() { return quantity; }
+    public void setQuantity(int q) { quantity.set(q); }
+
+    public double getSubtotal() { return subtotal.get(); }
+    public DoubleProperty subtotalProperty() { return subtotal; }
+
+    public String getName() { return menuItem.getName(); }
+    public double getPrice() { return menuItem.getSellingPrice(); }
+    public int getId() { return menuItem.getId(); }
+}
+package com.example.orderingsystem.Order;
+
+public class OrderDetail {
+
+    private int id;
+    private int orderId;
+    private int foodId;
+    private String foodName;
+    private int quantity;
+    private double price;
+    private double subtotal;
+
+    public OrderDetail(int orderId, int foodId, String foodName, int quantity, double price) {
+        this.orderId = orderId;
+        this.foodId = foodId;
+        this.foodName = foodName;
+        this.quantity = quantity;
+        this.price = price;
+        this.subtotal = quantity * price;
+    }
+
+    public int getId() { return id; }
+    public int getOrderId() { return orderId; }
+    public int getFoodId() { return foodId; }
+    public String getFoodName() { return foodName; }
+    public int getQuantity() { return quantity; }
+    public double getPrice() { return price; }
+    public double getSubtotal() { return subtotal; }
+}
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.*?>
@@ -2659,16 +2292,13 @@ public class MainController {
                                                   -fx-background-radius: 10;
                                                   -fx-font-size: 13px;">
                                     <columns>
-                                        <TableColumn fx:id="orderIdCol"       text="#"          prefWidth="45"/>
-                                        <TableColumn fx:id="orderCustomerCol" text="Customer"   prefWidth="110"/>
-                                        <TableColumn fx:id="orderDateCol"     text="Date"       prefWidth="130"/>
-                                        <TableColumn fx:id="orderTotalCol"    text="Total"      prefWidth="80"/>
-                                        <TableColumn fx:id="orderPaymentCol"  text="Payment"    prefWidth="80"/>
-                                        <TableColumn fx:id="orderReceivedCol" text="Received"   prefWidth="90"/>
-                                        <TableColumn fx:id="orderChangeCol"   text="Change"     prefWidth="90"/>
-                                        <TableColumn fx:id="orderNotesCol"    text="Notes"      prefWidth="110"/>
-                                        <TableColumn fx:id="orderStatusCol"   text="Status"     prefWidth="80"/>
-                                        <TableColumn fx:id="orderActionsCol"  text="Actions"    prefWidth="200"/>
+                                        <TableColumn fx:id="orderIdCol"       text="#"        prefWidth="45"/>
+                                        <TableColumn fx:id="orderCustomerCol" text="Customer" prefWidth="130"/>
+                                        <TableColumn fx:id="orderDateCol"     text="Date"     prefWidth="140"/>
+                                        <TableColumn fx:id="orderTotalCol"    text="Total"    prefWidth="90"/>
+                                        <TableColumn fx:id="orderNotesCol"    text="Notes"    prefWidth="150"/>
+                                        <TableColumn fx:id="orderStatusCol"   text="Status"   prefWidth="85"/>
+                                        <TableColumn fx:id="orderActionsCol"  text="Actions"  prefWidth="200"/>
                                     </columns>
                                     <columnResizePolicy>
                                         <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
@@ -2799,105 +2429,343 @@ public class MainController {
 
             <!-- ══ TAB 4: USER MANAGEMENT (ADMIN ONLY) ══ -->
             <Tab text="👥  User Management">
-                <fx:include fx:id="UserManagement"
-                            source="/com/example/orderingsystem/Management/UserManagement.fxml"/>
-
+                <fx:include fx:id="userManagement"
+                            source="UserManagement.fxml"/>
             </Tab>
 
         </TabPane>
     </center>
 
 </BorderPane>
-
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
 
-<BorderPane xmlns="http://javafx.com/javafx/17.0.12"
-            xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.example.orderingsystem.Auth.UserManagementController"
-            style="-fx-background-color: #0f0f1a;">
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.example.orderingsystem.Order.OrderController"
+            prefWidth="1100" prefHeight="700"
+            style="-fx-background-color: #f4f6fb;">
+
+    <!-- TOP BAR -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="16"
+              style="-fx-background-color: #ffffff;
+                     -fx-border-color: #e5e7eb;
+                     -fx-border-width: 0 0 1 0;">
+            <padding><Insets top="14" right="20" bottom="14" left="20"/></padding>
+
+            <Label text="Place Order"
+                   style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <Button fx:id="printReceiptBtn"
+                    text="🖨 Print Receipt"
+                    onAction="#handlePrintReceipt"
+                    style="-fx-background-color: #111827;
+                           -fx-text-fill: white;
+                           -fx-font-weight: bold;
+                           -fx-background-radius: 8;
+                           -fx-cursor: hand;
+                           -fx-padding: 8 16;"/>
+        </HBox>
+    </top>
 
     <center>
-        <TabPane tabClosingPolicy="UNAVAILABLE"
-                 style="-fx-background-color: #0f0f1a;">
+        <HBox spacing="0" BorderPane.alignment="CENTER">
 
-            <!-- ══ TAB 1: PENDING USERS ══ -->
-            <Tab text="⏳  Pending Requests">
-                <BorderPane style="-fx-background-color: #0f0f1a;">
-                    <top>
-                        <VBox style="-fx-background-color: #1a1a2e;
-                                     -fx-border-color: #2d2d4e;
-                                     -fx-border-width: 0 0 1 0;">
-                            <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
-                            <Label text="Access Requests"
-                                   style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
-                            <HBox spacing="10" alignment="CENTER_LEFT">
-                                <Label fx:id="pendingCountLabel"
-                                       text="0 pending"
-                                       style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
-                                <Region HBox.hgrow="ALWAYS"/>
-                                <Button text="🔄  Refresh" onAction="#refresh"
-                                        style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
-                                               -fx-font-size: 13px; -fx-font-weight: bold;
-                                               -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
-                            </HBox>
-                        </VBox>
-                    </top>
-                    <center>
-                        <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20;">
-                            <ScrollPane fitToWidth="true"
-                                        style="-fx-background-color: #0f0f1a;
-                                               -fx-border-color: transparent;">
-                                <VBox fx:id="pendingList"
-                                      spacing="10"
-                                      style="-fx-background-color: #0f0f1a;"/>
-                            </ScrollPane>
-                        </VBox>
-                    </center>
-                </BorderPane>
-            </Tab>
+            <!-- LEFT: Category Panel -->
+            <VBox spacing="10" minWidth="210" maxWidth="210"
+                  style="-fx-background-color: #ffffff;
+                         -fx-border-color: #e5e7eb;
+                         -fx-border-width: 0 1 0 0;">
+                <padding><Insets top="16" right="12" bottom="16" left="12"/></padding>
 
-            <!-- ══ TAB 2: APPROVED USERS ══ -->
-            <Tab text="✔  Approved Users">
-                <BorderPane style="-fx-background-color: #0f0f1a;">
-                    <top>
-                        <VBox style="-fx-background-color: #1a1a2e;
-                                     -fx-border-color: #2d2d4e;
-                                     -fx-border-width: 0 0 1 0;">
-                            <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
-                            <Label text="System Users"
-                                   style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
-                            <HBox spacing="10" alignment="CENTER_LEFT">
-                                <Label fx:id="approvedCountLabel"
-                                       text="0 users"
-                                       style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
-                                <Region HBox.hgrow="ALWAYS"/>
-                                <Button text="🔄  Refresh" onAction="#refresh"
-                                        style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
-                                               -fx-font-size: 13px; -fx-font-weight: bold;
-                                               -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
-                            </HBox>
-                        </VBox>
-                    </top>
-                    <center>
-                        <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20;">
-                            <ScrollPane fitToWidth="true"
-                                        style="-fx-background-color: #0f0f1a;
-                                               -fx-border-color: transparent;">
-                                <VBox fx:id="approvedList"
-                                      spacing="10"
-                                      style="-fx-background-color: #0f0f1a;"/>
-                            </ScrollPane>
-                        </VBox>
-                    </center>
-                </BorderPane>
-            </Tab>
+                <Label text="Categories"
+                       style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+                <Separator/>
 
-        </TabPane>
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                            style="-fx-background-color: transparent; -fx-padding: 0;">
+                    <VBox fx:id="categoryContainer" spacing="6"/>
+                </ScrollPane>
+            </VBox>
+
+            <!-- MIDDLE: Food Items Panel -->
+            <VBox spacing="10" HBox.hgrow="ALWAYS"
+                  style="-fx-background-color: #f4f6fb;">
+                <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="Menu /"
+                           style="-fx-text-fill: #9ca3af; -fx-font-size: 14px;"/>
+                    <Label fx:id="selectedCategoryLabel" text="Select a Category"
+                           style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;"/>
+                </HBox>
+                <Separator/>
+
+                <StackPane VBox.vgrow="ALWAYS">
+                    <Label fx:id="noFoodLabel"
+                           text="Please select a category to view items."
+                           style="-fx-text-fill: #6b7280; -fx-font-size: 14px;"
+                           visible="true"/>
+
+                    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                                style="-fx-background-color: transparent;">
+                        <FlowPane fx:id="foodItemsPane" hgap="16" vgap="16"
+                                  visible="false"
+                                  style="-fx-background-color: transparent;">
+                            <padding><Insets top="6" right="6" bottom="6" left="6"/></padding>
+                        </FlowPane>
+                    </ScrollPane>
+                </StackPane>
+            </VBox>
+
+            <!-- RIGHT: Cart Panel -->
+            <VBox spacing="8" minWidth="360" maxWidth="400"
+                  style="-fx-background-color: #ffffff;
+                         -fx-border-color: #e5e7eb;
+                         -fx-border-width: 0 0 0 1;">
+                <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+
+                <Label text="Your Cart"
+                       style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+
+                <!-- CUSTOMER NAME -->
+                <HBox alignment="CENTER_LEFT" spacing="8">
+                    <Label text="Customer:"
+                           style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                    <TextField fx:id="customerNameField"
+                               promptText="Enter customer name…"
+                               HBox.hgrow="ALWAYS"
+                               style="-fx-background-radius: 8;
+                                      -fx-border-color: #e5e7eb;
+                                      -fx-border-radius: 8;
+                                      -fx-padding: 6 10;
+                                      -fx-font-size: 13px;"/>
+                </HBox>
+
+                <!-- ORDER NOTES -->
+                <Label text="Order Notes:"
+                       style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                <TextArea fx:id="orderNotesField"
+                          promptText="e.g. less ice, no onions, extra spicy…"
+                          prefRowCount="2" wrapText="true"
+                          style="-fx-background-radius: 8;
+                                 -fx-border-color: #e5e7eb;
+                                 -fx-border-radius: 8;
+                                 -fx-font-size: 13px;"/>
+
+                <Separator/>
+
+                <!-- CART TABLE -->
+                <TableView fx:id="cartTable" VBox.vgrow="ALWAYS"
+                           style="-fx-font-size: 13px;">
+                    <columns>
+                        <TableColumn fx:id="cartNameCol"     text="Item"/>
+                        <TableColumn fx:id="cartQtyCol"      text="Qty"/>
+                        <TableColumn fx:id="cartPriceCol"    text="Price"/>
+                        <TableColumn fx:id="cartSubtotalCol" text="Subtotal"/>
+                    </columns>
+                    <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                    </columnResizePolicy>
+                </TableView>
+
+                <Separator/>
+
+                <!-- TOTAL -->
+                <HBox alignment="CENTER_RIGHT">
+                    <Label fx:id="totalLabel" text="Total:  ₱0.00"
+                           style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+                </HBox>
+
+                <Separator/>
+
+
+                <!-- BUTTONS -->
+                <HBox spacing="10" alignment="CENTER">
+                    <Button fx:id="clearCartBtn" text="Clear Cart"
+                            onAction="#handleClearCart"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                            style="-fx-background-color: #f3f4f6;
+                                   -fx-text-fill: #374151;
+                                   -fx-font-size: 13px;
+                                   -fx-background-radius: 10;
+                                   -fx-cursor: hand;
+                                   -fx-padding: 10 0;"/>
+
+                    <Button fx:id="placeOrderBtn" text="Place Order"
+                            onAction="#handlePlaceOrder"
+                            HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                            style="-fx-background-color: linear-gradient(to right, #4a6cf7, #6c8cff);
+                                   -fx-text-fill: white;
+                                   -fx-font-size: 13px;
+                                   -fx-font-weight: bold;
+                                   -fx-background-radius: 10;
+                                   -fx-cursor: hand;
+                                   -fx-padding: 10 0;"/>
+                </HBox>
+            </VBox>
+
+        </HBox>
     </center>
-
 </BorderPane>
 
+-- WARNING: This schema is for context only and is not meant to be run.
+-- Table order and constraints may not be valid for execution.
+
+CREATE TABLE public.categories (
+  id integer NOT NULL DEFAULT nextval('categories_id_seq'::regclass),
+  name text NOT NULL UNIQUE,
+  CONSTRAINT categories_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.foods (
+  id integer NOT NULL DEFAULT nextval('foods_id_seq'::regclass),
+  name text NOT NULL,
+  price numeric NOT NULL DEFAULT 0,
+  selling_price numeric NOT NULL DEFAULT 0,
+  category_id integer,
+  CONSTRAINT foods_pkey PRIMARY KEY (id),
+  CONSTRAINT foods_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id)
+);
+CREATE TABLE public.food_ingredients (
+  id integer NOT NULL DEFAULT nextval('food_ingredients_id_seq'::regclass),
+  food_id integer NOT NULL,
+  name text NOT NULL,
+  quantity text NOT NULL DEFAULT ''::text,
+  price numeric NOT NULL DEFAULT 0,
+  CONSTRAINT food_ingredients_pkey PRIMARY KEY (id),
+  CONSTRAINT food_ingredients_food_id_fkey FOREIGN KEY (food_id) REFERENCES public.foods(id)
+);
+CREATE TABLE public.reservation (
+  id integer NOT NULL DEFAULT nextval('reservation_id_seq'::regclass),
+  type_of_reservation text,
+  name_of_client text,
+  date text,
+  order_package integer,
+  total_guests integer,
+  address text,
+  status_of_order text,
+  price numeric,
+  package_name text,
+  payment_method text,
+  notes text,
+  contact_number text,
+  custom_order text,
+  payment_type text,
+  amount_paid numeric,
+  balance numeric,
+  CONSTRAINT reservation_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.history_of_reservation (
+  id integer NOT NULL DEFAULT nextval('history_of_reservation_id_seq'::regclass),
+  name_of_client text,
+  type_of_reservation text,
+  date text,
+  order_package integer,
+  total_guests integer,
+  address text,
+  status_of_order text,
+  price numeric,
+  completed_date text,
+  package_name text,
+  payment_method text,
+  notes text,
+  contact_number text,
+  custom_order text,
+  CONSTRAINT history_of_reservation_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.orders (
+  id integer NOT NULL DEFAULT nextval('orders_id_seq'::regclass),
+  order_date timestamp without time zone NOT NULL,
+  total_amount numeric NOT NULL,
+  customer_name text,
+  status text NOT NULL CHECK (status = ANY (ARRAY['Pending'::text, 'Completed'::text, 'Cancelled'::text])),
+  notes text,
+  CONSTRAINT orders_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.order_details (
+  id integer NOT NULL DEFAULT nextval('order_details_id_seq'::regclass),
+  order_id integer NOT NULL,
+  food_id integer NOT NULL,
+  food_name text NOT NULL,
+  quantity integer NOT NULL,
+  price numeric NOT NULL,
+  subtotal numeric NOT NULL,
+  CONSTRAINT order_details_pkey PRIMARY KEY (id),
+  CONSTRAINT order_details_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id),
+  CONSTRAINT order_details_food_id_fkey FOREIGN KEY (food_id) REFERENCES public.foods(id),
+  CONSTRAINT fk_order_details_food FOREIGN KEY (food_id) REFERENCES public.foods(id)
+);
+CREATE TABLE public.inventory (
+  id integer NOT NULL DEFAULT nextval('inventory_id_seq'::regclass),
+  ingredient_name text NOT NULL,
+  quantity double precision NOT NULL DEFAULT 0,
+  unit text NOT NULL,
+  price double precision NOT NULL DEFAULT 0,
+  low_stock_threshold double precision NOT NULL DEFAULT 0,
+  CONSTRAINT inventory_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.menu_ingredients (
+  id integer NOT NULL DEFAULT nextval('menu_ingredients_id_seq'::regclass),
+  menu_item_name text NOT NULL,
+  inventory_id integer,
+  quantity_required double precision NOT NULL DEFAULT 0,
+  food_id integer,
+  CONSTRAINT menu_ingredients_pkey PRIMARY KEY (id),
+  CONSTRAINT menu_ingredients_inventory_id_fkey FOREIGN KEY (inventory_id) REFERENCES public.inventory(id),
+  CONSTRAINT fk_menu_ingredients_food FOREIGN KEY (food_id) REFERENCES public.foods(id),
+  CONSTRAINT fk_menu_ingredients_inventory FOREIGN KEY (inventory_id) REFERENCES public.inventory(id)
+);
+CREATE TABLE public.packaging (
+  id integer NOT NULL DEFAULT nextval('packaging_id_seq'::regclass),
+  packaging_name text NOT NULL,
+  quantity numeric NOT NULL DEFAULT 0,
+  unit text NOT NULL,
+  price numeric NOT NULL DEFAULT 0,
+  low_stock_threshold numeric NOT NULL DEFAULT 0,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT packaging_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.menu_packaging (
+  id integer NOT NULL DEFAULT nextval('menu_packaging_id_seq'::regclass),
+  menu_item_name text NOT NULL,
+  packaging_id integer NOT NULL,
+  quantity_required numeric NOT NULL DEFAULT 1,
+  CONSTRAINT menu_packaging_pkey PRIMARY KEY (id),
+  CONSTRAINT menu_packaging_packaging_id_fkey FOREIGN KEY (packaging_id) REFERENCES public.packaging(id)
+);
+CREATE TABLE public.cookware (
+  id integer NOT NULL DEFAULT nextval('cookware_id_seq'::regclass),
+  cookware_name text NOT NULL,
+  date_bought date NOT NULL,
+  batch_no text NOT NULL DEFAULT ''::text,
+  depreciation_months integer NOT NULL CHECK (depreciation_months > 0),
+  purchase_cost numeric NOT NULL DEFAULT 0,
+  quantity integer NOT NULL DEFAULT 1 CHECK (quantity >= 0),
+  condition text NOT NULL DEFAULT 'Good'::text CHECK (condition = ANY (ARRAY['Good'::text, 'Needs Repair'::text, 'Condemned'::text])),
+  notes text NOT NULL DEFAULT ''::text,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  depreciation_date date DEFAULT ((date_bought + ((depreciation_months)::double precision * '1 mon'::interval)))::date,
+  CONSTRAINT cookware_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.users (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  email text NOT NULL UNIQUE,
+  password text NOT NULL,
+  role text NOT NULL CHECK (role = ANY (ARRAY['admin'::text, 'regular'::text])),
+  approved boolean NOT NULL DEFAULT false,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT users_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.pending_users (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  email text NOT NULL UNIQUE,
+  request_date timestamp with time zone DEFAULT now(),
+  CONSTRAINT pending_users_pkey PRIMARY KEY (id)
+);

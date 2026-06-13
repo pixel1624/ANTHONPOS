@@ -340,9 +340,7 @@ public class HomeController {
                         rs.getTimestamp("order_date").toLocalDateTime(),
                         rs.getDouble("total_amount"),
                         rs.getString("status"),
-                        rs.getString("notes"),
-                        rs.getString("payment_method"),
-                        rs.getString("payment_reference")
+                        rs.getString("notes")
                 ));
             }
         } catch (SQLException e) {

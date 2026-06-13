@@ -12,21 +12,37 @@ public class Order {
     private String status;
     private List<OrderDetail> orderDetails;
     private String notes;
-    private String paymentMethod;
-    private String paymentReference;
 
-    // ── FIXED: constructor now accepts and properly assigns all 8 fields ──
+    // Payment fields
+    private String paymentMethod;
+    private String gcashReference;
+    private double amountReceived;
+    private double changeAmount;
+
     public Order(int id, String customerName, LocalDateTime orderDate,
-                 double totalAmount, String status,
-                 String notes, String paymentMethod, String paymentReference) {
-        this.id               = id;
-        this.customerName     = customerName;
-        this.orderDate        = orderDate;
-        this.totalAmount      = totalAmount;
-        this.status           = status;
-        this.notes            = notes;
-        this.paymentMethod    = paymentMethod;
-        this.paymentReference = paymentReference;
+                 double totalAmount, String status, String notes) {
+        this.id           = id;
+        this.customerName = customerName;
+        this.orderDate    = orderDate;
+        this.totalAmount  = totalAmount;
+        this.status       = status;
+        this.notes        = notes;
+    }
+
+    public Order(int id, String customerName, LocalDateTime orderDate,
+                 double totalAmount, String status, String notes,
+                 String paymentMethod, String gcashReference,
+                 double amountReceived, double changeAmount) {
+        this.id             = id;
+        this.customerName   = customerName;
+        this.orderDate      = orderDate;
+        this.totalAmount    = totalAmount;
+        this.status         = status;
+        this.notes          = notes;
+        this.paymentMethod  = paymentMethod;
+        this.gcashReference = gcashReference;
+        this.amountReceived = amountReceived;
+        this.changeAmount   = changeAmount;
     }
 
     public int getId()                         { return id; }
@@ -37,10 +53,14 @@ public class Order {
     public List<OrderDetail> getOrderDetails() { return orderDetails; }
     public String getNotes()                   { return notes; }
     public String getPaymentMethod()           { return paymentMethod; }
-    public String getPaymentReference()        { return paymentReference; }
+    public String getGcashReference()          { return gcashReference; }
+    public double getAmountReceived()          { return amountReceived; }
+    public double getChangeAmount()            { return changeAmount; }
 
     public void setStatus(String status)               { this.status = status; }
     public void setNotes(String notes)                 { this.notes = notes; }
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
-    public void setPaymentReference(String ref)        { this.paymentReference = ref; }
+    public void setGcashReference(String gcashReference) { this.gcashReference = gcashReference; }
+    public void setAmountReceived(double amountReceived) { this.amountReceived = amountReceived; }
+    public void setChangeAmount(double changeAmount)   { this.changeAmount = changeAmount; }
 }

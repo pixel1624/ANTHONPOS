@@ -99,7 +99,7 @@
                             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
                             <Label text="Transaction History"
                                    style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
-                            <Label text="Full records including payment, received amount, and change"
+                            <Label text="Full records including payment method, GCash reference, received amount, and change"
                                    style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 10 0;"/>
                             <HBox spacing="10" alignment="CENTER_LEFT">
                                 <Button text="↻  Refresh" onAction="#handleRefresh"
@@ -124,14 +124,15 @@
                                                   -fx-font-size: 13px;">
                                     <columns>
                                         <TableColumn fx:id="orderIdCol"       text="#"          prefWidth="45"/>
-                                        <TableColumn fx:id="orderCustomerCol" text="Customer"   prefWidth="110"/>
+                                        <TableColumn fx:id="orderCustomerCol" text="Customer"   prefWidth="120"/>
                                         <TableColumn fx:id="orderDateCol"     text="Date"       prefWidth="130"/>
-                                        <TableColumn fx:id="orderTotalCol"    text="Total"      prefWidth="80"/>
-                                        <TableColumn fx:id="orderPaymentCol"  text="Payment"    prefWidth="80"/>
-                                        <TableColumn fx:id="orderReceivedCol" text="Received"   prefWidth="90"/>
-                                        <TableColumn fx:id="orderChangeCol"   text="Change"     prefWidth="90"/>
-                                        <TableColumn fx:id="orderNotesCol"    text="Notes"      prefWidth="110"/>
+                                        <TableColumn fx:id="orderTotalCol"    text="Total"      prefWidth="85"/>
+                                        <TableColumn fx:id="orderNotesCol"    text="Notes"      prefWidth="120"/>
                                         <TableColumn fx:id="orderStatusCol"   text="Status"     prefWidth="80"/>
+                                        <TableColumn fx:id="orderPaymentCol"  text="Payment"    prefWidth="75"/>
+                                        <TableColumn fx:id="orderGcashCol"    text="GCash Ref"  prefWidth="100"/>
+                                        <TableColumn fx:id="orderReceivedCol" text="Received"   prefWidth="80"/>
+                                        <TableColumn fx:id="orderChangeCol"   text="Change"     prefWidth="75"/>
                                         <TableColumn fx:id="orderActionsCol"  text="Actions"    prefWidth="200"/>
                                     </columns>
                                     <columnResizePolicy>
@@ -209,24 +210,15 @@
                                                  -fx-border-radius: 8;"/>
                                 <Button text="🔍  Search" onAction="#handleResHistSearch"
                                         prefHeight="36"
-                                        style="-fx-background-color: #4a6cf7;
-                                               -fx-text-fill: white;
-                                               -fx-font-size: 13px;
-                                               -fx-font-weight: bold;
-                                               -fx-background-radius: 8;
-                                               -fx-cursor: hand;
-                                               -fx-padding: 0 18;"/>
+                                        style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                               -fx-font-size: 13px; -fx-font-weight: bold;
+                                               -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 0 18;"/>
                                 <Button text="✕  Clear" onAction="#handleResHistClear"
                                         prefHeight="36"
-                                        style="-fx-background-color: #2d2d4e;
-                                               -fx-text-fill: #9ca3af;
-                                               -fx-font-size: 13px;
-                                               -fx-background-radius: 8;
-                                               -fx-border-color: #3d3d5e;
-                                               -fx-border-width: 1;
-                                               -fx-border-radius: 8;
-                                               -fx-cursor: hand;
-                                               -fx-padding: 0 18;"/>
+                                        style="-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af;
+                                               -fx-font-size: 13px; -fx-background-radius: 8;
+                                               -fx-border-color: #3d3d5e; -fx-border-width: 1;
+                                               -fx-border-radius: 8; -fx-cursor: hand; -fx-padding: 0 18;"/>
                                 <Region HBox.hgrow="ALWAYS"/>
                             </HBox>
                         </VBox>
@@ -240,17 +232,17 @@
                                               -fx-background-radius: 10;
                                               -fx-font-size: 13px;">
                                 <columns>
-                                    <TableColumn fx:id="rhNameCol"      text="Client"          prefWidth="130"/>
-                                    <TableColumn fx:id="rhTypeCol"      text="Type"            prefWidth="70"/>
-                                    <TableColumn fx:id="rhDateCol"      text="Event Date"      prefWidth="140"/>
-                                    <TableColumn fx:id="rhPackageCol"   text="Package"         prefWidth="110"/>
-                                    <TableColumn fx:id="rhGuestsCol"    text="Guests"          prefWidth="60"/>
-                                    <TableColumn fx:id="rhAddressCol"   text="Address"         prefWidth="160"/>
-                                    <TableColumn fx:id="rhPaymentCol"   text="Payment"         prefWidth="80"/>
-                                    <TableColumn fx:id="rhPriceCol"     text="Price"           prefWidth="90"/>
-                                    <TableColumn fx:id="rhStatusCol"    text="Status"          prefWidth="85"/>
-                                    <TableColumn fx:id="rhCompletedCol" text="Completed Date"  prefWidth="110"/>
-                                    <TableColumn fx:id="rhNotesCol"     text="Notes"           prefWidth="150"/>
+                                    <TableColumn fx:id="rhNameCol"      text="Client"         prefWidth="130"/>
+                                    <TableColumn fx:id="rhTypeCol"      text="Type"           prefWidth="70"/>
+                                    <TableColumn fx:id="rhDateCol"      text="Event Date"     prefWidth="140"/>
+                                    <TableColumn fx:id="rhPackageCol"   text="Package"        prefWidth="110"/>
+                                    <TableColumn fx:id="rhGuestsCol"    text="Guests"         prefWidth="60"/>
+                                    <TableColumn fx:id="rhAddressCol"   text="Address"        prefWidth="160"/>
+                                    <TableColumn fx:id="rhPaymentCol"   text="Payment"        prefWidth="80"/>
+                                    <TableColumn fx:id="rhPriceCol"     text="Price"          prefWidth="90"/>
+                                    <TableColumn fx:id="rhStatusCol"    text="Status"         prefWidth="85"/>
+                                    <TableColumn fx:id="rhCompletedCol" text="Completed Date" prefWidth="110"/>
+                                    <TableColumn fx:id="rhNotesCol"     text="Notes"          prefWidth="150"/>
                                 </columns>
                                 <columnResizePolicy>
                                     <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
@@ -261,10 +253,9 @@
                 </BorderPane>
             </Tab>
 
-            <!-- ══ TAB 4: USER MANAGEMENT (ADMIN ONLY) ══ -->
+            <!-- ══ TAB 4: USER MANAGEMENT ══ -->
             <Tab text="👥  User Management">
-                <fx:include fx:id="userManagement"
-                            source="UserManagement.fxml"/>
+                <fx:include fx:id="userManagement" source="UserManagement.fxml"/>
             </Tab>
 
         </TabPane>
