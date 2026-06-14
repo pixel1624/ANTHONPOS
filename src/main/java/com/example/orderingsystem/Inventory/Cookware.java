@@ -8,7 +8,7 @@ import java.time.temporal.ChronoUnit;
 public class Cookware {
 
     // ── Status constants ──────────────────────────────────────────────────────
-    public static final String STATUS_GOOD        = "Good";
+    public static final String STATUS_GOOD         = "Good";
     public static final String STATUS_NEEDS_REPAIR = "Needs Repair";
     public static final String STATUS_CONDEMNED    = "Condemned";
 
@@ -17,23 +17,16 @@ public class Cookware {
     private final StringProperty  name;
     private final ObjectProperty<LocalDate> dateBought;
     private final StringProperty  batchNo;
-    private final IntegerProperty depreciationMonths;   // period in months
+    private final IntegerProperty depreciationMonths;
     private final DoubleProperty  purchaseCost;
     private final IntegerProperty quantity;
     private final StringProperty  condition;
     private final StringProperty  notes;
+    private final StringProperty  category;   // ← NEW
 
-    // datePreciation is always derived — no separate property needed
-
-    public Cookware(int id,
-                    String name,
-                    LocalDate dateBought,
-                    String batchNo,
-                    int depreciationMonths,
-                    double purchaseCost,
-                    int quantity,
-                    String condition,
-                    String notes) {
+    public Cookware(int id, String name, LocalDate dateBought, String batchNo,
+                    int depreciationMonths, double purchaseCost, int quantity,
+                    String condition, String notes, String category) {
         this.id                 = new SimpleIntegerProperty(id);
         this.name               = new SimpleStringProperty(name);
         this.dateBought         = new SimpleObjectProperty<>(dateBought);
@@ -43,6 +36,15 @@ public class Cookware {
         this.quantity           = new SimpleIntegerProperty(quantity);
         this.condition          = new SimpleStringProperty(condition);
         this.notes              = new SimpleStringProperty(notes);
+        this.category           = new SimpleStringProperty(category != null ? category : "");
+    }
+
+    /** Legacy constructor — category defaults to empty. */
+    public Cookware(int id, String name, LocalDate dateBought, String batchNo,
+                    int depreciationMonths, double purchaseCost, int quantity,
+                    String condition, String notes) {
+        this(id, name, dateBought, batchNo, depreciationMonths, purchaseCost,
+             quantity, condition, notes, "");
     }
 
     // ── id ────────────────────────────────────────────────────────────────────
@@ -89,18 +91,18 @@ public class Cookware {
     public void setNotes(String v)                      { notes.set(v); }
     public StringProperty notesProperty()               { return notes; }
 
+    // ── category ──────────────────────────────────────────────────────────────
+    public String getCategory()                         { return category.get(); }
+    public void setCategory(String v)                   { category.set(v != null ? v : ""); }
+    public StringProperty categoryProperty()            { return category; }
+
     // ── Derived fields ────────────────────────────────────────────────────────
 
-    /** Depreciation date = dateBought + depreciationMonths */
     public LocalDate getDepreciationDate() {
         if (dateBought.get() == null) return null;
         return dateBought.get().plusMonths(depreciationMonths.get());
     }
 
-    /**
-     * Current book value using straight-line depreciation.
-     * Returns 0 if already past depreciation date.
-     */
     public double getCurrentValue() {
         LocalDate deprDate = getDepreciationDate();
         if (deprDate == null || depreciationMonths.get() <= 0) return 0;
@@ -112,23 +114,16 @@ public class Cookware {
         return purchaseCost.get() - (monthly * monthsElapsed);
     }
 
-    /**
-     * Depreciation status:
-     *   "OVERDUE"   — past depreciation date
-     *   "DUE SOON"  — within 30 days
-     *   "OK"        — more than 30 days away
-     */
     public String getDepreciationStatus() {
         LocalDate deprDate = getDepreciationDate();
         if (deprDate == null) return "OK";
         LocalDate today = LocalDate.now();
         long daysLeft = ChronoUnit.DAYS.between(today, deprDate);
-        if (daysLeft < 0)  return "OVERDUE";
+        if (daysLeft < 0)   return "OVERDUE";
         if (daysLeft <= 30) return "DUE SOON";
         return "OK";
     }
 
-    /** How many days remain until depreciation (negative = already overdue). */
     public long getDaysUntilDepreciation() {
         LocalDate deprDate = getDepreciationDate();
         if (deprDate == null) return Long.MAX_VALUE;

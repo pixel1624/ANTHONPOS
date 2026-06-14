@@ -573,48 +573,172 @@ public class HomeController {
                 : "Cancelled".equals(r.status) ? "#dc2626" : "#d97706";
         status.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: " + statusColor + ";");
 
-        // ── NEW: Payment status label ──
+
         String paymentType = (r.paymentType == null || r.paymentType.isEmpty()) ? "Full" : r.paymentType;
         Label paymentLabel;
         if ("Down".equals(paymentType) && r.balance > 0) {
-            paymentLabel = new Label("Balance: ₱" + String.format("%,.2f", r.balance) + " remaining");
+            paymentLabel = new Label(" Balance: ₱" + String.format("%,.2f", r.balance) + " remaining");
             paymentLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #d97706;");
         } else {
-            paymentLabel = new Label("✅ Fully Paid");
+            paymentLabel = new Label(" Fully Paid");
             paymentLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #16a34a;");
         }
 
-        HBox buttons = new HBox(6);
-        buttons.setPadding(new javafx.geometry.Insets(4, 0, 0, 0));
+        HBox buttons = new HBox(8);
+        buttons.setPadding(new javafx.geometry.Insets(6, 0, 0, 0));
+        buttons.setAlignment(Pos.CENTER_LEFT);
+
 
         Button viewBtn = new Button("Info");
         viewBtn.setStyle(
                 "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
-                        "-fx-font-size: 10px; -fx-padding: 4 8; -fx-background-radius: 6; -fx-cursor: hand;");
+                        "-fx-font-size: 12px; -fx-font-weight: bold;" +
+                        "-fx-padding: 7 14; -fx-background-radius: 8; -fx-cursor: hand;");
         viewBtn.setOnAction(e -> showInfoWindow(r));
+
 
         Button completeBtn = new Button("✔");
         completeBtn.setStyle(
                 "-fx-background-color: #22c55e; -fx-text-fill: white;" +
-                        "-fx-font-weight: bold; -fx-font-size: 10px; -fx-padding: 4 8; -fx-background-radius: 6; -fx-cursor: hand;");
+                        "-fx-font-weight: bold; -fx-font-size: 12px;" +
+                        "-fx-padding: 7 14; -fx-background-radius: 8; -fx-cursor: hand;");
+
 
         Button cancelBtn = new Button("✖");
         cancelBtn.setStyle(
                 "-fx-background-color: #ef4444; -fx-text-fill: white;" +
-                        "-fx-font-weight: bold; -fx-font-size: 10px; -fx-padding: 4 8; -fx-background-radius: 6; -fx-cursor: hand;");
+                        "-fx-font-weight: bold; -fx-font-size: 12px;" +
+                        "-fx-padding: 7 14; -fx-background-radius: 8; -fx-cursor: hand;");
 
         if ("Completed".equals(r.status) || "Cancelled".equals(r.status)) {
             completeBtn.setDisable(true);
             cancelBtn.setDisable(true);
         }
 
-        completeBtn.setOnAction(e -> markAsCompleted(r, status, completeBtn, cancelBtn));
+        completeBtn.setOnAction(e -> handleCompleteClick(r, status, paymentLabel, completeBtn, cancelBtn));
         cancelBtn.setOnAction(e -> markAsCancelled(r, status, cancelBtn, completeBtn));
 
         buttons.getChildren().addAll(viewBtn, completeBtn, cancelBtn);
         // ── paymentLabel added here ──
         card.getChildren().addAll(typeLabel, name, date, pkg, address, status, paymentLabel, buttons);
         return card;
+
+    }
+
+    // ── Handle Complete button click ─────────────────────────────────
+    private void handleCompleteClick(Reservation r, Label statusLabel, Label paymentLabel,
+                                     Button completeBtn, Button cancelBtn) {
+
+        String paymentType = (r.paymentType == null || r.paymentType.isEmpty()) ? "Full" : r.paymentType;
+
+        // If Down payment with remaining balance → ask for payment amount first
+        if ("Down".equals(paymentType) && r.balance > 0) {
+            Stage payStage = new Stage();
+            payStage.initModality(Modality.APPLICATION_MODAL);
+            payStage.setTitle("Settle Remaining Balance");
+            payStage.setResizable(false);
+
+            Label title = new Label("Settle Remaining Balance");
+            title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+
+            Label info = new Label(
+                    r.name + " remaining balance:\n₱" + String.format("%,.2f", r.balance));
+            info.setStyle("-fx-font-size: 13px; -fx-text-fill: #6b7280;");
+            info.setWrapText(true);
+
+            Label inputLabel = new Label("Enter Amount Paid (₱)");
+            inputLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+
+            TextField amountField = new TextField();
+            amountField.setPromptText("e.g. " + String.format("%.2f", r.balance));
+            amountField.setPrefHeight(40);
+            amountField.setStyle(
+                    "-fx-font-size: 13px; -fx-background-radius: 8;" +
+                            "-fx-border-radius: 8; -fx-border-color: #e5e7eb; -fx-padding: 8;");
+
+            Label errorLabel = new Label("");
+            errorLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #dc2626; -fx-font-weight: bold;");
+
+            Button confirmBtn = new Button("Confirm & Complete");
+            confirmBtn.setPrefHeight(42);
+            confirmBtn.setStyle(
+                    "-fx-background-color: #22c55e; -fx-text-fill: white;" +
+                            "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 8 16;");
+            confirmBtn.setOnAction(e -> {
+                String text = amountField.getText().trim();
+                if (text.isEmpty()) {
+                    errorLabel.setText("Please enter an amount.");
+                    return;
+                }
+                double entered;
+                try {
+                    entered = Double.parseDouble(text);
+                } catch (NumberFormatException ex) {
+                    errorLabel.setText("Please enter a valid number.");
+                    return;
+                }
+
+                // Must match the remaining balance exactly
+                if (Math.abs(entered - r.balance) > 0.001) {
+                    errorLabel.setText(
+                            "Amount must exactly match the balance: ₱" +
+                                    String.format("%,.2f", r.balance));
+                    return;
+                }
+
+                // ✅ Matches — update DB and mark as completed
+                payStage.close();
+                settleBalanceAndComplete(r, statusLabel, paymentLabel, completeBtn, cancelBtn);
+            });
+
+            Button cancelPayBtn = new Button("Cancel");
+            cancelPayBtn.setPrefHeight(42);
+            cancelPayBtn.setStyle(
+                    "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                            "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+            cancelPayBtn.setOnAction(e -> payStage.close());
+
+            HBox btnRow = new HBox(10, confirmBtn, cancelPayBtn);
+            btnRow.setAlignment(Pos.CENTER_RIGHT);
+
+            VBox layout = new VBox(12, title, info, inputLabel, amountField, errorLabel, btnRow);
+            layout.setStyle("-fx-padding: 24; -fx-background-color: #ffffff;");
+            payStage.setScene(new Scene(layout, 380, 280));
+            payStage.showAndWait();
+
+        } else {
+            // Already fully paid → complete directly
+            markAsCompleted(r, statusLabel, completeBtn, cancelBtn);
+        }
+    }
+
+    // ── Settle balance, update payment status, then complete ─────────
+    private void settleBalanceAndComplete(Reservation r, Label statusLabel, Label paymentLabel,
+                                          Button completeBtn, Button cancelBtn) {
+        String sql = "UPDATE Reservation SET BALANCE = 0, AMOUNT_PAID = PRICE, " +
+                "PAYMENT_TYPE = 'Full' WHERE ID = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, r.id);
+            stmt.executeUpdate();
+
+            r.amountPaid  = r.price;
+            r.balance     = 0;
+            r.paymentType = "Full";
+
+            paymentLabel.setText("✅ Fully Paid");
+            paymentLabel.setStyle(
+                    "-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #16a34a;");
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+            showError("Failed to update payment status.");
+            return;
+        }
+
+        // Proceed to mark as completed (moves to history etc.)
+        markAsCompleted(r, statusLabel, completeBtn, cancelBtn);
     }
 
     private void showInfoWindow(Reservation r) {
@@ -644,7 +768,10 @@ public class HomeController {
 
         VBox layout = new VBox(15, infoLabel, closeBtn);
         layout.setStyle("-fx-padding: 20; -fx-alignment: center;");
-        infoStage.setScene(new Scene(layout, 350, 320));
+        infoStage.setScene(new Scene(layout));
+        infoStage.sizeToScene();
+        infoStage.setResizable(false);
+
         infoStage.showAndWait();
     }
 

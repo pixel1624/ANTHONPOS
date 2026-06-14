@@ -9,13 +9,17 @@ import java.util.List;
 public class PackagingDAO {
 
     // ── READ ALL ──────────────────────────────────────────────────────────────
+
     public List<Packaging> getAllPackaging() throws SQLException {
         List<Packaging> list = new ArrayList<>();
-        String sql = "SELECT id, packaging_name, quantity, unit, price, low_stock_threshold " +
-                     "FROM packaging ORDER BY packaging_name";
+        String sql = "SELECT p.id, p.packaging_name, p.quantity, p.unit, p.price, " +
+                     "       p.low_stock_threshold, COALESCE(c.name, '') AS category " +
+                     "FROM packaging p " +
+                     "LEFT JOIN packaging_categories c ON c.id = p.category_id " +
+                     "ORDER BY p.packaging_name";
         try (Connection conn = DatabaseConnection.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs   = stmt.executeQuery(sql)) {
+             Statement stmt  = conn.createStatement();
+             ResultSet rs    = stmt.executeQuery(sql)) {
             while (rs.next()) {
                 list.add(map(rs));
             }
@@ -24,67 +28,78 @@ public class PackagingDAO {
     }
 
     // ── READ LOW STOCK ────────────────────────────────────────────────────────
+
     public List<Packaging> getLowStockPackaging() throws SQLException {
         List<Packaging> list = new ArrayList<>();
-        String sql = "SELECT id, packaging_name, quantity, unit, price, low_stock_threshold " +
-                     "FROM packaging WHERE quantity <= low_stock_threshold ORDER BY packaging_name";
+        String sql = "SELECT p.id, p.packaging_name, p.quantity, p.unit, p.price, " +
+                     "       p.low_stock_threshold, COALESCE(c.name, '') AS category " +
+                     "FROM packaging p " +
+                     "LEFT JOIN packaging_categories c ON c.id = p.category_id " +
+                     "WHERE p.quantity <= p.low_stock_threshold " +
+                     "ORDER BY p.packaging_name";
         try (Connection conn = DatabaseConnection.getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs   = stmt.executeQuery(sql)) {
-            while (rs.next()) {
-                list.add(map(rs));
-            }
+             Statement stmt  = conn.createStatement();
+             ResultSet rs    = stmt.executeQuery(sql)) {
+            while (rs.next()) list.add(map(rs));
         }
         return list;
     }
 
     // ── CREATE ────────────────────────────────────────────────────────────────
-    public void addPackaging(Packaging p) throws SQLException {
-        String sql = "INSERT INTO packaging (packaging_name, quantity, unit, price, low_stock_threshold) " +
-                     "VALUES (?, ?, ?, ?, ?)";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, p.getName());
-            stmt.setDouble(2, p.getQuantity());
-            stmt.setString(3, p.getUnit());
-            stmt.setDouble(4, p.getPrice());
-            stmt.setDouble(5, p.getLowStockThreshold());
-            stmt.executeUpdate();
+
+    public void addPackaging(Packaging p, Integer categoryId) throws SQLException {
+        String sql = "INSERT INTO packaging " +
+                     "(packaging_name, quantity, unit, price, low_stock_threshold, category_id) " +
+                     "VALUES (?, ?, ?, ?, ?, ?)";
+        try (Connection conn      = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, p.getName());
+            ps.setDouble(2, p.getQuantity());
+            ps.setString(3, p.getUnit());
+            ps.setDouble(4, p.getPrice());
+            ps.setDouble(5, p.getLowStockThreshold());
+            if (categoryId != null) ps.setInt(6, categoryId);
+            else                    ps.setNull(6, Types.INTEGER);
+            ps.executeUpdate();
         }
     }
+
+    public void addPackaging(Packaging p) throws SQLException { addPackaging(p, null); }
 
     // ── UPDATE ────────────────────────────────────────────────────────────────
-    public void updatePackaging(Packaging p) throws SQLException {
-        String sql = "UPDATE packaging SET packaging_name=?, quantity=?, unit=?, price=?, " +
-                     "low_stock_threshold=? WHERE id=?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, p.getName());
-            stmt.setDouble(2, p.getQuantity());
-            stmt.setString(3, p.getUnit());
-            stmt.setDouble(4, p.getPrice());
-            stmt.setDouble(5, p.getLowStockThreshold());
-            stmt.setInt(6, p.getId());
-            stmt.executeUpdate();
+
+    public void updatePackaging(Packaging p, Integer categoryId) throws SQLException {
+        String sql = "UPDATE packaging SET packaging_name=?, quantity=?, unit=?, " +
+                     "price=?, low_stock_threshold=?, category_id=? WHERE id=?";
+        try (Connection conn      = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, p.getName());
+            ps.setDouble(2, p.getQuantity());
+            ps.setString(3, p.getUnit());
+            ps.setDouble(4, p.getPrice());
+            ps.setDouble(5, p.getLowStockThreshold());
+            if (categoryId != null) ps.setInt(6, categoryId);
+            else                    ps.setNull(6, Types.INTEGER);
+            ps.setInt(7, p.getId());
+            ps.executeUpdate();
         }
     }
+
+    public void updatePackaging(Packaging p) throws SQLException { updatePackaging(p, null); }
 
     // ── DELETE ────────────────────────────────────────────────────────────────
+
     public void deletePackaging(int id) throws SQLException {
         String sql = "DELETE FROM packaging WHERE id=?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, id);
-            stmt.executeUpdate();
+        try (Connection conn      = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            ps.executeUpdate();
         }
     }
 
-    // ── DEDUCT (called when an order is placed) ───────────────────────────────
-    /**
-     * Deducts packaging stock for a given menu item name × quantity sold.
-     * Relies on the menu_packaging join table your teammate will create.
-     * Safe to call now — if the table doesn't exist yet, it throws gracefully.
-     */
+    // ── DEDUCT ────────────────────────────────────────────────────────────────
+
     public void deductStockForMenuItem(String menuItemName, int quantitySold) throws SQLException {
         String lookupSql = "SELECT mp.packaging_id, mp.quantity_required " +
                            "FROM menu_packaging mp " +
@@ -104,6 +119,7 @@ public class PackagingDAO {
     }
 
     // ── Private mapper ────────────────────────────────────────────────────────
+
     private Packaging map(ResultSet rs) throws SQLException {
         return new Packaging(
                 rs.getInt("id"),
@@ -111,7 +127,8 @@ public class PackagingDAO {
                 rs.getDouble("quantity"),
                 rs.getString("unit"),
                 rs.getDouble("price"),
-                rs.getDouble("low_stock_threshold")
+                rs.getDouble("low_stock_threshold"),
+                rs.getString("category")
         );
     }
 }

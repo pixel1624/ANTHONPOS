@@ -2,59 +2,25 @@
 
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
 
-<BorderPane xmlns="http://javafx.com/javafx/17"
-            xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.example.orderingsystem.MainController"
-            style="-fx-background-color: #f4f6fb;">
+<BorderPane style="-fx-background-color: #1a1a2e;" stylesheets="@MainLayout.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Home.MainController">
 
     <center>
-        <BorderPane fx:id="contentPane"
-                    style="-fx-background-color: transparent;"/>
+        <BorderPane fx:id="contentPane" style="-fx-background-color: transparent;" />
     </center>
 
     <bottom>
-        <HBox alignment="CENTER" spacing="12"
-              style="-fx-background-color: #ffffff;
-                     -fx-padding: 14 20;
-                     -fx-border-color: #e5e7eb;
-                     -fx-border-width: 1 0 0 0;">
+        <HBox alignment="CENTER" prefHeight="69.0" prefWidth="1013.0" spacing="12" style="-fx-background-color: #1a1a2e; -fx-padding: 14 20; -fx-border-color: black; -fx-border-width: 1 0 0 0;">
 
-            <Button fx:id="homeButton"
-                    text="Home"
-                    onAction="#loadHome"
-                    prefWidth="130" prefHeight="40"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
+            <Button fx:id="homeButton" onAction="#loadHome" prefHeight="40" prefWidth="161.0" style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand; -fx-font-weight: bold;" styleClass="nav-button" text="Home" />
 
-            <Button fx:id="ordersButton"
-                    text="Orders"
-                    onAction="#loadOrder"
-                    prefWidth="130" prefHeight="40"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
+            <Button fx:id="ordersButton" onAction="#loadOrder" prefHeight="40" prefWidth="160.0" style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand; -fx-font-weight: bold;" styleClass="nav-button" text="Orders" />
 
-            <Button fx:id="inventoryButton"
-                    text="Inventory"
-                    onAction="#loadStocks"
-                    prefWidth="130" prefHeight="40"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
+            <Button fx:id="inventoryButton" onAction="#loadStocks" prefHeight="40" prefWidth="160.0" style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand; -fx-font-weight: bold;" styleClass="nav-button" text="Inventory" />
 
-            <Button fx:id="reservationButton"
-                    text="Reservation"
-                    onAction="#loadReservation"
-                    prefWidth="130" prefHeight="40"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
+            <Button fx:id="reservationButton" onAction="#loadReservation" prefHeight="40" prefWidth="160.0" style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand; -fx-font-weight: bold;" styleClass="nav-button" text="Reservation" />
 
-            <Button fx:id="managementButton"
-                    text="Management"
-                    onAction="#loadManagement"
-                    prefWidth="150" prefHeight="40"
-                    style="-fx-background-color: #1a1a2e; -fx-text-fill: #ffffff;
-                           -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;"/>
+            <Button fx:id="managementButton" onAction="#loadManagement" prefHeight="40" prefWidth="162.0" style="-fx-background-color: #f3f4f6; -fx-text-fill: black; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand; -fx-font-weight: bold;" styleClass="nav-button" text="Management" />
 
         </HBox>
     </bottom>

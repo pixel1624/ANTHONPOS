@@ -10,14 +10,23 @@ public class Packaging {
     private final StringProperty  unit;
     private final DoubleProperty  price;
     private final DoubleProperty  lowStockThreshold;
+    private final StringProperty  category;   // ← NEW
 
-    public Packaging(int id, String name, double quantity, String unit, double price, double lowStockThreshold) {
+    public Packaging(int id, String name, double quantity, String unit,
+                     double price, double lowStockThreshold, String category) {
         this.id               = new SimpleIntegerProperty(id);
         this.name             = new SimpleStringProperty(name);
         this.quantity         = new SimpleDoubleProperty(quantity);
         this.unit             = new SimpleStringProperty(unit);
         this.price            = new SimpleDoubleProperty(price);
         this.lowStockThreshold = new SimpleDoubleProperty(lowStockThreshold);
+        this.category         = new SimpleStringProperty(category != null ? category : "");
+    }
+
+    /** Legacy constructor — category defaults to empty. */
+    public Packaging(int id, String name, double quantity, String unit,
+                     double price, double lowStockThreshold) {
+        this(id, name, quantity, unit, price, lowStockThreshold, "");
     }
 
     public int getId()                          { return id.get(); }
@@ -42,6 +51,10 @@ public class Packaging {
     public double getLowStockThreshold()              { return lowStockThreshold.get(); }
     public void setLowStockThreshold(double v)        { lowStockThreshold.set(v); }
     public DoubleProperty lowStockThresholdProperty() { return lowStockThreshold; }
+
+    public String getCategory()                 { return category.get(); }
+    public void setCategory(String v)           { category.set(v != null ? v : ""); }
+    public StringProperty categoryProperty()    { return category; }
 
     public boolean isLowStock() {
         return quantity.get() <= lowStockThreshold.get();

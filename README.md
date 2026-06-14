@@ -44,5 +44,5 @@ mvn clean javafx:run
 - Added Packaging Table on Inventory Menu (Still lacking connection to Menu Creation and Recipe Addition)
 - Merged Inventory and Reservation Updates
 - Added features to management and added cookware section on inventory.
-
+- Added Categories to Inventory for better management.
   
