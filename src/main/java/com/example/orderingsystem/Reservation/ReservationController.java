@@ -1,5 +1,6 @@
 package com.example.orderingsystem.Reservation;
 
+import java.util.Map;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -10,10 +11,12 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 import javafx.scene.control.SpinnerValueFactory;
+
 
 public class ReservationController {
 
@@ -29,9 +32,9 @@ public class ReservationController {
     @FXML private TextField eventContactField;
     @FXML private TextField eventGuestsField;
     @FXML private ComboBox<String> eventPaymentComboBox;
-    @FXML private ComboBox<String> eventPaymentfullORdown;   // ← kept
-    @FXML private TextField eventAmountPaidField;            // ← NEW
-    @FXML private Label    eventBalanceLabel;                // ← NEW
+    @FXML private ComboBox<String> eventPaymentfullORdown;
+    @FXML private TextField eventAmountPaidField;
+    @FXML private Label    eventBalanceLabel;
     @FXML private TextField eventPackageField;
     @FXML private TextArea  eventNotesField;
 
@@ -43,8 +46,15 @@ public class ReservationController {
     @FXML private TextField foodAddressField;
     @FXML private TextField foodContactField;
     @FXML private ComboBox<String> foodPaymentComboBox;
+    @FXML private ComboBox<String> foodPaymentfullORdown;
+    @FXML private TextField foodAmountPaidField;
+    @FXML private Label foodBalanceLabel;
     @FXML private TextField foodPackageField;
     @FXML private TextArea  foodNotesField;
+
+    // Food and Package Listing
+    @FXML private VBox packagesListBox;
+    @FXML private VBox foodMenuListBox;
 
     private final ReservationDAO reservationDAO = new ReservationDAO();
     private int    selectedPackageNumber  = 0;
@@ -56,43 +66,7 @@ public class ReservationController {
     private static final Pattern TIME_PATTERN =
             Pattern.compile("^(1[0-2]|0?[1-9]):[0-5]\\d\\s?(AM|PM|am|pm)$");
 
-    private static final String[][] DISHES = {
-            {"Fried Chicken", "180"}, {"Spaghetti", "150"},
-            {"Grilled Pork Belly", "220"}, {"Beef Caldereta", "200"},
-            {"Fish Fillet", "170"}, {"Chicken Adobo", "160"}
-    };
-    private static final String[][] DESSERTS = {
-            {"Leche Flan", "80"}, {"Buko Pandan", "75"},
-            {"Mango Float", "90"}, {"Halo-Halo", "100"},
-            {"Turon", "50"}, {"Maja Blanca", "70"}
-    };
-    private static final String[][] DRINKS = {
-            {"Iced Tea", "60"}, {"Lemonade", "65"},
-            {"Soda", "50"}, {"Buko Juice", "70"},
-            {"Coffee", "80"}, {"Bottled Water", "30"}
-    };
-
-    // {Name, Price, Dishes, Description, MaxGuests}
-    private static final String[][] PACKAGES = {
-            {"Package 1", "3500", "3 dishes",
-                    "Good for up to 30 guests\n• 1 Soup\n• 1 Main Dish\n• 1 Dessert\n• Free venue setup\n• 3 hours event",
-                    "30"},
-            {"Package 2", "5500", "5 dishes",
-                    "Good for up to 50 guests\n• 1 Soup\n• 2 Main Dishes\n• 1 Side Dish\n• 1 Dessert\n• Free venue setup\n• 4 hours event",
-                    "50"},
-            {"Package 3", "8000", "6 dishes",
-                    "Good for up to 80 guests\n• 2 Soups\n• 2 Main Dishes\n• 1 Side Dish\n• 1 Dessert\n• Free venue setup\n• 5 hours event\n• Free 1 round of drinks",
-                    "80"},
-            {"Package 4", "12000", "8 dishes",
-                    "Good for up to 120 guests\n• 2 Soups\n• 3 Main Dishes\n• 1 Side Dish\n• 2 Desserts\n• Free venue setup\n• 6 hours event\n• Free drinks\n• Free cake",
-                    "120"},
-            {"Package 5", "18000", "10 dishes",
-                    "Good for up to 180 guests\n• 2 Soups\n• 4 Main Dishes\n• 2 Side Dishes\n• 2 Desserts\n• Premium venue setup\n• 8 hours event\n• Free drinks\n• Free cake\n• Free photographer",
-                    "180"},
-            {"Package 6", "25000", "12 dishes",
-                    "Good for up to 250 guests\n• 3 Soups\n• 4 Main Dishes\n• 3 Side Dishes\n• 2 Desserts\n• Premium venue setup\n• 10 hours event\n• Free drinks\n• Free cake\n• Free photographer\n• Free host/emcee",
-                    "250"}
-    };
+    private final FoodReservationMenuDAO foodMenuDAO = new FoodReservationMenuDAO();
 
     // ── Initialize ───────────────────────────────────────────────────
     @FXML
@@ -100,7 +74,10 @@ public class ReservationController {
         typeComboBox.getItems().addAll("Event", "Food");
         eventPaymentComboBox.getItems().addAll("Cash", "GCash");
         eventPaymentfullORdown.getItems().addAll("Full", "Down");
+        foodPaymentfullORdown.getItems().addAll("Full", "Down");
         foodPaymentComboBox.getItems().addAll("Cash", "GCash");
+        populatePackagesList();
+        populateFoodMenuList();
 
         typeComboBox.setOnAction(e -> {
             String selected = typeComboBox.getValue();
@@ -144,6 +121,76 @@ public class ReservationController {
                 } catch (NumberFormatException ignored) {}
             }
         });
+    }
+
+    private void populatePackagesList() {
+
+        packagesListBox.getChildren().clear();
+
+
+        List<PackageDAO.Package> livePackages = PackageDAO.getAllPackages();
+
+        if (livePackages.isEmpty()) {
+            Label emptyLabel = new Label("No event packages available.");
+            emptyLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af; -fx-font-style: italic;");
+            packagesListBox.getChildren().add(emptyLabel);
+            return;
+        }
+
+        for (PackageDAO.Package pkg : livePackages) {
+
+            HBox row = new HBox(15);
+            row.setAlignment(Pos.CENTER_LEFT);
+
+            Label nameLabel = new Label(pkg.packageName + " — up to " + pkg.maxGuests + " guests");
+            nameLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #374151;");
+
+
+            HBox.setHgrow(nameLabel, Priority.ALWAYS);
+
+            Label priceLabel = new Label("₱" + String.format("%,.2f", pkg.price));
+            priceLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
+
+
+            priceLabel.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+
+            row.getChildren().addAll(nameLabel, priceLabel);
+            packagesListBox.getChildren().add(row);
+        }
+    }
+
+    private void populateFoodMenuList() {
+        foodMenuListBox.getChildren().clear();
+
+        Map<String, List<FoodReservationMenuDAO.MenuItem>> menuByCategory = foodMenuDAO.getMenuByCategory();
+
+        if (menuByCategory.isEmpty()) {
+            Label empty = new Label("No menu items found.");
+            empty.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
+            foodMenuListBox.getChildren().add(empty);
+            return;
+        }
+
+        for (Map.Entry<String, List<FoodReservationMenuDAO.MenuItem>> entry : menuByCategory.entrySet()) {
+            Label sectionLabel = new Label(entry.getKey());
+            sectionLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #6b7280; -fx-padding: 6 0 0 0;");
+            foodMenuListBox.getChildren().add(sectionLabel);
+
+            for (FoodReservationMenuDAO.MenuItem item : entry.getValue()) {
+                HBox row = new HBox();
+                row.setAlignment(Pos.CENTER_LEFT);
+
+                Label nameLabel = new Label(item.name);
+                nameLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #374151;");
+                HBox.setHgrow(nameLabel, Priority.ALWAYS);
+
+                Label priceLabel = new Label("₱" + String.format("%,.2f", item.price));
+                priceLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
+
+                row.getChildren().addAll(nameLabel, priceLabel);
+                foodMenuListBox.getChildren().add(row);
+            }
+        }
     }
 
     private void setupDatePicker(DatePicker dp) {
@@ -281,12 +328,52 @@ public class ReservationController {
         }
     }
 
+    @FXML
+    private void handleFoodPaymentTypeChanged() {
+        String selected = foodPaymentfullORdown.getValue();
+        boolean isDown = "Down".equals(selected);
+
+        foodAmountPaidField.setVisible(isDown);
+        foodAmountPaidField.setManaged(isDown);
+        foodBalanceLabel.setVisible(isDown);
+        foodBalanceLabel.setManaged(isDown);
+
+        if (isDown) {
+            if (foodAmountPaidField.getUserData() == null) {
+                foodAmountPaidField.setUserData("listenerAttached");
+                foodAmountPaidField.textProperty().addListener(
+                        (obs, oldVal, newVal) -> updateFoodBalanceLabel());
+            }
+            updateFoodBalanceLabel();
+        } else {
+            foodAmountPaidField.clear();
+            foodBalanceLabel.setText("");
+        }
+    }
+
+    private void updateFoodBalanceLabel() {
+        try {
+            double paid = Double.parseDouble(foodAmountPaidField.getText().trim());
+            double balance = selectedPackagePrice - paid;
+            if (balance < 0) {
+                foodBalanceLabel.setText("⚠️ Amount paid exceeds order total!");
+                foodBalanceLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #dc2626; -fx-font-weight: bold;");
+            } else {
+                foodBalanceLabel.setText("Balance: ₱" + String.format("%,.2f", balance));
+                foodBalanceLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #d97706; -fx-font-weight: bold;");
+            }
+        } catch (NumberFormatException e) {
+            foodBalanceLabel.setText("Enter a valid amount");
+            foodBalanceLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #9ca3af; -fx-font-weight: bold;");
+        }
+    }
+
     // ── Event Package Popup ──────────────────────────────────────────
     @FXML
     private void handleChoosePackage() {
         Stage pkgStage = new Stage();
         pkgStage.initModality(Modality.APPLICATION_MODAL);
-        pkgStage.setTitle("Choose a Package");
+        pkgStage.setTitle("Choose a Live Package");
 
         VBox mainLayout = new VBox(16);
         mainLayout.setStyle("-fx-padding: 24; -fx-background-color: #f4f6fb;");
@@ -295,11 +382,10 @@ public class ReservationController {
         title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #111827;");
         mainLayout.getChildren().add(title);
 
-        for (int i = 0; i < PACKAGES.length; i++) {
-            final int index = i;
-            String[] pkg = PACKAGES[i];
-            int maxGuests = Integer.parseInt(pkg[4]);
+        // Fetch live packages from your DAO
+        List<PackageDAO.Package> livePackages = PackageDAO.getAllPackages();
 
+        for (PackageDAO.Package pkg : livePackages) {
             VBox card = new VBox(8);
             card.setStyle("-fx-background-color: #ffffff;" +
                     "-fx-border-color: #e5e7eb; -fx-border-width: 1;" +
@@ -307,16 +393,20 @@ public class ReservationController {
 
             HBox headerRow = new HBox();
             headerRow.setAlignment(Pos.CENTER_LEFT);
-            Label pkgName  = new Label(pkg[0]);
+
+            Label pkgName  = new Label(pkg.packageName);
             pkgName.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #111827;");
-            Label pkgPrice = new Label("₱" + String.format("%,.0f", Double.parseDouble(pkg[1])));
+
+            Label pkgPrice = new Label("₱" + String.format("%,.2f", pkg.price));
             pkgPrice.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
             HBox.setHgrow(pkgName, Priority.ALWAYS);
             headerRow.getChildren().addAll(pkgName, pkgPrice);
 
-            Label dishes     = new Label("🍽 " + pkg[2] + "   👥 Up to " + maxGuests + " guests");
-            dishes.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
-            Label inclusions = new Label(pkg[3]);
+            String dishesCountStr = (pkg.dishCount == null) ? "—" : String.valueOf(pkg.dishCount);
+            Label dishesInfo = new Label("🍽 " + dishesCountStr + " dishes   👥 Up to " + pkg.maxGuests + " guests");
+            dishesInfo.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+
+            Label inclusions = new Label(pkg.description == null ? "No details provided." : pkg.description);
             inclusions.setStyle("-fx-font-size: 12px; -fx-text-fill: #374151;");
             inclusions.setWrapText(true);
 
@@ -324,36 +414,38 @@ public class ReservationController {
             selectBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
                     "-fx-font-size: 13px; -fx-font-weight: bold;" +
                     "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;");
+
             selectBtn.setOnAction(e -> {
-                selectedPackageNumber   = index + 1;
-                selectedPackageName     = pkg[0];
-                selectedPackagePrice    = Double.parseDouble(pkg[1]);
-                selectedPackageMaxGuests = maxGuests;
+                // Track selection using live properties
+                selectedPackageNumber    = pkg.id;
+                selectedPackageName      = pkg.packageName;
+                selectedPackagePrice     = pkg.price;
+                selectedPackageMaxGuests = pkg.maxGuests;
 
-
-                eventGuestsField.setText(String.valueOf(maxGuests));
+                eventGuestsField.setText(String.valueOf(pkg.maxGuests));
                 eventGuestsField.setStyle("-fx-font-size: 14px; -fx-background-radius: 10;" +
                         "-fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;");
-                eventPackageField.setText(pkg[0] + " — ₱" +
-                        String.format("%,.0f", selectedPackagePrice) +
-                        " (Up to " + maxGuests + " guests)");
+
+                eventPackageField.setText(pkg.packageName + " — ₱" +
+                        String.format("%,.2f", selectedPackagePrice) +
+                        " (Up to " + pkg.maxGuests + " guests)");
 
                 eventPaymentComboBox.setVisible(true);
                 eventPaymentComboBox.setManaged(true);
                 eventPaymentfullORdown.setVisible(true);
                 eventPaymentfullORdown.setManaged(true);
 
-                // Refresh balance label if Down is already selected
                 if ("Down".equals(eventPaymentfullORdown.getValue())) updateBalanceLabel();
                 pkgStage.close();
             });
 
-            card.getChildren().addAll(headerRow, dishes, inclusions, selectBtn);
+            card.getChildren().addAll(headerRow, dishesInfo, inclusions, selectBtn);
             mainLayout.getChildren().add(card);
         }
 
         mainLayout.getChildren().add(new Separator());
 
+        // Custom Package Card
         VBox customCard = new VBox(8);
         customCard.setStyle("-fx-background-color: #ffffff;" +
                 "-fx-border-color: #000; -fx-border-width: 2;" +
@@ -475,105 +567,138 @@ public class ReservationController {
     // ── Food Custom Order Popup ──────────────────────────────────────
     @FXML
     private void handleCreateFoodOrder() {
-        Stage orderStage = new Stage();
-        orderStage.initModality(Modality.APPLICATION_MODAL);
-        orderStage.setTitle("Create Your Order");
-        orderStage.setResizable(false);
+        // 1. Initialize your existing DAO and fetch the pre-grouped map
+        FoodReservationMenuDAO menuDAO = new FoodReservationMenuDAO();
+        Map<String, List<FoodReservationMenuDAO.MenuItem>> groupedMenu = menuDAO.getMenuByCategory();
 
-        List<CheckBox> dishBoxes    = new ArrayList<>();
-        List<CheckBox> dessertBoxes = new ArrayList<>();
-        List<CheckBox> drinkBoxes   = new ArrayList<>();
+        if (groupedMenu.isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.WARNING, "No food items found in the database. Please add some in Menu Management first!");
+            alert.show();
+            return;
+        }
 
-        Label totalLabel = new Label("Total: ₱0");
-        totalLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
+        // Initialize the popup window stage
+        Stage dialog = new Stage();
+        dialog.initModality(Modality.APPLICATION_MODAL);
+        dialog.setTitle("Create Your Order");
 
-        Runnable updateTotal = () -> {
-            double total = 0;
-            for (int i = 0; i < dishBoxes.size();    i++) if (dishBoxes.get(i).isSelected())    total += Double.parseDouble(DISHES[i][1]);
-            for (int i = 0; i < dessertBoxes.size(); i++) if (dessertBoxes.get(i).isSelected()) total += Double.parseDouble(DESSERTS[i][1]);
-            for (int i = 0; i < drinkBoxes.size();   i++) if (drinkBoxes.get(i).isSelected())   total += Double.parseDouble(DRINKS[i][1]);
-            totalLabel.setText("Total: ₱" + (int) total);
+        VBox mainContent = new VBox(20);
+        mainContent.setPadding(new javafx.geometry.Insets(20));
+        mainContent.setStyle("-fx-background-color: #f4f6fb;");
+
+        ScrollPane scrollPane = new ScrollPane(mainContent);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setPrefSize(460, 620);
+
+        // Track which checkbox belongs to which MenuItem data entity
+        Map<CheckBox, FoodReservationMenuDAO.MenuItem> checkBoxesMap = new HashMap<>();
+
+        // Running total label setup
+        Label liveTotalLabel = new Label("Total: ₱0.00");
+        liveTotalLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+
+        // Dynamic listener function to update totals whenever a user changes a selection
+        Runnable updateLiveTotal = () -> {
+            double currentTotal = 0.0;
+            for (Map.Entry<CheckBox, FoodReservationMenuDAO.MenuItem> entry : checkBoxesMap.entrySet()) {
+                if (entry.getKey().isSelected()) {
+                    currentTotal += entry.getValue().price; // Accesses your public .price field
+                }
+            }
+            liveTotalLabel.setText("Total: ₱" + String.format("%,.2f", currentTotal));
         };
 
-        VBox mainLayout = new VBox(20);
-        mainLayout.setStyle("-fx-padding: 24; -fx-background-color: #f4f6fb;");
-        Label title = new Label("Create Your Own Order");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #111827;");
-        mainLayout.getChildren().add(title);
-        mainLayout.getChildren().add(buildMenuSection("🍽 Dishes",   DISHES,   dishBoxes,    updateTotal));
-        mainLayout.getChildren().add(buildMenuSection("🍮 Desserts", DESSERTS, dessertBoxes, updateTotal));
-        mainLayout.getChildren().add(buildMenuSection("🥤 Drinks",   DRINKS,   drinkBoxes,   updateTotal));
+        // 2. Loop through your existing pre-grouped database map
+        for (Map.Entry<String, List<FoodReservationMenuDAO.MenuItem>> section : groupedMenu.entrySet()) {
+            String categoryName = section.getKey();
+            List<FoodReservationMenuDAO.MenuItem> itemsList = section.getValue();
 
-        HBox totalRow = new HBox();
-        totalRow.setAlignment(Pos.CENTER_RIGHT);
-        totalRow.getChildren().add(totalLabel);
-        mainLayout.getChildren().add(totalRow);
+            // White card wrapper for each category section
+            VBox categoryCard = new VBox(12);
+            categoryCard.setStyle("-fx-background-color: #ffffff; -fx-padding: 20; " +
+                    "-fx-background-radius: 14; -fx-border-color: #e5e7eb; -fx-border-radius: 14;");
 
-        Button confirmBtn = new Button("Confirm Order");
-        confirmBtn.setPrefWidth(200); confirmBtn.setPrefHeight(44);
-        confirmBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
-                "-fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 10;");
-        confirmBtn.setOnAction(e -> {
-            List<String> selected = new ArrayList<>();
-            double total = 0;
-            for (int i = 0; i < dishBoxes.size();    i++) if (dishBoxes.get(i).isSelected())    { selected.add(DISHES[i][0]);    total += Double.parseDouble(DISHES[i][1]);    }
-            for (int i = 0; i < dessertBoxes.size(); i++) if (dessertBoxes.get(i).isSelected()) { selected.add(DESSERTS[i][0]);  total += Double.parseDouble(DESSERTS[i][1]);  }
-            for (int i = 0; i < drinkBoxes.size();   i++) if (drinkBoxes.get(i).isSelected())   { selected.add(DRINKS[i][0]);    total += Double.parseDouble(DRINKS[i][1]);    }
+            // Format and show category title header (e.g., "🍽 DISHES")
+            String cleanTitle = categoryName.substring(0, 1).toUpperCase() + categoryName.substring(1).toLowerCase();
+            Label cardHeader = new Label("🍽 " + cleanTitle);
+            cardHeader.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+            categoryCard.getChildren().add(cardHeader);
 
-            if (selected.isEmpty()) {
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle("No Items"); alert.setHeaderText(null);
-                alert.setContentText("Please select at least one item!");
-                alert.showAndWait();
-                return;
+            // Render every dish inside this category row-by-row
+            for (FoodReservationMenuDAO.MenuItem item : itemsList) {
+                HBox row = new HBox(10);
+                row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+                CheckBox cb = new CheckBox(item.name); // Accesses your public .name field
+                cb.setStyle("-fx-font-size: 13px; -fx-text-fill: #374151;");
+                HBox.setHgrow(cb, Priority.ALWAYS);
+                cb.setMaxWidth(Double.MAX_VALUE);
+
+                // Re-calculate the preview total instantly on check/uncheck actions
+                cb.setOnAction(e -> updateLiveTotal.run());
+
+                Label priceLabel = new Label("₱" + String.format("%,.2f", item.price));
+                priceLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
+
+                row.getChildren().addAll(cb, priceLabel);
+                categoryCard.getChildren().add(row);
+
+                checkBoxesMap.put(cb, item);
             }
-            customOrderSummary   = String.join(", ", selected);
-            selectedPackagePrice = total;
-            selectedPackageNumber = 1;
-            selectedPackageName  = "Custom Order";
-            foodPackageField.setText(customOrderSummary + " — ₱" + (int) total);
-            orderStage.close();
+
+            mainContent.getChildren().add(categoryCard);
+        }
+
+        // 3. Bottom Footer Control Layout Panel
+        HBox footerRow = new HBox(15);
+        footerRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        footerRow.setPadding(new javafx.geometry.Insets(10, 0, 0, 0));
+
+        Button confirmBtn = new Button("Confirm Selection");
+        HBox.setHgrow(confirmBtn, Priority.ALWAYS);
+        confirmBtn.setMaxWidth(Double.MAX_VALUE);
+        confirmBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-weight: bold; " +
+                "-fx-padding: 12; -fx-background-radius: 10; -fx-cursor: hand; -fx-font-size: 14px;");
+
+        confirmBtn.setOnAction(e -> {
+            StringBuilder summaryBuilder = new StringBuilder();
+            double finalTotal = 0.0;
+
+            for (Map.Entry<CheckBox, FoodReservationMenuDAO.MenuItem> entry : checkBoxesMap.entrySet()) {
+                CheckBox cb = entry.getKey();
+                if (cb.isSelected()) {
+                    FoodReservationMenuDAO.MenuItem item = entry.getValue();
+                    summaryBuilder.append("• ").append(item.name).append("\n");
+                    finalTotal += item.price;
+                }
+            }
+
+            // Commit outputs back onto your Reservation Form parent controllers properties
+            this.customOrderSummary = summaryBuilder.toString().trim();
+            this.selectedPackagePrice = finalTotal;
+            this.selectedPackageName = "Custom Food Order";
+
+            if (customOrderSummary.isEmpty()) {
+                this.foodPackageField.setText("");
+            } else {
+                this.foodPackageField.setText("Custom Order (Total: ₱" + String.format("%,.2f", finalTotal) + ")");
+            }
+
+            // Handle down-payment real-time calculation field displays if currently selected
+            if ("Down".equals(foodPaymentfullORdown.getValue())) {
+                foodAmountPaidField.setText("");
+                foodBalanceLabel.setText("Total Due: ₱" + String.format("%,.2f", finalTotal));
+            }
+
+            dialog.close();
         });
 
-        Button cancelBtn = new Button("Cancel");
-        cancelBtn.setPrefWidth(200); cancelBtn.setPrefHeight(44);
-        cancelBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
-                "-fx-font-size: 14px; -fx-background-radius: 10;");
-        cancelBtn.setOnAction(e -> orderStage.close());
+        footerRow.getChildren().addAll(liveTotalLabel, confirmBtn);
+        mainContent.getChildren().add(footerRow);
 
-        HBox btnRow = new HBox(10, confirmBtn, cancelBtn);
-        btnRow.setAlignment(Pos.CENTER);
-        mainLayout.getChildren().add(btnRow);
-
-        ScrollPane scroll = new ScrollPane(mainLayout);
-        scroll.setFitToWidth(true);
-        orderStage.setScene(new Scene(scroll, 480, 620));
-        orderStage.showAndWait();
-    }
-
-    private VBox buildMenuSection(String title, String[][] items,
-                                  List<CheckBox> checkBoxList, Runnable updateTotal) {
-        VBox section = new VBox(8);
-        section.setStyle("-fx-background-color: #ffffff; -fx-border-color: #e5e7eb;" +
-                "-fx-border-width: 1; -fx-padding: 16;" +
-                "-fx-border-radius: 10; -fx-background-radius: 10;");
-        Label sectionTitle = new Label(title);
-        sectionTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #111827;");
-        section.getChildren().add(sectionTitle);
-        for (String[] item : items) {
-            HBox row = new HBox(10);
-            row.setAlignment(Pos.CENTER_LEFT);
-            CheckBox cb = new CheckBox(item[0]);
-            cb.setStyle("-fx-font-size: 13px;");
-            HBox.setHgrow(cb, Priority.ALWAYS);
-            cb.setOnAction(e -> updateTotal.run());
-            Label price = new Label("₱" + item[1]);
-            price.setStyle("-fx-font-size: 13px; -fx-text-fill: #4a6cf7;");
-            row.getChildren().addAll(cb, price);
-            checkBoxList.add(cb);
-            section.getChildren().add(row);
-        }
-        return section;
+        Scene scene = new Scene(scrollPane);
+        dialog.setScene(scene);
+        dialog.showAndWait();
     }
 
     // ── Add Reservation (dispatcher) ─────────────────────────────────
@@ -752,16 +877,51 @@ public class ReservationController {
             return;
         }
 
+
+        String paymentType = foodPaymentfullORdown.getValue();
+        if (paymentType == null || paymentType.isEmpty()) {
+            showAlert(Alert.AlertType.ERROR, "Error", "Please select Full or Down payment.");
+            return;
+        }
+
+        double amountPaid = 0;
+        double balance = 0;
+
+        if ("Down".equals(paymentType)) {
+            String amountText = foodAmountPaidField.getText().trim();
+            if (amountText.isEmpty()) {
+                showAlert(Alert.AlertType.ERROR, "Error", "Please enter the amount paid.");
+                return;
+            }
+            try {
+                amountPaid = Double.parseDouble(amountText);
+                if (amountPaid <= 0) {
+                    showAlert(Alert.AlertType.ERROR, "Invalid Amount", "Amount paid must be greater than zero.");
+                    return;
+                }
+                if (amountPaid > selectedPackagePrice) {
+                    showAlert(Alert.AlertType.ERROR, "Invalid Amount", "Amount paid cannot exceed the order total.");
+                    return;
+                }
+                balance = selectedPackagePrice - amountPaid;
+            } catch (NumberFormatException e) {
+                showAlert(Alert.AlertType.ERROR, "Invalid Amount", "Please enter a valid number for amount paid.");
+                return;
+            }
+        } else {
+            amountPaid = selectedPackagePrice;
+            balance = 0;
+        }
+
         String normalizedTime = time.toUpperCase()
                 .replaceAll("(?i)(AM|PM)", " $1").replaceAll("\\s+", " ").trim();
         String dateTime = date.format(DateTimeFormatter.ISO_LOCAL_DATE) + " " + normalizedTime;
 
-        // Food reservations are always treated as fully paid
         boolean success = reservationDAO.addReservation(
                 name, contact, "Food", dateTime, selectedPackageNumber,
                 0, address, paymentMethod, notes,
                 selectedPackageName, selectedPackagePrice, customOrderSummary,
-                "Full", selectedPackagePrice, 0
+                paymentType, amountPaid, balance
         );
 
         if (success) {
@@ -815,6 +975,14 @@ public class ReservationController {
         foodPaymentComboBox.setValue(null);
         foodPackageField.clear();
         foodNotesField.clear();
+        foodPaymentfullORdown.setValue(null);
+        foodAmountPaidField.clear();
+        foodAmountPaidField.setVisible(false);
+        foodAmountPaidField.setManaged(false);
+        foodAmountPaidField.setUserData(null);
+        foodBalanceLabel.setText("");
+        foodBalanceLabel.setVisible(false);
+        foodBalanceLabel.setManaged(false);
 
         selectedPackageNumber   = 0;
         selectedPackageName     = "";

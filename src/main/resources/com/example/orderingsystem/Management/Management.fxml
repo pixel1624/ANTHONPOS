@@ -258,6 +258,36 @@
                 <fx:include fx:id="userManagement" source="UserManagement.fxml"/>
             </Tab>
 
+            <!-- ══ TAB 4: RESERVATION PACKAGES ══ -->
+            <Tab text="📦  Package Management">
+                <BorderPane style="-fx-background-color: #0f0f1a;">
+                    <top>
+                        <VBox style="-fx-background-color: #1a1a2e;
+                         -fx-border-color: #2d2d4e;
+                         -fx-border-width: 0 0 1 0;">
+                            <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+                            <Label text="Package Management"
+                                   style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                            <Label text="Add, edit, or delete event reservation packages"
+                                   style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 10 0;"/>
+                            <HBox spacing="10" alignment="CENTER_LEFT">
+                                <Button text="＋  Add Package" onAction="#handleAddPackage"
+                                        style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                   -fx-font-size: 13px; -fx-font-weight: bold;
+                                   -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
+                            </HBox>
+                        </VBox>
+                    </top>
+                    <center>
+                        <ScrollPane fitToWidth="true"
+                                    style="-fx-background-color: #0f0f1a; -fx-border-color: transparent;">
+                            <VBox fx:id="packageListBox" spacing="12"
+                                  style="-fx-background-color: #0f0f1a; -fx-padding: 20;"/>
+                        </ScrollPane>
+                    </center>
+                </BorderPane>
+            </Tab>
+
         </TabPane>
     </center>
 

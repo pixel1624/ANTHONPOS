@@ -26,14 +26,20 @@
     <!-- CENTER -->
     <center>
         <ScrollPane fitToWidth="true" style="-fx-background-color: transparent;">
-            <StackPane style="-fx-padding: 30;">
-                <VBox alignment="CENTER" spacing="18">
+            <HBox spacing="20" alignment="TOP_CENTER" style="-fx-padding: 30;">
 
-                    <!-- TYPE SELECTOR CARD — always visible -->
-                    <VBox maxWidth="520" spacing="12" style="-fx-background-color: #ffffff;                                  -fx-padding: 32;                                  -fx-background-radius: 14;                                  -fx-border-radius: 14;                                  -fx-border-color: #e5e7eb;">
+                <!-- LEFT: Existing form column -->
+                <VBox alignment="TOP_CENTER" spacing="18" maxWidth="520">
+
+                    <!-- TYPE SELECTOR CARD -->
+                    <VBox maxWidth="520" spacing="12" style="-fx-background-color: #ffffff;
+                              -fx-padding: 32; -fx-background-radius: 14;
+                              -fx-border-radius: 14; -fx-border-color: #e5e7eb;">
                         <Label style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="Add Reservation" />
                         <Label style="-fx-font-size: 13px; -fx-text-fill: #6b7280;" text="Select a reservation type to continue" />
-                        <ComboBox fx:id="typeComboBox" prefHeight="44" prefWidth="520" promptText="Select Reservation Type" style="-fx-font-size: 14px; -fx-background-radius: 10;                                          -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                        <ComboBox fx:id="typeComboBox" prefHeight="44" prefWidth="520" promptText="Select Reservation Type"
+                                  style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                     -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
                     </VBox>
 
                     <!-- EVENT FORM -->
@@ -111,6 +117,22 @@
 
                         <ComboBox fx:id="foodPaymentComboBox" prefHeight="44" prefWidth="520" promptText="Payment Method" style="-fx-font-size: 14px; -fx-background-radius: 10;                                          -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
 
+                        <ComboBox fx:id="foodPaymentfullORdown" prefHeight="44" prefWidth="520"
+                                  promptText="Full or Down Payment"
+                                  style="-fx-font-size: 14px; -fx-background-radius: 10;
+                 -fx-border-radius: 10; -fx-border-color: #e5e7eb;"
+                                  onAction="#handleFoodPaymentTypeChanged" />
+
+                        <TextField fx:id="foodAmountPaidField"
+                                   prefHeight="44" promptText="Amount Paid (₱)"
+                                   managed="false" visible="false"
+                                   style="-fx-font-size: 14px; -fx-background-radius: 10;
+                  -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+
+                        <Label fx:id="foodBalanceLabel"
+                               managed="false" visible="false"
+                               style="-fx-font-size: 13px; -fx-text-fill: #d97706; -fx-font-weight: bold;" />
+
                         <HBox alignment="CENTER_LEFT" spacing="8">
                             <TextField fx:id="foodPackageField" editable="false" prefHeight="44" promptText="Custom Order" style="-fx-font-size: 14px; -fx-background-radius: 10;                                               -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" HBox.hgrow="ALWAYS" />
                             <Button onAction="#handleCreateFoodOrder" prefHeight="44" style="-fx-font-size: 13px; -fx-background-color: #4a6cf7;                                            -fx-text-fill: white; -fx-background-radius: 10;                                            -fx-cursor: hand; -fx-padding: 0 14;" text="Create Order" />
@@ -125,7 +147,29 @@
                     </VBox>
 
                 </VBox>
-            </StackPane>
+
+                <!-- RIGHT: Reference Islands -->
+                <VBox spacing="16" minWidth="280">
+
+                    <!-- Event Packages Island -->
+                    <VBox spacing="10" style="-fx-background-color: #ffffff;
+                              -fx-padding: 20; -fx-background-radius: 14;
+                              -fx-border-radius: 14; -fx-border-color: #e5e7eb;">
+                        <Label style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="📦 Event Packages" />
+                        <VBox fx:id="packagesListBox" spacing="6" />
+                    </VBox>
+
+                    <!-- Food Menu Prices Island -->
+                    <VBox spacing="10" style="-fx-background-color: #ffffff;
+                              -fx-padding: 20; -fx-background-radius: 14;
+                              -fx-border-radius: 14; -fx-border-color: #e5e7eb;">
+                        <Label style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="🍽 Food Menu Prices" />
+                        <VBox fx:id="foodMenuListBox" spacing="6" />
+                    </VBox>
+
+                </VBox>
+
+            </HBox>
         </ScrollPane>
     </center>
 

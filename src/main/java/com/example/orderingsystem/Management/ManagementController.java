@@ -23,6 +23,9 @@ import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import com.example.orderingsystem.Reservation.PackageDAO;
+import javafx.stage.Modality;
+import javafx.scene.layout.Priority;
 
 import java.sql.*;
 import java.time.format.DateTimeFormatter;
@@ -75,6 +78,9 @@ public class ManagementController {
     @FXML private TableColumn<ResHistoryRow, String>  rhCompletedCol;
     @FXML private TableColumn<ResHistoryRow, String>  rhNotesCol;
 
+    // ── Reservation Packages ADD, DELETE and EDIT ───────────────────────────────────────────────────
+    @FXML private VBox packageListBox;
+
     @FXML private TextField        rhSearchName;
     @FXML private DatePicker       rhDatePicker;
     @FXML private ComboBox<String> rhTypeFilter;
@@ -94,6 +100,7 @@ public class ManagementController {
         loadAllOrders();
         setupResHistoryTable();
         loadResHistory(null, null, null);
+        setupPackageManagement();
 
         ordersTable.getSelectionModel().selectedItemProperty().addListener(
                 (obs, oldVal, newVal) -> { if (newVal != null) loadOrderDetails(newVal); });
@@ -524,6 +531,284 @@ public class ManagementController {
             System.err.println("[loadResHistory] SQL ERROR: " + e.getMessage());
             e.printStackTrace();
         }
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // RESERVATION PACKAGES ADD, DELETE and EDIT
+    // ══════════════════════════════════════════════════════════════════════════
+
+    private void setupPackageManagement() {
+        loadPackages();
+    }
+
+    private void loadPackages() {
+        packageListBox.getChildren().clear();
+        List<PackageDAO.Package> packages = PackageDAO.getAllPackages();
+
+        if (packages.isEmpty()) {
+            Label empty = new Label("No packages found.");
+            empty.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 13px;");
+            packageListBox.getChildren().add(empty);
+            return;
+        }
+
+        for (PackageDAO.Package pkg : packages) {
+            VBox card = new VBox(6);
+            card.setStyle(
+                    "-fx-background-color: #1a1a2e;" +
+                            "-fx-border-color: #2d2d4e;" +
+                            "-fx-border-width: 1;" +
+                            "-fx-border-radius: 10;" +
+                            "-fx-background-radius: 10;" +
+                            "-fx-padding: 14 16;");
+
+            // Header row: name + price
+            HBox headerRow = new HBox();
+            headerRow.setAlignment(Pos.CENTER_LEFT);
+
+            Label nameLabel = new Label(pkg.packageName);
+            nameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
+            HBox.setHgrow(nameLabel, Priority.ALWAYS);
+
+            Label priceLabel = new Label("₱" + String.format("%,.2f", pkg.price));
+            priceLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
+            headerRow.getChildren().addAll(nameLabel, priceLabel);
+
+            // Info row: dishes + max guests
+            Label infoLabel = new Label(
+                    "🍽 " + (pkg.dishCount == null ? "—" : pkg.dishCount) +
+                            "   👥 Up to " + pkg.maxGuests + " guests");
+            infoLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+
+            // Description
+            Label descLabel = new Label(pkg.description == null ? "" : pkg.description);
+            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
+            descLabel.setWrapText(true);
+
+            // Buttons row
+            HBox btnRow = new HBox(8);
+            btnRow.setAlignment(Pos.CENTER_RIGHT);
+            btnRow.setPadding(new javafx.geometry.Insets(6, 0, 0, 0));
+
+            Button editBtn = new Button("Edit");
+            editBtn.setStyle(
+                    "-fx-background-color: #2d2d4e; -fx-text-fill: #f59e0b;" +
+                            "-fx-font-size: 12px; -fx-font-weight: bold;" +
+                            "-fx-background-radius: 7; -fx-border-color: #f59e0b;" +
+                            "-fx-border-width: 1; -fx-border-radius: 7;" +
+                            "-fx-cursor: hand; -fx-padding: 6 14;");
+            editBtn.setOnAction(e -> handleEditPackage(pkg));
+
+            Button deleteBtn = new Button("Delete");
+            deleteBtn.setStyle(
+                    "-fx-background-color: #2d2d4e; -fx-text-fill: #ef4444;" +
+                            "-fx-font-size: 12px; -fx-font-weight: bold;" +
+                            "-fx-background-radius: 7; -fx-border-color: #ef4444;" +
+                            "-fx-border-width: 1; -fx-border-radius: 7;" +
+                            "-fx-cursor: hand; -fx-padding: 6 14;");
+            deleteBtn.setOnAction(e -> handleDeletePackage(pkg));
+
+            btnRow.getChildren().addAll(editBtn, deleteBtn);
+            card.getChildren().addAll(headerRow, infoLabel, descLabel, btnRow);
+            packageListBox.getChildren().add(card);
+        }
+    }
+
+    @FXML
+    private void handleAddPackage() {
+        showPackageDialog(null);
+    }
+
+    private void handleEditPackage(PackageDAO.Package pkg) {
+        showPackageDialog(pkg);
+    }
+
+    private void handleDeletePackage(PackageDAO.Package pkg) {
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Delete Package");
+        confirm.setHeaderText("Delete \"" + pkg.packageName + "\"?");
+        confirm.setContentText(
+                "Are you sure you want to delete this package?\n" +
+                        "This action cannot be undone.");
+        confirm.showAndWait().ifPresent(result -> {
+            if (result == ButtonType.OK) {
+                boolean success = PackageDAO.deletePackage(pkg.id);
+                if (success) {
+                    loadPackages();
+                } else {
+                    new Alert(Alert.AlertType.ERROR, "Failed to delete package.").show();
+                }
+            }
+        });
+    }
+
+    private void showPackageDialog(PackageDAO.Package existing) {
+        boolean isEdit = existing != null;
+
+        Stage dialogStage = new Stage();
+        dialogStage.initModality(Modality.APPLICATION_MODAL);
+        dialogStage.setTitle(isEdit ? "Edit Package" : "Add Package");
+        dialogStage.setResizable(false);
+
+        Label title = new Label(isEdit ? "Edit Package" : "Add New Package");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
+
+        // Package Name
+        Label nameLabel = new Label("Package Name");
+        nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField nameField = new TextField(isEdit ? existing.packageName : "");
+        nameField.setPromptText("e.g. Package 7, Premium Package...");
+        nameField.setPrefHeight(40);
+        nameField.setStyle(
+                "-fx-font-size: 13px; -fx-background-color: #0f0f1a;" +
+                        "-fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563;" +
+                        "-fx-background-radius: 8; -fx-border-color: #2d2d4e;" +
+                        "-fx-border-radius: 8; -fx-padding: 8;");
+
+        // Price
+        Label priceLabel = new Label("Price (₱)");
+        priceLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField priceField = new TextField(isEdit ? String.valueOf((int) existing.price) : "");
+        priceField.setPromptText("e.g. 30000");
+        priceField.setPrefHeight(40);
+        priceField.setStyle(
+                "-fx-font-size: 13px; -fx-background-color: #0f0f1a;" +
+                        "-fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563;" +
+                        "-fx-background-radius: 8; -fx-border-color: #2d2d4e;" +
+                        "-fx-border-radius: 8; -fx-padding: 8;");
+        // Only allow numbers and decimal
+        priceField.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (!newVal.matches("[0-9]*\\.?[0-9]*")) priceField.setText(oldVal);
+        });
+
+        // Dish Count
+        Label dishLabel = new Label("Dish Count (e.g. 14 dishes)");
+        dishLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField dishField = new TextField(isEdit ? (existing.dishCount == null ? "" : existing.dishCount) : "");
+        dishField.setPromptText("e.g. 14 dishes");
+        dishField.setPrefHeight(40);
+        dishField.setStyle(
+                "-fx-font-size: 13px; -fx-background-color: #0f0f1a;" +
+                        "-fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563;" +
+                        "-fx-background-radius: 8; -fx-border-color: #2d2d4e;" +
+                        "-fx-border-radius: 8; -fx-padding: 8;");
+
+        // Max Guests
+        Label guestsLabel = new Label("Max Guests");
+        guestsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField guestsField = new TextField(isEdit ? String.valueOf(existing.maxGuests) : "");
+        guestsField.setPromptText("e.g. 300");
+        guestsField.setPrefHeight(40);
+        guestsField.setStyle(
+                "-fx-font-size: 13px; -fx-background-color: #0f0f1a;" +
+                        "-fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563;" +
+                        "-fx-background-radius: 8; -fx-border-color: #2d2d4e;" +
+                        "-fx-border-radius: 8; -fx-padding: 8;");
+        guestsField.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (!newVal.matches("[0-9]*")) guestsField.setText(oldVal);
+        });
+
+        // Description
+        Label descLabel = new Label("Description / Inclusions");
+        descLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextArea descArea = new TextArea(isEdit ? (existing.description == null ? "" : existing.description) : "");
+        descArea.setPromptText("e.g. Good for up to 300 guests\n• 3 Soups\n• 5 Main Dishes...");
+        descArea.setPrefHeight(130);
+        descArea.setWrapText(true);
+        descArea.setStyle(
+                "-fx-font-size: 13px; -fx-control-inner-background: #0f0f1a;" +
+                        "-fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563;" +
+                        "-fx-background-radius: 8; -fx-border-color: #2d2d4e;" +
+                        "-fx-border-radius: 8; -fx-padding: 8;");
+
+        // Error label
+        Label errorLabel = new Label("");
+        errorLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #ef4444; -fx-font-weight: bold;");
+
+        // Buttons
+        Button confirmBtn = new Button(isEdit ? "Save Changes" : "Add Package");
+        confirmBtn.setPrefHeight(42);
+        confirmBtn.setStyle(
+                "-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                        "-fx-font-size: 13px; -fx-font-weight: bold;" +
+                        "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 20;");
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.setPrefHeight(42);
+        cancelBtn.setStyle(
+                "-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af;" +
+                        "-fx-font-size: 13px; -fx-background-radius: 8;" +
+                        "-fx-border-color: #3d3d5e; -fx-border-width: 1;" +
+                        "-fx-border-radius: 8; -fx-cursor: hand; -fx-padding: 8 20;");
+        cancelBtn.setOnAction(e -> dialogStage.close());
+
+        confirmBtn.setOnAction(e -> {
+            String name     = nameField.getText().trim();
+            String priceStr = priceField.getText().trim();
+            String dish     = dishField.getText().trim();
+            String guestStr = guestsField.getText().trim();
+            String desc     = descArea.getText().trim();
+
+            // Validate
+            if (name.isEmpty()) { errorLabel.setText("Package name is required."); return; }
+            if (priceStr.isEmpty()) { errorLabel.setText("Price is required."); return; }
+            if (guestStr.isEmpty()) { errorLabel.setText("Max guests is required."); return; }
+
+            double price;
+            int maxGuests;
+            try {
+                price = Double.parseDouble(priceStr);
+            } catch (NumberFormatException ex) {
+                errorLabel.setText("Please enter a valid price.");
+                return;
+            }
+            try {
+                maxGuests = Integer.parseInt(guestStr);
+            } catch (NumberFormatException ex) {
+                errorLabel.setText("Please enter a valid guest count.");
+                return;
+            }
+
+            // Confirm before saving
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+            confirm.setTitle(isEdit ? "Save Changes" : "Add Package");
+            confirm.setHeaderText(null);
+            confirm.setContentText(isEdit
+                    ? "Save changes to \"" + name + "\"?"
+                    : "Add \"" + name + "\" as a new package?");
+
+            confirm.showAndWait().ifPresent(result -> {
+                if (result == ButtonType.OK) {
+                    boolean success = isEdit
+                            ? PackageDAO.updatePackage(existing.id, name, price, dish, desc, maxGuests)
+                            : PackageDAO.addPackage(name, price, dish, desc, maxGuests);
+
+                    if (success) {
+                        dialogStage.close();
+                        loadPackages();
+                    } else {
+                        errorLabel.setText("Database error. Please try again.");
+                    }
+                }
+            });
+        });
+
+        HBox btnRow = new HBox(10, confirmBtn, cancelBtn);
+        btnRow.setAlignment(Pos.CENTER_RIGHT);
+
+        VBox layout = new VBox(10,
+                title,
+                nameLabel, nameField,
+                priceLabel, priceField,
+                dishLabel, dishField,
+                guestsLabel, guestsField,
+                descLabel, descArea,
+                errorLabel,
+                btnRow);
+        layout.setStyle("-fx-padding: 24; -fx-background-color: #1a1a2e;");
+
+        dialogStage.setScene(new Scene(layout, 480, 580));
+        dialogStage.showAndWait();
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
