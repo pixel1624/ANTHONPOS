@@ -12,15 +12,16 @@ public class CookwareDAO {
     // ── READ ALL ──────────────────────────────────────────────────────────────
     public List<Cookware> getAllCookware() throws SQLException {
         List<Cookware> list = new ArrayList<>();
-        String sql = "SELECT id, cookware_name, date_bought, batch_no, " +
-                     "depreciation_months, purchase_cost, quantity, condition, notes " +
-                     "FROM cookware ORDER BY cookware_name";
+        String sql = "SELECT cw.id, cw.cookware_name, cw.date_bought, cw.batch_no, " +
+                     "       cw.depreciation_months, cw.purchase_cost, cw.quantity, " +
+                     "       cw.condition, cw.notes, COALESCE(c.name, '') AS category " +
+                     "FROM cookware cw " +
+                     "LEFT JOIN cookware_categories c ON c.id = cw.category_id " +
+                     "ORDER BY cw.cookware_name";
         try (Connection conn  = DatabaseConnection.getConnection();
              Statement stmt   = conn.createStatement();
              ResultSet rs     = stmt.executeQuery(sql)) {
-            while (rs.next()) {
-                list.add(map(rs));
-            }
+            while (rs.next()) list.add(map(rs));
         }
         return list;
     }
@@ -28,28 +29,28 @@ public class CookwareDAO {
     // ── READ — items overdue or due within N days ─────────────────────────────
     public List<Cookware> getDepreciationAlerts(int withinDays) throws SQLException {
         List<Cookware> list = new ArrayList<>();
-        // date_bought + depreciation_months ≤ today + withinDays
-        String sql = "SELECT id, cookware_name, date_bought, batch_no, " +
-                     "depreciation_months, purchase_cost, quantity, condition, notes " +
-                     "FROM cookware " +
-                     "WHERE depreciation_date <= CURRENT_DATE + INTERVAL '" + withinDays + " days' " +
-                     "ORDER BY depreciation_date";
+        String sql = "SELECT cw.id, cw.cookware_name, cw.date_bought, cw.batch_no, " +
+                     "       cw.depreciation_months, cw.purchase_cost, cw.quantity, " +
+                     "       cw.condition, cw.notes, COALESCE(c.name, '') AS category " +
+                     "FROM cookware cw " +
+                     "LEFT JOIN cookware_categories c ON c.id = cw.category_id " +
+                     "WHERE (cw.date_bought + (cw.depreciation_months || ' months')::INTERVAL)::DATE " +
+                     "      <= CURRENT_DATE + INTERVAL '" + withinDays + " days' " +
+                     "ORDER BY (cw.date_bought + (cw.depreciation_months || ' months')::INTERVAL)::DATE";
         try (Connection conn  = DatabaseConnection.getConnection();
              Statement stmt   = conn.createStatement();
              ResultSet rs     = stmt.executeQuery(sql)) {
-            while (rs.next()) {
-                list.add(map(rs));
-            }
+            while (rs.next()) list.add(map(rs));
         }
         return list;
     }
 
     // ── CREATE ────────────────────────────────────────────────────────────────
-    public void addCookware(Cookware c) throws SQLException {
+    public void addCookware(Cookware c, Integer categoryId) throws SQLException {
         String sql = "INSERT INTO cookware " +
                      "(cookware_name, date_bought, batch_no, depreciation_months, " +
-                     " purchase_cost, quantity, condition, notes) " +
-                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                     " purchase_cost, quantity, condition, notes, category_id) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn      = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, c.getName());
@@ -60,16 +61,21 @@ public class CookwareDAO {
             ps.setInt(6,    c.getQuantity());
             ps.setString(7, c.getCondition());
             ps.setString(8, c.getNotes());
+            if (categoryId != null) ps.setInt(9, categoryId);
+            else                    ps.setNull(9, Types.INTEGER);
             ps.executeUpdate();
         }
     }
 
+    /** Legacy overload — no category. */
+    public void addCookware(Cookware c) throws SQLException { addCookware(c, null); }
+
     // ── UPDATE ────────────────────────────────────────────────────────────────
-    public void updateCookware(Cookware c) throws SQLException {
+    public void updateCookware(Cookware c, Integer categoryId) throws SQLException {
         String sql = "UPDATE cookware SET " +
                      "cookware_name=?, date_bought=?, batch_no=?, " +
                      "depreciation_months=?, purchase_cost=?, quantity=?, " +
-                     "condition=?, notes=? " +
+                     "condition=?, notes=?, category_id=? " +
                      "WHERE id=?";
         try (Connection conn      = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -81,10 +87,15 @@ public class CookwareDAO {
             ps.setInt(6,    c.getQuantity());
             ps.setString(7, c.getCondition());
             ps.setString(8, c.getNotes());
-            ps.setInt(9,    c.getId());
+            if (categoryId != null) ps.setInt(9, categoryId);
+            else                    ps.setNull(9, Types.INTEGER);
+            ps.setInt(10, c.getId());
             ps.executeUpdate();
         }
     }
+
+    /** Legacy overload — sets category to NULL. */
+    public void updateCookware(Cookware c) throws SQLException { updateCookware(c, null); }
 
     // ── DELETE ────────────────────────────────────────────────────────────────
     public void deleteCookware(int id) throws SQLException {
@@ -109,7 +120,8 @@ public class CookwareDAO {
                 rs.getDouble("purchase_cost"),
                 rs.getInt("quantity"),
                 rs.getString("condition"),
-                rs.getString("notes")
+                rs.getString("notes"),
+                rs.getString("category")
         );
     }
 
