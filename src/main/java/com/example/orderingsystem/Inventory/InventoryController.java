@@ -8,8 +8,15 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.layout.*;
 
+import com.example.orderingsystem.Auth.SessionManager;
+import com.example.orderingsystem.Database.DatabaseConnection;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -287,6 +294,7 @@ public class InventoryController {
     // ── Add dialog — routes by active tab ─────────────────────────────────────
     @FXML
     private void openAddDialog() {
+        if (!requireAdminAuth()) return;
         Tab selected = tabPane.getSelectionModel().getSelectedItem();
         if (selected == tabPackaging) {
             openAddPackagingDialog();
@@ -300,6 +308,7 @@ public class InventoryController {
     // ── Manage Categories — routes by active tab ──────────────────────────────
     @FXML
     private void openManageCategories() {
+        if (!requireAdminAuth()) return;
         Tab selected = tabPane.getSelectionModel().getSelectedItem();
         if (selected == tabPackaging) {
             openCategoryManager("Packaging Categories", CategoryDAO.Type.PACKAGING, cbPackagingCategory);
@@ -669,8 +678,14 @@ public class InventoryController {
             private final Button btnDelete = actionBtn("Delete", "#e53935");
             private final HBox   box       = new HBox(6, btnEdit, btnDelete);
             {
-                btnEdit.setOnAction(e   -> openEditIngredientDialog(getTableView().getItems().get(getIndex())));
-                btnDelete.setOnAction(e -> confirmDeleteIngredient(getTableView().getItems().get(getIndex())));
+                btnEdit.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    openEditIngredientDialog(getTableView().getItems().get(getIndex()));
+                });
+                btnDelete.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    confirmDeleteIngredient(getTableView().getItems().get(getIndex()));
+                });
             }
             @Override protected void updateItem(Void val, boolean empty) {
                 super.updateItem(val, empty);
@@ -715,8 +730,14 @@ public class InventoryController {
             private final Button btnDelete = actionBtn("Delete", "#e53935");
             private final HBox   box       = new HBox(6, btnEdit, btnDelete);
             {
-                btnEdit.setOnAction(e   -> openEditPackagingDialog(getTableView().getItems().get(getIndex())));
-                btnDelete.setOnAction(e -> confirmDeletePackaging(getTableView().getItems().get(getIndex())));
+                btnEdit.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    openEditPackagingDialog(getTableView().getItems().get(getIndex()));
+                });
+                btnDelete.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    confirmDeletePackaging(getTableView().getItems().get(getIndex()));
+                });
             }
             @Override protected void updateItem(Void val, boolean empty) {
                 super.updateItem(val, empty);
@@ -811,8 +832,14 @@ public class InventoryController {
             private final Button btnDelete = actionBtn("Delete", "#e53935");
             private final HBox   box       = new HBox(6, btnEdit, btnDelete);
             {
-                btnEdit.setOnAction(e   -> openEditCookwareDialog(getTableView().getItems().get(getIndex())));
-                btnDelete.setOnAction(e -> confirmDeleteCookware(getTableView().getItems().get(getIndex())));
+                btnEdit.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    openEditCookwareDialog(getTableView().getItems().get(getIndex()));
+                });
+                btnDelete.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    confirmDeleteCookware(getTableView().getItems().get(getIndex()));
+                });
             }
             @Override protected void updateItem(Void val, boolean empty) {
                 super.updateItem(val, empty);
@@ -1120,6 +1147,78 @@ public class InventoryController {
         btn.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; " +
                      "-fx-font-size: 11px; -fx-cursor: hand;");
         return btn;
+    }
+
+    // ── Admin auth guard ──────────────────────────────────────────────────────
+
+    /**
+     * If the current user is Regular, prompts for an Admin password.
+     * Returns true immediately if the user is already an Admin.
+     * Returns true only when a correct admin password is entered.
+     */
+    private boolean requireAdminAuth() {
+        if (SessionManager.getInstance().isAdmin()) return true;
+
+        // Build a custom password dialog
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setTitle("Admin Required");
+        dialog.setHeaderText("🔒 Admin Access Required");
+
+        Label msg = new Label("You need an Admin to use this function.\nPlease enter the Admin password to continue.");
+        msg.setStyle("-fx-text-fill: #374151; -fx-font-size: 12px;");
+
+        PasswordField pfPassword = new PasswordField();
+        pfPassword.setPromptText("Admin password...");
+        pfPassword.setPrefWidth(240);
+
+        Label lblError = new Label();
+        lblError.setStyle("-fx-text-fill: #e53935; -fx-font-size: 11px;");
+        lblError.setVisible(false);
+
+        VBox content = new VBox(10, msg, pfPassword, lblError);
+        content.setPadding(new Insets(16, 16, 4, 16));
+        dialog.getDialogPane().setContent(content);
+
+        ButtonType btnConfirm = new ButtonType("Confirm", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(btnConfirm, ButtonType.CANCEL);
+
+        // Prevent closing via Confirm without a password typed
+        Button confirmBtn = (Button) dialog.getDialogPane().lookupButton(btnConfirm);
+        confirmBtn.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            if (pfPassword.getText().isBlank()) {
+                lblError.setText("Password cannot be empty.");
+                lblError.setVisible(true);
+                event.consume();
+            }
+        });
+
+        // Allow Enter key to trigger confirm
+        pfPassword.setOnAction(e -> confirmBtn.fire());
+
+        dialog.setResultConverter(btn -> btn == btnConfirm ? pfPassword.getText() : null);
+
+        Optional<String> result = dialog.showAndWait();
+        if (result.isEmpty() || result.get().isBlank()) return false;
+
+        // Verify against any admin in the DB
+        String sql = "SELECT 1 FROM users WHERE role = 'admin' AND password = ? AND approved = true LIMIT 1";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, result.get());
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) return true;
+        } catch (SQLException e) {
+            showError("Auth Error", e.getMessage());
+            return false;
+        }
+
+        // Wrong password
+        Alert denied = new Alert(Alert.AlertType.ERROR);
+        denied.setTitle("Access Denied");
+        denied.setHeaderText("Incorrect Admin Password");
+        denied.setContentText("The password you entered does not match any Admin account.");
+        denied.showAndWait();
+        return false;
     }
 
     private void showError(String header, String content) {
