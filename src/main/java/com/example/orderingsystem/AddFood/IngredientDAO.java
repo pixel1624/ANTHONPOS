@@ -8,7 +8,6 @@ import java.util.List;
 
 public class IngredientDAO {
 
-    // ── ADD ──────────────────────────────────────────────────────────────────────
     public static void addIngredient(int foodId, String name, String quantity, double price) {
         String sql = "INSERT INTO food_ingredients(food_id, name, quantity, price) VALUES(?,?,?,?)";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -23,7 +22,6 @@ public class IngredientDAO {
         }
     }
 
-    // ── DELETE ───────────────────────────────────────────────────────────────────
     public static void deleteIngredient(int id) {
         String sql = "DELETE FROM food_ingredients WHERE id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -35,7 +33,6 @@ public class IngredientDAO {
         }
     }
 
-    // ── UPDATE ───────────────────────────────────────────────────────────────────
     public static void updateIngredient(int id, String name, String quantity, double price) {
         String sql = "UPDATE food_ingredients SET name=?, quantity=?, price=? WHERE id=?";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -50,7 +47,6 @@ public class IngredientDAO {
         }
     }
 
-    // ── GET ALL BY FOOD ───────────────────────────────────────────────────────────
     public static List<Ingredient> getIngredientsByFood(int foodId) {
         List<Ingredient> list = new ArrayList<>();
         String sql = "SELECT * FROM food_ingredients WHERE food_id = ?";
@@ -73,7 +69,6 @@ public class IngredientDAO {
         return list;
     }
 
-    // ── GET TOTAL INGREDIENT COST FOR A FOOD ─────────────────────────────────────
     public static double getTotalCost(int foodId) {
         String sql = "SELECT COALESCE(SUM(price), 0) FROM food_ingredients WHERE food_id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
