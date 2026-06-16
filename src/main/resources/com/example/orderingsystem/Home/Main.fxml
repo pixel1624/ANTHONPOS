@@ -19,7 +19,7 @@
 
             <Label style="-fx-font-size: 11px; -fx-text-fill: #6b7280; -fx-background-color: #f3f4f6; -fx-background-radius: 20; -fx-padding: 4 12; -fx-font-weight: bold;" text="Reservation &amp; Order Hub" />
 
-            <Button onAction="#handleRefreshOrders" style="-fx-background-color: green; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 6 16; -fx-cursor: hand;" text="Refresh" />
+            <Button onAction="#handleRefreshOrders" style="-fx-background-color: green; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 6 16; -fx-cursor: hand;" styleClass="nav-button" text="Refresh" />
         </HBox>
     </top>
 
