@@ -44,7 +44,7 @@ public class LoginController {
         }
 
         loginButton.setDisable(true);
-        showMessage("Signing in...", "#4a6cf7");
+        showMessage("Signing in...", "#E7E7E7");
 
         new Thread(() -> {
             LoginResult result = authService.login(email, password);
