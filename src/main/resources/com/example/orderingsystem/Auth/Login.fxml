@@ -3,7 +3,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<BorderPane prefHeight="640.0" prefWidth="596.0" style="-fx-background-color: #3D3D3D;" stylesheets="@Login.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Auth.LoginController">
+<BorderPane prefHeight="640.0" prefWidth="596.0" style="-fx-background-color: #616161;" stylesheets="@Login.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Auth.LoginController">
 
     <center>
         <VBox alignment="CENTER" maxHeight="700" maxWidth="420" spacing="0">
@@ -20,15 +20,15 @@
 
                 <VBox spacing="6">
                     <Label style="-fx-font-size: 12px; -fx-text-fill: F0F0F0; -fx-font-weight: bold;" text="Email Address" />
-                    <TextField fx:id="emailField" promptText="Enter your email" style="-fx-background-color: E1E1F7; -fx-text-fill: #e2e8f0; -fx-prompt-text-fill: #4b5563; -fx-font-size: 14px; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-border-width: 1; -fx-padding: 10 14;" />
+                    <TextField fx:id="emailField" promptText="Enter your email" style="-fx-background-color: #E1E1F7; -fx-text-fill: black; -fx-prompt-text-fill: black; -fx-font-size: 14px; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-border-width: 1; -fx-padding: 10 14;" />
                 </VBox>
 
                 <VBox spacing="6">
                     <Label style="-fx-font-size: 12px; -fx-text-fill: F0F0F0; -fx-font-weight: bold;" text="Password" />
-                    <PasswordField fx:id="passwordField" promptText="Enter your password" style="-fx-background-color: E1E1F7; -fx-text-fill: #e2e8f0; -fx-prompt-text-fill: #4b5563; -fx-font-size: 14px; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-border-width: 1; -fx-padding: 10 14;" />
+                    <PasswordField fx:id="passwordField" promptText="Enter your password" style="-fx-background-color: #E1E1F7; -fx-text-fill: black; -fx-prompt-text-fill: black; -fx-font-size: 14px; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-border-width: 1; -fx-padding: 10 14;" />
                 </VBox>
 
-                <Label fx:id="messageLabel" maxWidth="340" style="-fx-font-size: 12px; -fx-text-fill: #ef4444;" text="" wrapText="true" />
+                <Label fx:id="messageLabel" maxWidth="340" style="-fx-font-size: 12px; -fx-text-fill: red;" text="" wrapText="true" />
 
                 <Button fx:id="loginButton" defaultButton="true" maxWidth="Infinity" onAction="#handleLogin" prefHeight="44" style="-fx-background-color: #1A4D00; -fx-text-fill: white; -fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;" styleClass="nav-button" text="Sign In" />
 

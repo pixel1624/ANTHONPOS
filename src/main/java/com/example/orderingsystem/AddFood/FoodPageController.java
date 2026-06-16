@@ -25,8 +25,24 @@ public class FoodPageController {
     @FXML
     public void initialize() {
         nameCol.setCellValueFactory(new PropertyValueFactory<>("name"));
+
         ingredientCostCol.setCellValueFactory(new PropertyValueFactory<>("ingredientCost"));
+        ingredientCostCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                setText(empty || v == null ? null : String.format("PHP %.2f", v));
+            }
+        });
+
         sellingPriceCol.setCellValueFactory(new PropertyValueFactory<>("sellingPrice"));
+        sellingPriceCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                setText(empty || v == null ? null : String.format("PHP %.2f", v));
+                if (!empty) setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
+            }
+        });
+
         foodTable.setItems(foodList);
     }
 
@@ -75,12 +91,10 @@ public class FoodPageController {
             new Alert(Alert.AlertType.WARNING, "Please select a food item to delete.").show();
             return;
         }
-
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
         confirm.setTitle("Delete Food");
         confirm.setHeaderText("Delete \"" + selected.getName() + "\"?");
-        confirm.setContentText("This will also delete all its ingredients. This action cannot be undone.");
-
+        confirm.setContentText("This will also delete all its ingredients. This cannot be undone.");
         confirm.showAndWait().ifPresent(btn -> {
             if (btn == ButtonType.OK) {
                 FoodDAO.deleteFood(selected.getId());
@@ -96,7 +110,6 @@ public class FoodPageController {
             new Alert(Alert.AlertType.WARNING, "Please select a food item first.").show();
             return;
         }
-
         try {
             FXMLLoader loader = new FXMLLoader(
                     getClass().getResource("/com/example/orderingsystem/AddFood/FoodSettings.fxml")
@@ -111,10 +124,9 @@ public class FoodPageController {
 
             stage.showAndWait();
             loadFoods();
-
         } catch (Exception e) {
             e.printStackTrace();
-            new Alert(Alert.AlertType.ERROR, "Failed to open Food Settings.").show();
+            new Alert(Alert.AlertType.ERROR, "Failed to open Food Settings: " + e.getMessage()).show();
         }
     }
 

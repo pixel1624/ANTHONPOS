@@ -3,14 +3,14 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<BorderPane style="-fx-background-color: #1a1a2e;" stylesheets="@MainLayout.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Home.MainController">
+<BorderPane style="-fx-background-color: black;" stylesheets="@MainLayout.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Home.MainController">
 
     <center>
         <BorderPane fx:id="contentPane" style="-fx-background-color: transparent;" />
     </center>
 
     <bottom>
-        <HBox alignment="CENTER" prefHeight="69.0" prefWidth="1013.0" spacing="12" style="-fx-background-color: #1a1a2e; -fx-padding: 14 20; -fx-border-color: black; -fx-border-width: 1 0 0 0;">
+        <HBox alignment="CENTER" prefHeight="69.0" prefWidth="1013.0" spacing="12" style="-fx-background-color: black; -fx-padding: 14 20; -fx-border-color: black; -fx-border-width: 1 0 0 0;">
 
             <Button fx:id="homeButton" onAction="#loadHome" prefHeight="40" prefWidth="161.0" style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand; -fx-font-weight: bold;" styleClass="nav-button" text="Home" />
 

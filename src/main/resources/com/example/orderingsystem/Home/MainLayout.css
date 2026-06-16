@@ -9,5 +9,5 @@
 
 .nav-button:hover {
     -fx-background-color: white;
-    -fx-effect: dropshadow(gaussian, #35357A, 20, 0.8, 0, 0);
+    -fx-effect: dropshadow(gaussian, #616161, 10, 0.8, 0, 0);
 }

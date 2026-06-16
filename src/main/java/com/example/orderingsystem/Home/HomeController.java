@@ -115,11 +115,11 @@ public class HomeController {
             String base = "-fx-font-size: 12px; -fx-background-radius: 6; -fx-cursor: hand; -fx-alignment: center;";
 
             if (isToday && hasReservation) {
-                dayLabel.setStyle(base + "-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-weight: bold;");
+                dayLabel.setStyle(base + "-fx-background-color: #000000; -fx-text-fill: white; -fx-font-weight: bold;");
             } else if (isToday) {
-                dayLabel.setStyle(base + "-fx-background-color: #e5e7eb; -fx-font-weight: bold; -fx-text-fill: #111827;");
+                dayLabel.setStyle(base + "-fx-background-color: black; -fx-font-weight: bold; -fx-text-fill: white;");
             } else if (hasReservation) {
-                dayLabel.setStyle(base + "-fx-background-color: #dbeafe; -fx-text-fill: #1d4ed8; -fx-font-weight: bold;");
+                dayLabel.setStyle(base + "-fx-background-color: #d1d5db; -fx-text-fill: #000000; -fx-font-weight: bold;");
             } else {
                 dayLabel.setStyle(base + "-fx-background-color: transparent; -fx-text-fill: #6b7280;");
             }
@@ -165,9 +165,15 @@ public class HomeController {
                 entry.setAlignment(Pos.CENTER_LEFT);
 
                 Label typeTag = new Label(type == null ? "?" : type.toUpperCase());
+
+                String tagBg = "EVENT".equalsIgnoreCase(type)
+                        ? "#000000"
+                        : "#22c55e";
+
                 typeTag.setStyle(
                         "-fx-font-size: 9px; -fx-font-weight: bold; " +
-                                "-fx-background-color: #dbeafe; -fx-text-fill: #1d4ed8; " +
+                                "-fx-background-color: " + tagBg + "; " +
+                                "-fx-text-fill: white; " +
                                 "-fx-padding: 2 5; -fx-background-radius: 4;");
 
                 Label nameLabel = new Label(name);
@@ -538,7 +544,9 @@ public class HomeController {
 
     private VBox createCard(Reservation r) {
         VBox card = new VBox(5);
-        String borderLeft = "Event".equals(r.type) ? "#a78bfa" : "#34d399";
+        String borderLeft = "Event".equalsIgnoreCase(r.type)
+                ? "#000000"
+                : "#22c55e";
         card.setStyle(
                 "-fx-background-color: #ffffff;" +
                         "-fx-border-color: #f3f4f6 #f3f4f6 #f3f4f6 " + borderLeft + ";" +
@@ -546,8 +554,13 @@ public class HomeController {
                         "-fx-border-radius: 8; -fx-background-radius: 8;");
 
         String typeText = (r.type == null || r.type.isEmpty()) ? "UNKNOWN" : r.type.toUpperCase();
-        String typeBg   = "EVENT".equals(typeText) ? "#ede9fe" : "#d1fae5";
-        String typeFg   = "EVENT".equals(typeText) ? "#6d28d9" : "#065f46";
+
+        String typeBg   = "EVENT".equals(typeText)
+                ? "#000000"
+                : "#22c55e";
+
+        String typeFg = "#ffffff";
+
         Label typeLabel = new Label(typeText);
         typeLabel.setStyle(
                 "-fx-font-size: 9px; -fx-font-weight: bold; -fx-padding: 2 6;" +
