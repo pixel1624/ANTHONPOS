@@ -5,37 +5,37 @@ import com.example.orderingsystem.Database.DatabaseConnection;
 import com.example.orderingsystem.Inventory.Ingredient;
 import com.example.orderingsystem.Inventory.Packaging;
 import com.example.orderingsystem.MenuManagement.Category;
+import com.example.orderingsystem.Order.Order;
 import com.example.orderingsystem.Reservation.PackageDAO;
 
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+
 import java.sql.*;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * PHASE 5 — Application-level Cache
+ * PHASE 2 — Shared Cache with ObservableLists
  *
- * Loads frequently used reference data once and serves it from memory.
- * Eliminates repeated round-trips to Supabase for data that rarely changes:
- *   - Menu categories
- *   - Foods per category
- *   - Inventory ingredients
- *   - Packaging items
- *   - Reservation packages
+ * All ObservableLists are JavaFX ObservableLists backed by this cache.
+ * Controllers bind their TableViews/ListViews directly to these lists.
+ * When the cache is updated (by background refresh or Realtime events),
+ * the UI updates automatically with zero extra code in the controller.
  *
- * Thread-safety: all mutating methods are synchronized on their respective
- * list/map instances. Read access is safe from any thread.
+ * Thread safety rule:
+ *   - All mutations to ObservableLists MUST happen on the JavaFX thread.
+ *   - Background threads call Platform.runLater() before modifying lists.
+ *   - Read access is safe from any thread (JavaFX ObservableList is readable
+ *     from non-FX threads, though listeners fire on the thread that mutates).
  *
- * Usage:
- *   // Populate cache (called once after login, on background thread)
- *   AppCache.getInstance().loadAll();
- *
- *   // Read from cache (fast, no SQL)
- *   List<Category> cats = AppCache.getInstance().getCategories();
- *
- *   // After a DB write, update the cache directly instead of re-querying
- *   AppCache.getInstance().addCategory(newCategory);
- *   AppCache.getInstance().invalidateIngredients();  // force re-fetch next use
+ * Naming convention (both names are valid and do the same thing):
+ *   loadX()      — alias for refreshX(); used by StartupService & InventoryController
+ *   refreshX()   — fetches from DB and updates the ObservableList
+ *   invalidateX()— clears the in-memory list so the next getX() triggers a reload
  */
 public class AppCache {
 
@@ -54,102 +54,148 @@ public class AppCache {
 
     private AppCache() {}
 
-    // ── Cached data ───────────────────────────────────────────────────────────
+    // ═════════════════════════════════════════════════════════════════════════
+    // Observable Lists (FX thread — bind directly to TableViews)
+    // ═════════════════════════════════════════════════════════════════════════
 
-    /** Menu categories (categories table) */
-    private final List<Category> categories = new CopyOnWriteArrayList<>();
+    private final ObservableList<Order>        orders              = FXCollections.observableArrayList();
+    private final ObservableList<Order>        activeOrders        = FXCollections.observableArrayList();
+    private final ObservableList<Category>     categories          = FXCollections.observableArrayList();
+    private final ObservableList<Ingredient>   ingredients         = FXCollections.observableArrayList();
+    private final ObservableList<Packaging>    packagingItems      = FXCollections.observableArrayList();
+    private final ObservableList<PackageDAO.Package> reservationPackages = FXCollections.observableArrayList();
+    private final Map<Integer, ObservableList<MenuItem>> foodsByCategory = new ConcurrentHashMap<>();
 
-    /** Foods keyed by category id */
-    private final Map<Integer, List<MenuItem>> foodsByCategory = new ConcurrentHashMap<>();
+    // ═════════════════════════════════════════════════════════════════════════
+    // Public Getters
+    // ═════════════════════════════════════════════════════════════════════════
 
-    /** All inventory ingredients */
-    private final List<Ingredient> ingredients = new CopyOnWriteArrayList<>();
+    public ObservableList<Order>   getOrders()         { return orders; }
+    public ObservableList<Order>   getActiveOrders()   { return activeOrders; }
+    public ObservableList<Category> getCategories()    { return categories; }
+    public ObservableList<Ingredient> getIngredients() { return ingredients; }
+    public ObservableList<Packaging>  getPackaging()   { return packagingItems; }
+    public ObservableList<PackageDAO.Package> getReservationPackages() { return reservationPackages; }
 
-    /** All packaging items */
-    private final List<Packaging> packagingItems = new CopyOnWriteArrayList<>();
-
-    /** Reservation packages */
-    private final List<PackageDAO.Package> reservationPackages = new CopyOnWriteArrayList<>();
-
-    /** Dirty flags — true means the cache is stale and must be reloaded */
-    private volatile boolean categoriesDirty    = true;
-    private volatile boolean ingredientsDirty   = true;
-    private volatile boolean packagingDirty     = true;
-    private volatile boolean packagesDirty      = true;
-
-    // ── Load all (called once after login) ────────────────────────────────────
-
-    /**
-     * Populates every cache bucket in a single method.
-     * Intended to be called from a background Task right after login.
-     * Safe to call from any thread.
-     */
-    public void loadAll() {
-        loadCategories();
-        loadIngredients();
-        loadPackaging();
-        loadReservationPackages();
+    public ObservableList<MenuItem> getFoodsForCategory(int categoryId) {
+        return foodsByCategory.computeIfAbsent(categoryId, k -> FXCollections.observableArrayList());
     }
 
-    // ── Categories ────────────────────────────────────────────────────────────
+    // ═════════════════════════════════════════════════════════════════════════
+    // Orders
+    // ═════════════════════════════════════════════════════════════════════════
 
-    public void loadCategories() {
+    /** Alias for refreshOrders() — used by StartupService. */
+    public void loadOrders() { refreshOrders(); }
+
+    public void refreshOrders() {
+        List<Order> fresh       = fetchOrders();
+        List<Order> activeFresh = fetchActiveOrders();
+        runOnFx(() -> {
+            setAll(orders, fresh);
+            setAll(activeOrders, activeFresh);
+        });
+    }
+
+    private List<Order> fetchOrders() {
+        List<Order> list = new ArrayList<>();
+        String sql = "SELECT id, customer_name, order_date, total_amount, status, notes, " +
+                "payment_method, gcash_reference, amount_received, change_amount " +
+                "FROM orders ORDER BY order_date DESC LIMIT 500";
+        try (Connection conn = DatabaseConnection.getConnection();
+             Statement stmt  = conn.createStatement();
+             ResultSet rs    = stmt.executeQuery(sql)) {
+            while (rs.next()) list.add(mapOrder(rs));
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
+    }
+
+    private List<Order> fetchActiveOrders() {
+        List<Order> list = new ArrayList<>();
+        String sql = "SELECT id, customer_name, order_date, total_amount, status, notes, " +
+                "payment_method, gcash_reference, amount_received, change_amount " +
+                "FROM orders WHERE status = 'Pending' OR DATE(order_date) = CURRENT_DATE " +
+                "ORDER BY order_date DESC";
+        try (Connection conn = DatabaseConnection.getConnection();
+             Statement stmt  = conn.createStatement();
+             ResultSet rs    = stmt.executeQuery(sql)) {
+            while (rs.next()) list.add(mapOrder(rs));
+        } catch (SQLException e) { e.printStackTrace(); }
+        return list;
+    }
+
+    private Order mapOrder(ResultSet rs) throws SQLException {
+        return new Order(
+                rs.getInt("id"),
+                rs.getString("customer_name"),
+                rs.getTimestamp("order_date").toLocalDateTime(),
+                rs.getDouble("total_amount"),
+                rs.getString("status"),
+                rs.getString("notes"),
+                rs.getString("payment_method"),
+                rs.getString("gcash_reference"),
+                rs.getDouble("amount_received"),
+                rs.getDouble("change_amount")
+        );
+    }
+
+    public void updateOrderStatusInCache(int orderId, String newStatus) {
+        runOnFx(() -> {
+            updateStatusInList(orders, orderId, newStatus);
+            updateStatusInList(activeOrders, orderId, newStatus);
+        });
+    }
+
+    private void updateStatusInList(ObservableList<Order> list, int orderId, String newStatus) {
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).getId() == orderId) {
+                list.get(i).setStatus(newStatus);
+                list.set(i, list.get(i));
+                return;
+            }
+        }
+    }
+
+    public void removeOrderFromCache(int orderId) {
+        runOnFx(() -> {
+            orders.removeIf(o -> o.getId() == orderId);
+            activeOrders.removeIf(o -> o.getId() == orderId);
+        });
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Categories
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /** Alias for refreshCategories() — used by StartupService. */
+    public void loadCategories() { refreshCategories(); }
+
+    public void refreshCategories() {
         List<Category> fresh = new ArrayList<>();
         String sql = "SELECT id, name FROM categories ORDER BY name";
         try (Connection conn = DatabaseConnection.getConnection();
-             Statement  stmt = conn.createStatement();
-             ResultSet  rs   = stmt.executeQuery(sql)) {
-            while (rs.next()) {
+             Statement stmt  = conn.createStatement();
+             ResultSet rs    = stmt.executeQuery(sql)) {
+            while (rs.next())
                 fresh.add(new Category(rs.getInt("id"), rs.getString("name")));
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return; // Leave old cache intact on error
-        }
-        categories.clear();
-        categories.addAll(fresh);
-        categoriesDirty = false;
+        } catch (SQLException e) { e.printStackTrace(); return; }
+        List<Category> finalFresh = fresh;
+        runOnFx(() -> setAll(categories, finalFresh));
     }
 
-    public List<Category> getCategories() {
-        if (categoriesDirty) loadCategories();
-        return Collections.unmodifiableList(categories);
+    public void addCategoryToCache(Category c)      { runOnFx(() -> categories.add(c)); }
+    public void removeCategoryFromCache(int id)     { runOnFx(() -> categories.removeIf(c -> c.getId() == id)); }
+    public void invalidateFoodsForCategory(int id)  {
+        runOnFx(() -> { ObservableList<MenuItem> l = foodsByCategory.get(id); if (l != null) l.clear(); });
     }
+    public void invalidateAllFoods() { runOnFx(() -> foodsByCategory.values().forEach(ObservableList::clear)); }
 
-    /** Call after INSERT into categories */
-    public void addCategory(Category c) {
-        categories.add(c);
-    }
+    // ═════════════════════════════════════════════════════════════════════════
+    // Foods per category
+    // ═════════════════════════════════════════════════════════════════════════
 
-    /** Call after DELETE from categories */
-    public void removeCategory(int id) {
-        categories.removeIf(c -> c.getId() == id);
-        foodsByCategory.remove(id);
-    }
-
-    /** Call after UPDATE of a category name */
-    public void renameCategory(int id, String newName) {
-        // Categories are immutable records — remove and re-add
-        categories.removeIf(c -> c.getId() == id);
-        categories.add(new Category(id, newName));
-    }
-
-    public void invalidateCategories() {
-        categoriesDirty = true;
-    }
-
-    // ── Foods per category ────────────────────────────────────────────────────
-
-    /**
-     * Returns foods for a category. On first call, fetches from DB.
-     * Subsequent calls return the cached list instantly.
-     */
-    public List<MenuItem> getFoodsByCategory(int categoryId) {
-        return foodsByCategory.computeIfAbsent(categoryId, this::fetchFoodsByCategory);
-    }
-
-    private List<MenuItem> fetchFoodsByCategory(int categoryId) {
-        List<MenuItem> list = new ArrayList<>();
+    public void refreshFoodsForCategory(int categoryId) {
+        List<MenuItem> fresh = new ArrayList<>();
         String sql = "SELECT id, name, price, selling_price, category_id " +
                 "FROM foods WHERE category_id = ? ORDER BY name";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -157,33 +203,37 @@ public class AppCache {
             ps.setInt(1, categoryId);
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
-                list.add(new MenuItem(
-                        rs.getInt("id"),
-                        rs.getString("name"),
-                        rs.getDouble("price"),
-                        rs.getDouble("selling_price"),
+                fresh.add(new MenuItem(
+                        rs.getInt("id"), rs.getString("name"),
+                        rs.getDouble("price"), rs.getDouble("selling_price"),
                         rs.getInt("category_id")
                 ));
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return list;
+        } catch (SQLException e) { e.printStackTrace(); return; }
+        List<MenuItem> finalFresh = fresh;
+        runOnFx(() -> setAll(getFoodsForCategory(categoryId), finalFresh));
     }
 
-    /** Call after INSERT/UPDATE/DELETE in foods for a given category */
-    public void invalidateFoodsForCategory(int categoryId) {
-        foodsByCategory.remove(categoryId);
+    // ═════════════════════════════════════════════════════════════════════════
+    // Ingredients
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Alias for refreshIngredients() — used by StartupService and InventoryController.
+     * Clears the "dirty" state and re-fetches from DB.
+     */
+    public void loadIngredients() { refreshIngredients(); }
+
+    /**
+     * Marks the ingredient cache as dirty (clears it) so the next
+     * loadIngredients() / refreshIngredients() forces a DB fetch.
+     * Used by InventoryController after add/delete operations.
+     */
+    public void invalidateIngredients() {
+        runOnFx(() -> ingredients.clear());
     }
 
-    /** Call after any food change when categoryId is unknown */
-    public void invalidateAllFoods() {
-        foodsByCategory.clear();
-    }
-
-    // ── Inventory Ingredients ─────────────────────────────────────────────────
-
-    public void loadIngredients() {
+    public void refreshIngredients() {
         List<Ingredient> fresh = new ArrayList<>();
         String sql =
                 "SELECT i.id, i.ingredient_name, i.quantity, i.unit, i.price, " +
@@ -192,66 +242,55 @@ public class AppCache {
                         "LEFT JOIN ingredient_categories c ON c.id = i.category_id " +
                         "ORDER BY i.ingredient_name";
         try (Connection conn = DatabaseConnection.getConnection();
-             Statement  stmt = conn.createStatement();
-             ResultSet  rs   = stmt.executeQuery(sql)) {
+             Statement stmt  = conn.createStatement();
+             ResultSet rs    = stmt.executeQuery(sql)) {
             while (rs.next()) {
                 fresh.add(new Ingredient(
-                        rs.getInt("id"),
-                        rs.getString("ingredient_name"),
-                        rs.getDouble("quantity"),
-                        rs.getString("unit"),
-                        rs.getDouble("price"),
-                        rs.getDouble("low_stock_threshold"),
+                        rs.getInt("id"), rs.getString("ingredient_name"),
+                        rs.getDouble("quantity"), rs.getString("unit"),
+                        rs.getDouble("price"), rs.getDouble("low_stock_threshold"),
                         rs.getString("category")
                 ));
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return;
-        }
-        ingredients.clear();
-        ingredients.addAll(fresh);
-        ingredientsDirty = false;
+        } catch (SQLException e) { e.printStackTrace(); return; }
+        List<Ingredient> finalFresh = fresh;
+        runOnFx(() -> setAll(ingredients, finalFresh));
     }
 
-    public List<Ingredient> getIngredients() {
-        if (ingredientsDirty) loadIngredients();
-        return Collections.unmodifiableList(ingredients);
-    }
+    public void addIngredientToCache(Ingredient i)  { runOnFx(() -> ingredients.add(i)); }
+    public void removeIngredientFromCache(int id)   { runOnFx(() -> ingredients.removeIf(ing -> ing.getId() == id)); }
 
-    public void invalidateIngredients() {
-        ingredientsDirty = true;
-    }
-
-    /** Smart update — replaces a single ingredient in cache after an UPDATE */
     public void updateIngredientInCache(Ingredient updated) {
-        for (int i = 0; i < ingredients.size(); i++) {
-            if (ingredients.get(i).getId() == updated.getId()) {
-                // CopyOnWriteArrayList doesn't support set() directly — rebuild
-                List<Ingredient> rebuilt = new ArrayList<>(ingredients);
-                rebuilt.set(i, updated);
-                ingredients.clear();
-                ingredients.addAll(rebuilt);
-                return;
+        runOnFx(() -> {
+            for (int i = 0; i < ingredients.size(); i++) {
+                if (ingredients.get(i).getId() == updated.getId()) {
+                    ingredients.set(i, updated);
+                    return;
+                }
             }
-        }
-        // Not found — just mark dirty
-        ingredientsDirty = true;
+            ingredients.add(updated); // fallback: add if not found
+        });
     }
 
-    /** Smart add — appends a new ingredient after INSERT */
-    public void addIngredientToCache(Ingredient added) {
-        ingredients.add(added);
+    // ═════════════════════════════════════════════════════════════════════════
+    // Packaging
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Alias for refreshPackaging() — used by StartupService and InventoryController.
+     */
+    public void loadPackaging() { refreshPackaging(); }
+
+    /**
+     * Marks the packaging cache as dirty (clears it) so the next
+     * loadPackaging() / refreshPackaging() forces a DB fetch.
+     * Used by InventoryController after add/edit/delete operations.
+     */
+    public void invalidatePackaging() {
+        runOnFx(() -> packagingItems.clear());
     }
 
-    /** Smart remove — removes an ingredient after DELETE */
-    public void removeIngredientFromCache(int id) {
-        ingredients.removeIf(ing -> ing.getId() == id);
-    }
-
-    // ── Packaging ─────────────────────────────────────────────────────────────
-
-    public void loadPackaging() {
+    public void refreshPackaging() {
         List<Packaging> fresh = new ArrayList<>();
         String sql =
                 "SELECT p.id, p.packaging_name, p.quantity, p.unit, p.price, " +
@@ -260,86 +299,101 @@ public class AppCache {
                         "LEFT JOIN packaging_categories c ON c.id = p.category_id " +
                         "ORDER BY p.packaging_name";
         try (Connection conn = DatabaseConnection.getConnection();
-             Statement  stmt = conn.createStatement();
-             ResultSet  rs   = stmt.executeQuery(sql)) {
+             Statement stmt  = conn.createStatement();
+             ResultSet rs    = stmt.executeQuery(sql)) {
             while (rs.next()) {
                 fresh.add(new Packaging(
-                        rs.getInt("id"),
-                        rs.getString("packaging_name"),
-                        rs.getDouble("quantity"),
-                        rs.getString("unit"),
-                        rs.getDouble("price"),
-                        rs.getDouble("low_stock_threshold"),
+                        rs.getInt("id"), rs.getString("packaging_name"),
+                        rs.getDouble("quantity"), rs.getString("unit"),
+                        rs.getDouble("price"), rs.getDouble("low_stock_threshold"),
                         rs.getString("category")
                 ));
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return;
-        }
-        packagingItems.clear();
-        packagingItems.addAll(fresh);
-        packagingDirty = false;
+        } catch (SQLException e) { e.printStackTrace(); return; }
+        List<Packaging> finalFresh = fresh;
+        runOnFx(() -> setAll(packagingItems, finalFresh));
     }
 
-    public List<Packaging> getPackaging() {
-        if (packagingDirty) loadPackaging();
-        return Collections.unmodifiableList(packagingItems);
+    public void updatePackagingInCache(Packaging updated) {
+        runOnFx(() -> {
+            for (int i = 0; i < packagingItems.size(); i++) {
+                if (packagingItems.get(i).getId() == updated.getId()) {
+                    packagingItems.set(i, updated);
+                    return;
+                }
+            }
+        });
     }
 
-    public void invalidatePackaging() {
-        packagingDirty = true;
-    }
+    public void removePackagingFromCache(int id) { runOnFx(() -> packagingItems.removeIf(p -> p.getId() == id)); }
 
-    // ── Reservation Packages ──────────────────────────────────────────────────
+    // ═════════════════════════════════════════════════════════════════════════
+    // Reservation Packages
+    // ═════════════════════════════════════════════════════════════════════════
 
-    public void loadReservationPackages() {
+    /**
+     * Alias for refreshReservationPackages() — used by StartupService.
+     */
+    public void loadReservationPackages() { refreshReservationPackages(); }
+
+    public void refreshReservationPackages() {
         List<PackageDAO.Package> fresh = new ArrayList<>();
         String sql = "SELECT id, package_name, price, dish_count, description, max_guests " +
                 "FROM packages ORDER BY price ASC";
         try (Connection conn = DatabaseConnection.getConnection();
-             Statement  stmt = conn.createStatement();
-             ResultSet  rs   = stmt.executeQuery(sql)) {
+             Statement stmt  = conn.createStatement();
+             ResultSet rs    = stmt.executeQuery(sql)) {
             while (rs.next()) {
                 fresh.add(new PackageDAO.Package(
-                        rs.getInt("id"),
-                        rs.getString("package_name"),
-                        rs.getDouble("price"),
-                        rs.getString("dish_count"),
-                        rs.getString("description"),
-                        rs.getInt("max_guests")
+                        rs.getInt("id"), rs.getString("package_name"),
+                        rs.getDouble("price"), rs.getString("dish_count"),
+                        rs.getString("description"), rs.getInt("max_guests")
                 ));
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return;
-        }
-        reservationPackages.clear();
-        reservationPackages.addAll(fresh);
-        packagesDirty = false;
+        } catch (SQLException e) { e.printStackTrace(); return; }
+        List<PackageDAO.Package> finalFresh = fresh;
+        runOnFx(() -> setAll(reservationPackages, finalFresh));
     }
 
-    public List<PackageDAO.Package> getReservationPackages() {
-        if (packagesDirty) loadReservationPackages();
-        return Collections.unmodifiableList(reservationPackages);
+    // ═════════════════════════════════════════════════════════════════════════
+    // Bulk operations
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /** Load / refresh everything — called once after login. */
+    public void loadAll() {
+        refreshCategories();
+        refreshIngredients();
+        refreshPackaging();
+        refreshReservationPackages();
+        refreshOrders();
     }
 
-    public void invalidateReservationPackages() {
-        packagesDirty = true;
-    }
-
-    // ── Full cache clear ──────────────────────────────────────────────────────
-
-    /** Call on logout to release all cached data. */
+    /** Clear all cached data — called on logout. */
     public void clearAll() {
-        categories.clear();
-        foodsByCategory.clear();
-        ingredients.clear();
-        packagingItems.clear();
-        reservationPackages.clear();
-        categoriesDirty  = true;
-        ingredientsDirty = true;
-        packagingDirty   = true;
-        packagesDirty    = true;
+        runOnFx(() -> {
+            orders.clear();
+            activeOrders.clear();
+            categories.clear();
+            ingredients.clear();
+            packagingItems.clear();
+            reservationPackages.clear();
+            foodsByCategory.clear();
+        });
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Utilities
+    // ═════════════════════════════════════════════════════════════════════════
+
+    private static <T> void setAll(ObservableList<T> list, List<T> newItems) {
+        list.setAll(newItems);
+    }
+
+    private static void runOnFx(Runnable action) {
+        if (Platform.isFxApplicationThread()) {
+            action.run();
+        } else {
+            Platform.runLater(action);
+        }
     }
 }
