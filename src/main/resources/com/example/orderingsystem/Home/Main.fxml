@@ -116,7 +116,7 @@
             <Label style="-fx-font-size: 11px; -fx-text-fill: #9ca3af;" text="Active &amp; pending reservations" />
 
             <HBox alignment="CENTER_LEFT" spacing="6">
-                <TextField fx:id="reservationSearchField" prefHeight="34" promptText="🔍  Search by name..." style="-fx-font-size: 12px; -fx-background-radius: 20; -fx-border-radius: 20; -fx-border-color: #e5e7eb; -fx-padding: 6 14; -fx-text-fill: black;" HBox.hgrow="ALWAYS" />
+                <TextField fx:id="reservationSearchField" prefHeight="34" promptText="🔍  Search by name..." style="-fx-font-size: 12px; -fx-background-radius: 20; -fx-border-radius: 20; -fx-border-color: black; -fx-padding: 6 14; -fx-text-fill: black;" HBox.hgrow="ALWAYS" />
                 <Button onAction="#handleClearSearch" prefHeight="34" prefWidth="34" style="-fx-background-color: #f3f4f6; -fx-background-radius: 20; -fx-font-size: 11px; -fx-cursor: hand; -fx-font-weight: bold;" text="✕" />
             </HBox>
 

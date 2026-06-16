@@ -177,7 +177,7 @@ public class HomeController {
                                 "-fx-padding: 2 5; -fx-background-radius: 4;");
 
                 Label nameLabel = new Label(name);
-                nameLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+                nameLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: black; -fx-font-weight: bold;");
                 HBox.setHgrow(nameLabel, Priority.ALWAYS);
 
                 Label timeLabel = new Label(timeOnly);
@@ -185,7 +185,7 @@ public class HomeController {
 
                 String statusColor = "Completed".equals(status) ? "#27ae60" : "#e67e00";
                 Label statusLabel = new Label(status == null || status.isEmpty() ? "Pending" : status);
-                statusLabel.setStyle("-fx-font-size: 9px; -fx-text-fill: " + statusColor + ";");
+                statusLabel.setStyle("-fx-font-size: 9px; -fx-text-fill: white" + statusColor + ";");
 
                 Button viewInfoBtn = new Button("Info");
                 viewInfoBtn.setStyle(
@@ -357,12 +357,12 @@ public class HomeController {
 
     private VBox createOrderCard(Order o) {
         VBox card = new VBox(6);
-        String borderColor = "Completed".equals(o.getStatus()) ? "#bbf7d0"
-                : "Cancelled".equals(o.getStatus()) ? "#fecaca" : "#e5e7eb";
+        String borderColor = "Completed".equals(o.getStatus()) ? "#96F3B6"
+                : "Cancelled".equals(o.getStatus()) ? "#FECACA" : "#000000";
         card.setStyle(
                 "-fx-background-color: #ffffff;" +
                         "-fx-border-color: " + borderColor + ";" +
-                        "-fx-border-width: 1; -fx-padding: 12;" +
+                        "-fx-border-width: 4; -fx-padding: 12;" +
                         "-fx-border-radius: 10; -fx-background-radius: 10;");
 
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm");
@@ -370,7 +370,7 @@ public class HomeController {
         HBox headerRow = new HBox(8);
         headerRow.setAlignment(Pos.CENTER_LEFT);
         Label orderIdLabel = new Label("Order #" + o.getId());
-        orderIdLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 13;");
+        orderIdLabel.setStyle("-fx-text-fill: black; -fx-font-weight: bold; -fx-font-size: 13;");
         HBox.setHgrow(orderIdLabel, Priority.ALWAYS);
 
         Label statusChip = new Label(o.getStatus() == null ? "Pending" : o.getStatus());
@@ -400,7 +400,7 @@ public class HomeController {
 
         Button viewBtn = new Button("View Items");
         viewBtn.setStyle(
-                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                "-fx-background-color: #000000; -fx-text-fill: white;" +
                         "-fx-font-size: 11px; -fx-padding: 5 10; -fx-background-radius: 7; -fx-cursor: hand;");
         viewBtn.setOnAction(e -> showOrderItemsWindow(o));
 
@@ -544,12 +544,21 @@ public class HomeController {
 
     private VBox createCard(Reservation r) {
         VBox card = new VBox(5);
-        String borderLeft = "Event".equalsIgnoreCase(r.type)
-                ? "#000000"
-                : "#22c55e";
+
+        String borderLeft;
+        String borderColor;
+
+        if ("Event".equalsIgnoreCase(r.type)) {
+            borderLeft = "#000000";
+            borderColor = "#9ca3af";
+        } else {
+            borderLeft = "#22c55e";
+            borderColor = "#bbf7d0";
+        }
+
         card.setStyle(
                 "-fx-background-color: #ffffff;" +
-                        "-fx-border-color: #f3f4f6 #f3f4f6 #f3f4f6 " + borderLeft + ";" +
+                        "-fx-border-color: " + borderColor + " " + borderColor + " " + borderColor + " " + borderLeft + ";" +
                         "-fx-border-width: 1 1 1 3; -fx-padding: 10 10 10 12;" +
                         "-fx-border-radius: 8; -fx-background-radius: 8;");
 
@@ -568,7 +577,7 @@ public class HomeController {
                         "-fx-text-fill: " + typeFg + ";");
 
         Label name = new Label("👤 " + r.name);
-        name.setStyle("-fx-font-weight: bold; -fx-font-size: 12;");
+        name.setStyle("-fx-font-weight: bold; -fx-text-fill: black; -fx-font-size: 12;");
 
         Label date = new Label("📅 " + r.date);
         date.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280;");
