@@ -2,6 +2,7 @@ module com.example.orderingsystem {
     requires javafx.controls;
     requires javafx.fxml;
     requires java.sql;
+    requires com.zaxxer.hikari;
 
 
     opens com.example.orderingsystem to javafx.fxml;

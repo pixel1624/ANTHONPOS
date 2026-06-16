@@ -1,6 +1,7 @@
 package com.example.orderingsystem.Auth;
 
 import com.example.orderingsystem.Auth.AuthService.LoginResult;
+import com.example.orderingsystem.concurrent.StartupService;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -12,6 +13,26 @@ import javafx.stage.Stage;
 
 import java.net.URL;
 
+/**
+ * PHASE 2 + PHASE 10 — Updated LoginController
+ *
+ * Changes from original:
+ *
+ * 1. After a successful login, instead of opening MainApp immediately,
+ *    we call StartupService.preloadAfterLogin() which:
+ *      a. Shows "Loading…" state on the login button
+ *      b. Loads AppCache (categories, inventory, packaging, packages)
+ *         on a background thread
+ *      c. Opens the main window on the FX thread only after the cache is warm
+ *
+ *    This means the first navigation to Inventory / Orders / Reservation
+ *    will be instant because the data is already in memory.
+ *
+ * 2. The auth check itself already ran on a background Thread (original code).
+ *    This is preserved unchanged.
+ *
+ * Everything else (UI, error messages, Google button stub) is identical.
+ */
 public class LoginController {
 
     @FXML private TextField     emailField;
@@ -44,19 +65,43 @@ public class LoginController {
         }
 
         loginButton.setDisable(true);
-        showMessage("Signing in...", "#E7E7E7");
+        showMessage("Signing in…", "#E7E7E7");
 
+        // Phase 2: auth check runs on background thread (preserved from original)
         new Thread(() -> {
             LoginResult result = authService.login(email, password);
             Platform.runLater(() -> {
-                loginButton.setDisable(false);
                 switch (result) {
-                    case SUCCESS             -> openMainApp();
-                    case INVALID_CREDENTIALS -> showMessage(
-                            "Invalid email or password.", "red");
+                    case SUCCESS -> preloadThenOpen();
+                    case INVALID_CREDENTIALS -> {
+                        loginButton.setDisable(false);
+                        showMessage("Invalid email or password.", "red");
+                    }
                 }
             });
-        }).start();
+        }, "POS-AuthThread").start();
+    }
+
+    /**
+     * Phase 10: After successful authentication, preload the AppCache on a
+     * background thread before opening the main window.
+     *
+     * The user sees "Loading app data…" during the ~1-3 second cache warm-up.
+     * Once done, openMainApp() is called on the FX thread.
+     *
+     * If preloading fails (network blip), we still open the app — the cache
+     * will populate lazily on first use.
+     */
+    private void preloadThenOpen() {
+        showMessage("Loading app data…", "#E7E7E7");
+
+        StartupService.preloadAfterLogin(
+                this::openMainApp,                          // onComplete (FX thread)
+                ex -> {                                     // onError (FX thread)
+                    System.err.println("[Login] Preload failed: " + ex.getMessage());
+                    openMainApp(); // Open anyway — cache will load lazily
+                }
+        );
     }
 
     @FXML
@@ -71,6 +116,7 @@ public class LoginController {
 
             if (mainLayoutUrl == null) {
                 showMessage("Error: Cannot find MainLayout.fxml.", "red");
+                loginButton.setDisable(false);
                 return;
             }
 
@@ -87,6 +133,7 @@ public class LoginController {
 
         } catch (Exception e) {
             e.printStackTrace();
+            loginButton.setDisable(false);
             showMessage("Failed to open application: " + e.getMessage(), "red");
         }
     }
