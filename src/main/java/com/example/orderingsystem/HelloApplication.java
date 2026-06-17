@@ -2,6 +2,7 @@ package com.example.orderingsystem;
 
 import com.example.orderingsystem.Cache.ViewManager;
 import com.example.orderingsystem.Database.DatabasePool;
+import com.example.orderingsystem.Home.HomeController;
 import com.example.orderingsystem.concurrent.AsyncDataLoader;
 import com.example.orderingsystem.concurrent.BackgroundRefreshService;
 import com.example.orderingsystem.concurrent.StartupService;
@@ -34,13 +35,16 @@ public class HelloApplication extends Application {
         stage.setResizable(false);
         stage.show();
 
-        // Phase 4: Start sync manager (initialises local SQLite DB on first run)
+        // Phase 4: Start sync manager (initializes local SQLite DB on first run)
         SyncManager.getInstance().start();
     }
 
     @Override
     public void stop() throws Exception {
         System.out.println("[App] Shutting down…");
+
+        // Stop HomeController auto-refresh schedulers (if dashboard was opened)
+        stopHomeControllerAutoRefresh();
 
         // Stop services in order (fastest to slowest)
         BackgroundRefreshService.getInstance().stop();
@@ -58,5 +62,25 @@ public class HelloApplication extends Application {
 
         System.out.println("[App] Shutdown complete.");
         super.stop();
+    }
+
+    /**
+     * Stops the HomeController's auto-refresh schedulers if the home view
+     * has been loaded and cached. This prevents thread leaks on shutdown.
+     */
+    private void stopHomeControllerAutoRefresh() {
+        try {
+            // Check if HOME view was ever loaded and cached
+            if (ViewManager.getInstance().isCached(ViewManager.HOME)) {
+                ViewManager.CachedView homeView = ViewManager.getInstance().getView(ViewManager.HOME);
+                if (homeView != null && homeView.controller instanceof HomeController) {
+                    HomeController homeController = (HomeController) homeView.controller;
+                    homeController.stopAutoRefresh();
+                    System.out.println("[App] HomeController auto-refresh stopped.");
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[App] Error stopping HomeController auto-refresh: " + e.getMessage());
+        }
     }
 }

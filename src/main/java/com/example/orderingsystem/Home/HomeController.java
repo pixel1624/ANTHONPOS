@@ -6,7 +6,6 @@ import com.example.orderingsystem.Order.Order;
 import com.example.orderingsystem.Order.OrderDAO;
 import com.example.orderingsystem.Order.OrderDetail;
 import com.example.orderingsystem.concurrent.BackgroundRefreshService;
-import javafx.beans.binding.Bindings;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -22,53 +21,197 @@ import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Updated HomeController.
+ * HomeController — with automatic Reservation Monitor refresh.
  *
- * Changes from original:
- *  1. Order monitor now listens to AppCache.getActiveOrders() (ObservableList).
- *     When the list changes, the VBox is rebuilt automatically — no Refresh button needed.
- *  2. Reservation loading still uses DB directly (reservations are not in AppCache)
- *     but runs on a background thread to avoid FX thread blocking.
- *  3. Stats labels bind to the list sizes via Bindings.createStringBinding().
- *  4. All DB calls in calendar/reservation sections use AsyncDataLoader.
+ * Auto-refresh strategy:
+ *  - Orders:      Handled by AppCache ObservableList listener (BackgroundRefreshService)
+ *  - Reservations: Scheduled every 10 s via reservationRefreshScheduler
+ *  - Calendar:    Refreshed every 30 s via calendarRefreshScheduler
+ *
+ * Both schedulers use AtomicBoolean in-flight guards (same pattern as
+ * BackgroundRefreshService) to skip a tick if the previous DB fetch
+ * hasn't finished yet — safe on slow/free-tier Supabase connections.
  */
 public class HomeController {
 
-    @FXML private VBox  reservationList;
-    @FXML private TextField reservationSearchField;
-    @FXML private VBox  orderMonitorList;
-    @FXML private Label ordersCountLabel;
-    @FXML private Label reservationsCountLabel;
-    @FXML private GridPane calendarGrid;
-    @FXML private Label monthYearLabel;
-    @FXML private Label selectedDateLabel;
-    @FXML private VBox  calendarReservationList;
+    // ── FXML fields ───────────────────────────────────────────────────────────
 
-    private YearMonth currentYearMonth = YearMonth.now();
+    @FXML private VBox       reservationList;
+    @FXML private TextField  reservationSearchField;
+    @FXML private VBox       orderMonitorList;
+    @FXML private Label      ordersCountLabel;
+    @FXML private Label      reservationsCountLabel;
+    @FXML private GridPane   calendarGrid;
+    @FXML private Label      monthYearLabel;
+    @FXML private Label      selectedDateLabel;
+    @FXML private VBox       calendarReservationList;
+
+    // ── State ─────────────────────────────────────────────────────────────────
+
+    private YearMonth   currentYearMonth = YearMonth.now();
     private Set<String> reservationDates = new HashSet<>();
+
+    // ── Background refresh schedulers ─────────────────────────────────────────
+
+    /** Refreshes the Reservation Monitor panel every 10 seconds. */
+    private ScheduledExecutorService reservationRefreshScheduler;
+
+    /** Refreshes the calendar reservation-date markers every 30 seconds. */
+    private ScheduledExecutorService calendarRefreshScheduler;
+
+    /** In-flight guard — skips tick if previous reservation fetch is still running. */
+    private final AtomicBoolean reservationInFlight = new AtomicBoolean(false);
+
+    /** In-flight guard — skips tick if previous calendar fetch is still running. */
+    private final AtomicBoolean calendarInFlight    = new AtomicBoolean(false);
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Initialization
+    // ═════════════════════════════════════════════════════════════════════════
 
     @FXML
     public void initialize() {
-        // Bind order monitor to AppCache live list
+
+        // 1. Orders Monitor — reactive via AppCache ObservableList
         AppCache.getInstance().getActiveOrders().addListener(
                 (ListChangeListener<Order>) change -> rebuildOrderMonitor());
-
-        // Initial build
         rebuildOrderMonitor();
+
+        // 2. Reservation Monitor — initial load + start auto-refresh
         loadReservations();
+        startReservationAutoRefresh();
+
+        // 3. Stats counter
         updateStats();
+
+        // 4. Calendar — initial load + start auto-refresh
         loadReservationDates();
         buildCalendar();
+        startCalendarAutoRefresh();
 
+        // 5. Search field
         if (reservationSearchField != null) {
             reservationSearchField.textProperty().addListener(
-                    (obs, o, n) -> filterReservations(n.trim()));
+                    (obs, oldVal, newVal) -> filterReservations(newVal.trim()));
         }
     }
 
-    // ── Order Monitor — reacts to AppCache ────────────────────────────────────
+    // ═════════════════════════════════════════════════════════════════════════
+    // Auto-refresh — Reservation Monitor (every 10 s)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Starts the background scheduler that keeps the Reservation Monitor
+     * panel current without any manual Refresh button click.
+     *
+     * Interval: 10 seconds (initial delay: 10 s to avoid DB hammering at startup).
+     * Uses an in-flight guard so overlapping requests are silently skipped.
+     */
+    private void startReservationAutoRefresh() {
+        if (reservationRefreshScheduler != null && !reservationRefreshScheduler.isShutdown()) {
+            return; // already running
+        }
+
+        reservationRefreshScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "POS-ReservationMonitorRefresh");
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY);
+            return t;
+        });
+
+        reservationRefreshScheduler.scheduleAtFixedRate(() -> {
+            // In-flight guard: skip tick if previous fetch hasn't finished
+            if (reservationInFlight.compareAndSet(false, true)) {
+                try {
+                    String currentSearch = getCurrentSearchKeyword();
+                    List<Reservation> fresh = getActiveReservations();
+
+                    // Apply search filter if one is active
+                    if (currentSearch != null && !currentSearch.isEmpty()) {
+                        String kw = currentSearch.toLowerCase();
+                        fresh.removeIf(r -> r.name == null || !r.name.toLowerCase().contains(kw));
+                    }
+
+                    final List<Reservation> toRender = fresh;
+                    javafx.application.Platform.runLater(() -> rebuildReservationList(toRender));
+
+                } catch (Exception e) {
+                    System.err.println("[ReservationRefresh] Error: " + e.getMessage());
+                } finally {
+                    reservationInFlight.set(false);
+                }
+            }
+            // else: previous tick still running — skip this one silently
+        }, 10, 10, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Starts the background scheduler that keeps the calendar reservation-date
+     * markers current (highlights which days have reservations).
+     *
+     * Interval: 30 seconds (reservation dates don't change as frequently as
+     * the reservation list itself).
+     */
+    private void startCalendarAutoRefresh() {
+        if (calendarRefreshScheduler != null && !calendarRefreshScheduler.isShutdown()) {
+            return;
+        }
+
+        calendarRefreshScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "POS-CalendarAutoRefresh");
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY);
+            return t;
+        });
+
+        calendarRefreshScheduler.scheduleAtFixedRate(() -> {
+            if (calendarInFlight.compareAndSet(false, true)) {
+                try {
+                    Set<String> dates = fetchReservationDatesFromDb();
+                    javafx.application.Platform.runLater(() -> {
+                        reservationDates = dates;
+                        buildCalendar();
+                    });
+                } catch (Exception e) {
+                    System.err.println("[CalendarRefresh] Error: " + e.getMessage());
+                } finally {
+                    calendarInFlight.set(false);
+                }
+            }
+        }, 30, 30, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Stops both background schedulers.
+     * Call this from Application.stop() or when the user logs out.
+     * It is safe to call even if the schedulers were never started.
+     */
+    public void stopAutoRefresh() {
+        shutdownScheduler(reservationRefreshScheduler, "ReservationMonitor");
+        shutdownScheduler(calendarRefreshScheduler,    "Calendar");
+    }
+
+    private void shutdownScheduler(ScheduledExecutorService svc, String name) {
+        if (svc == null || svc.isShutdown()) return;
+        svc.shutdown();
+        try {
+            if (!svc.awaitTermination(2, TimeUnit.SECONDS)) {
+                svc.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            svc.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+        System.out.println("[HomeController] " + name + " auto-refresh stopped.");
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Orders Monitor — reactive to AppCache
+    // ═════════════════════════════════════════════════════════════════════════
 
     private void rebuildOrderMonitor() {
         if (orderMonitorList == null) return;
@@ -79,24 +222,24 @@ public class HomeController {
             Label empty = new Label("No active orders.");
             empty.setStyle("-fx-text-fill: #9ca3af; -fx-font-size: 12;");
             orderMonitorList.getChildren().add(empty);
-            return;
-        }
-        for (Order o : orders) {
-            orderMonitorList.getChildren().add(createOrderCard(o));
+        } else {
+            for (Order o : orders) {
+                orderMonitorList.getChildren().add(createOrderCard(o));
+            }
         }
         updateStats();
     }
 
-    // ── Stats ─────────────────────────────────────────────────────────────────
+    // ═════════════════════════════════════════════════════════════════════════
+    // Stats
+    // ═════════════════════════════════════════════════════════════════════════
 
     private void updateStats() {
-        // Orders today — count from active orders list (already filtered to today/pending)
         long todayOrders = AppCache.getInstance().getActiveOrders().stream()
                 .filter(o -> o.getOrderDate().toLocalDate().equals(LocalDate.now()))
                 .count();
         if (ordersCountLabel != null) ordersCountLabel.setText(String.valueOf(todayOrders));
 
-        // Active reservations — requires a DB query (reservations not in AppCache)
         Thread t = new Thread(() -> {
             String sql = "SELECT COUNT(*) FROM Reservation WHERE " +
                     "(STATUS_OF_ORDER != 'Completed' AND STATUS_OF_ORDER != 'Cancelled') " +
@@ -119,17 +262,16 @@ public class HomeController {
         t.start();
     }
 
-    // ── Order card (identical to original) ───────────────────────────────────
+    // ═════════════════════════════════════════════════════════════════════════
+    // Order card
+    // ═════════════════════════════════════════════════════════════════════════
 
     private VBox createOrderCard(Order o) {
         VBox card = new VBox(6);
         String borderColor = "Completed".equals(o.getStatus()) ? "#bbf7d0"
                 : "Cancelled".equals(o.getStatus()) ? "#fecaca" : "#e5e7eb";
-        card.setStyle(
-                "-fx-background-color: #ffffff;" +
-                        "-fx-border-color: " + borderColor + ";" +
-                        "-fx-border-width: 1; -fx-padding: 12;" +
-                        "-fx-border-radius: 10; -fx-background-radius: 10;");
+        card.setStyle("-fx-background-color: #ffffff; -fx-border-color: " + borderColor +
+                "; -fx-border-width: 1; -fx-padding: 12; -fx-border-radius: 10; -fx-background-radius: 10;");
 
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm");
 
@@ -144,21 +286,19 @@ public class HomeController {
                 : "Cancelled".equals(o.getStatus()) ? "#fee2e2" : "#fef3c7";
         String chipFg = "Completed".equals(o.getStatus()) ? "#166534"
                 : "Cancelled".equals(o.getStatus()) ? "#991b1b" : "#92400e";
-        statusChip.setStyle(
-                "-fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8;" +
-                        "-fx-background-radius: 20; -fx-background-color: " + chipBg + ";" +
-                        "-fx-text-fill: " + chipFg + ";");
+        statusChip.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 2 8;" +
+                "-fx-background-radius: 20; -fx-background-color: " + chipBg + "; -fx-text-fill: " + chipFg + ";");
         headerRow.getChildren().addAll(orderIdLabel, statusChip);
 
         String customer = (o.getCustomerName() == null || o.getCustomerName().isBlank())
                 ? "Unknown" : o.getCustomerName();
-        Label customerLabel = new Label("👤 " + customer);
+        Label customerLabel = new Label("Customer: " + customer);
         customerLabel.setStyle("-fx-font-size: 12; -fx-font-weight: bold; -fx-text-fill: #374151;");
 
-        Label dateLabel = new Label("🕐 " + o.getOrderDate().format(fmt));
+        Label dateLabel = new Label("Time: " + o.getOrderDate().format(fmt));
         dateLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280;");
 
-        Label totalLabel = new Label(String.format("💰 ₱%.2f", o.getTotalAmount()));
+        Label totalLabel = new Label(String.format("Total: P%.2f", o.getTotalAmount()));
         totalLabel.setStyle("-fx-font-size: 12; -fx-font-weight: bold; -fx-text-fill: #059669;");
 
         HBox buttons = new HBox(6);
@@ -169,21 +309,23 @@ public class HomeController {
                 "-fx-font-size: 11px; -fx-padding: 5 10; -fx-background-radius: 7; -fx-cursor: hand;");
         viewBtn.setOnAction(e -> showOrderItemsWindow(o));
 
-        Button completeBtn = new Button("✔ Complete");
+        Button completeBtn = new Button("Complete");
         completeBtn.setStyle("-fx-background-color: #22c55e; -fx-text-fill: white;" +
                 "-fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 5 10; -fx-background-radius: 7; -fx-cursor: hand;");
 
-        Button cancelBtn = new Button("✖ Cancel");
+        Button cancelBtn = new Button("Cancel");
         cancelBtn.setStyle("-fx-background-color: #ef4444; -fx-text-fill: white;" +
                 "-fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 5 10; -fx-background-radius: 7; -fx-cursor: hand;");
 
         boolean isDone = "Completed".equals(o.getStatus()) || "Cancelled".equals(o.getStatus());
-        if (isDone) { completeBtn.setDisable(true); cancelBtn.setDisable(true); }
+        if (isDone) {
+            completeBtn.setDisable(true);
+            cancelBtn.setDisable(true);
+        }
 
         completeBtn.setOnAction(e -> {
             OrderDAO.updateOrderStatus(o.getId(), "Completed");
             OrderDAO.deductInventoryByOrderId(o.getId());
-            // Cache updates — AppCache will rebuild the list on next refresh
             AppCache.getInstance().updateOrderStatusInCache(o.getId(), "Completed");
             BackgroundRefreshService.getInstance().forceRefreshInventory();
             statusChip.setText("Completed");
@@ -210,12 +352,14 @@ public class HomeController {
         return card;
     }
 
-    // ── View order items window (identical to original) ───────────────────────
+    // ═════════════════════════════════════════════════════════════════════════
+    // Order items window
+    // ═════════════════════════════════════════════════════════════════════════
 
     private void showOrderItemsWindow(Order o) {
         Stage stage = new Stage();
         stage.initModality(Modality.APPLICATION_MODAL);
-        stage.setTitle("Order #" + o.getId() + " — Items");
+        stage.setTitle("Order #" + o.getId() + " - Items");
 
         List<OrderDetail> details = OrderDAO.getOrderDetails(o.getId());
         VBox layout = new VBox(8);
@@ -230,7 +374,7 @@ public class HomeController {
             layout.getChildren().add(new Label("No items found for this order."));
         } else {
             for (OrderDetail d : details) {
-                String line = String.format("%-20s x%-3d  ₱%.2f  →  ₱%.2f",
+                String line = String.format("%-20s x%-3d  P%.2f  ->  P%.2f",
                         d.getFoodName(), d.getQuantity(), d.getPrice(), d.getSubtotal());
                 Label item = new Label(line);
                 item.setStyle("-fx-font-family: monospace; -fx-font-size: 12;");
@@ -238,9 +382,8 @@ public class HomeController {
             }
         }
 
-        Label totalLine = new Label(String.format("%-28s ₱%.2f", "TOTAL:", o.getTotalAmount()));
-        totalLine.setStyle("-fx-font-family: monospace; -fx-font-size: 13; " +
-                "-fx-font-weight: bold; -fx-padding: 6 0 0 0;");
+        Label totalLine = new Label(String.format("%-28s P%.2f", "TOTAL:", o.getTotalAmount()));
+        totalLine.setStyle("-fx-font-family: monospace; -fx-font-size: 13; -fx-font-weight: bold; -fx-padding: 6 0 0 0;");
         layout.getChildren().add(new Separator());
         layout.getChildren().add(totalLine);
 
@@ -254,37 +397,54 @@ public class HomeController {
         stage.showAndWait();
     }
 
+    // ═════════════════════════════════════════════════════════════════════════
+    // Manual refresh handler (Refresh button in FXML header)
+    // ═════════════════════════════════════════════════════════════════════════
+
     @FXML
     private void handleRefreshOrders() {
         BackgroundRefreshService.getInstance().forceRefreshAll();
-        loadReservationDates();
+        loadReservations();          // immediate reservation refresh
+        loadReservationDates();      // immediate calendar refresh
         buildCalendar();
         updateStats();
     }
 
     // ═════════════════════════════════════════════════════════════════════════
-    // RESERVATION MONITOR
-    // All reservation code below is identical to the original — runs on
-    // background threads where it previously may have blocked FX thread.
+    // Reservation Monitor — load / filter / render
     // ═════════════════════════════════════════════════════════════════════════
 
+    /**
+     * Loads reservations on a background thread and renders them.
+     * Called on initialize() and by the manual Refresh button.
+     * The auto-refresh scheduler calls the same path every 10 seconds.
+     */
     private void loadReservations() {
         if (reservationList == null) return;
         Thread t = new Thread(() -> {
             List<Reservation> reservations = getActiveReservations();
-            javafx.application.Platform.runLater(() -> {
-                reservationList.getChildren().clear();
-                if (reservations.isEmpty()) {
-                    Label empty = new Label("No active reservations.");
-                    empty.setStyle("-fx-text-fill: #9ca3af; -fx-font-size: 12;");
-                    reservationList.getChildren().add(empty);
-                    return;
-                }
-                for (Reservation r : reservations) reservationList.getChildren().add(createCard(r));
-            });
+            javafx.application.Platform.runLater(() -> rebuildReservationList(reservations));
         }, "POS-LoadReservations");
         t.setDaemon(true);
         t.start();
+    }
+
+    /**
+     * Rebuilds the reservation list VBox with the provided data.
+     * MUST be called on the FX thread.
+     */
+    private void rebuildReservationList(List<Reservation> reservations) {
+        if (reservationList == null) return;
+        reservationList.getChildren().clear();
+        if (reservations.isEmpty()) {
+            Label empty = new Label("No active reservations.");
+            empty.setStyle("-fx-text-fill: #9ca3af; -fx-font-size: 12;");
+            reservationList.getChildren().add(empty);
+            return;
+        }
+        for (Reservation r : reservations) {
+            reservationList.getChildren().add(createCard(r));
+        }
     }
 
     private void filterReservations(String keyword) {
@@ -295,7 +455,7 @@ public class HomeController {
                 reservations.removeIf(r ->
                         r.name == null || !r.name.toLowerCase().contains(keyword.toLowerCase()));
             }
-            List<Reservation> finalList = reservations;
+            final List<Reservation> finalList = reservations;
             javafx.application.Platform.runLater(() -> {
                 reservationList.getChildren().clear();
                 if (finalList.isEmpty()) {
@@ -315,8 +475,19 @@ public class HomeController {
 
     @FXML
     private void handleClearSearch() {
-        reservationSearchField.clear();
+        if (reservationSearchField != null) reservationSearchField.clear();
         loadReservations();
+    }
+
+    /**
+     * Returns the current text in the search field, or empty string if null.
+     * Called from the background scheduler thread — read is safe on any thread.
+     */
+    private String getCurrentSearchKeyword() {
+        if (reservationSearchField == null) return "";
+        // TextField.getText() is safe to call off the FX thread for reading
+        String text = reservationSearchField.getText();
+        return text == null ? "" : text.trim();
     }
 
     private List<Reservation> getActiveReservations() {
@@ -349,23 +520,13 @@ public class HomeController {
         return list;
     }
 
-    // ── Calendar ──────────────────────────────────────────────────────────────
+    // ═════════════════════════════════════════════════════════════════════════
+    // Calendar
+    // ═════════════════════════════════════════════════════════════════════════
 
     private void loadReservationDates() {
         Thread t = new Thread(() -> {
-            Set<String> dates = new HashSet<>();
-            String sql = "SELECT DISTINCT SUBSTRING(DATE, 1, 10) as res_date FROM Reservation " +
-                    "WHERE STATUS_OF_ORDER != 'Cancelled' OR STATUS_OF_ORDER IS NULL";
-            try (Connection conn = DatabaseConnection.getConnection();
-                 Statement stmt  = conn.createStatement();
-                 ResultSet rs    = stmt.executeQuery(sql)) {
-                while (rs.next()) {
-                    String d = rs.getString("res_date");
-                    if (d != null) dates.add(d);
-                }
-            } catch (SQLException e) {
-                e.printStackTrace();
-            }
+            Set<String> dates = fetchReservationDatesFromDb();
             javafx.application.Platform.runLater(() -> {
                 reservationDates = dates;
                 buildCalendar();
@@ -373,6 +534,28 @@ public class HomeController {
         }, "POS-LoadReservationDates");
         t.setDaemon(true);
         t.start();
+    }
+
+    /**
+     * Fetches all reservation dates from the DB.
+     * Extracted into its own method so both loadReservationDates() and
+     * the calendar auto-refresh scheduler can call it without code duplication.
+     */
+    private Set<String> fetchReservationDatesFromDb() {
+        Set<String> dates = new HashSet<>();
+        String sql = "SELECT DISTINCT SUBSTRING(DATE, 1, 10) as res_date FROM Reservation " +
+                "WHERE STATUS_OF_ORDER != 'Cancelled' OR STATUS_OF_ORDER IS NULL";
+        try (Connection conn = DatabaseConnection.getConnection();
+             Statement stmt  = conn.createStatement();
+             ResultSet rs    = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                String d = rs.getString("res_date");
+                if (d != null) dates.add(d);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return dates;
     }
 
     private void buildCalendar() {
@@ -386,25 +569,24 @@ public class HomeController {
         String[] days = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
         for (int i = 0; i < days.length; i++) {
             Label dayHeader = new Label(days[i]);
-            dayHeader.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; " +
-                    "-fx-text-fill: #9ca3af; -fx-alignment: center;");
+            dayHeader.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-alignment: center;");
             dayHeader.setMinWidth(38);
             dayHeader.setAlignment(Pos.CENTER);
             calendarGrid.add(dayHeader, i, 0);
         }
 
-        LocalDate firstDay   = currentYearMonth.atDay(1);
-        int startCol         = firstDay.getDayOfWeek().getValue() % 7;
-        int daysInMonth      = currentYearMonth.lengthOfMonth();
-        int row = 1, col     = startCol;
+        LocalDate firstDay  = currentYearMonth.atDay(1);
+        int startCol        = firstDay.getDayOfWeek().getValue() % 7;
+        int daysInMonth     = currentYearMonth.lengthOfMonth();
+        int row = 1, col    = startCol;
 
         for (int day = 1; day <= daysInMonth; day++) {
-            LocalDate date   = currentYearMonth.atDay(day);
-            String dateStr   = date.toString();
-            boolean hasReservation = reservationDates.contains(dateStr);
-            boolean isToday  = date.equals(LocalDate.now());
+            LocalDate date          = currentYearMonth.atDay(day);
+            String dateStr          = date.toString();
+            boolean hasReservation  = reservationDates.contains(dateStr);
+            boolean isToday         = date.equals(LocalDate.now());
 
-            Label dayLabel   = new Label(String.valueOf(day));
+            Label dayLabel = new Label(String.valueOf(day));
             dayLabel.setMinWidth(38);
             dayLabel.setMinHeight(32);
             dayLabel.setAlignment(Pos.CENTER);
@@ -433,7 +615,7 @@ public class HomeController {
     private void showReservationsForDate(String dateStr) {
         if (calendarReservationList == null) return;
         calendarReservationList.getChildren().clear();
-        selectedDateLabel.setText("Loading…");
+        selectedDateLabel.setText("Loading...");
 
         Thread t = new Thread(() -> {
             List<Object[]> rows = new ArrayList<>();
@@ -493,7 +675,7 @@ public class HomeController {
                     timeLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #6b7280;");
 
                     String statusColor = "Completed".equals(status) ? "#27ae60" : "#e67e00";
-                    Label statusLabel = new Label(status == null || status.isEmpty() ? "Pending" : status);
+                    Label statusLabel  = new Label(status == null || status.isEmpty() ? "Pending" : status);
                     statusLabel.setStyle("-fx-font-size: 9px; -fx-text-fill: " + statusColor + ";");
 
                     Button viewInfoBtn = new Button("Info");
@@ -532,33 +714,31 @@ public class HomeController {
                 stmt.setInt(1, reservationId);
                 ResultSet rs = stmt.executeQuery();
                 if (rs.next()) {
-                    final ResultSet finalRs = rs;
-                    // Build info string on this thread before runLater
-                    String type     = rs.getString("TYPE_OF_RESERVATION");
+                    String type = rs.getString("TYPE_OF_RESERVATION");
                     StringBuilder sb = new StringBuilder();
                     sb.append("Name        : ").append(rs.getString("NAME_OF_CLIENT")).append("\n");
                     sb.append("Type        : ").append(type == null ? "N/A" : type).append("\n");
                     sb.append("Date        : ").append(rs.getString("DATE")).append("\n");
-                    String pkgName  = rs.getString("PACKAGE_NAME");
-                    int    pkgNum   = rs.getInt("ORDER_PACKAGE");
+                    String pkgName = rs.getString("PACKAGE_NAME");
+                    int    pkgNum  = rs.getInt("ORDER_PACKAGE");
                     sb.append("Package     : ").append(
                             pkgName == null || pkgName.isEmpty() ? "Package " + pkgNum : pkgName).append("\n");
                     if (!"Food".equals(type))
                         sb.append("Total Guests: ").append(rs.getInt("TOTAL_GUESTS")).append("\n");
                     sb.append("Address     : ").append(rs.getString("ADDRESS")).append("\n");
-                    String contact  = rs.getString("CONTACT_NUMBER");
+                    String contact = rs.getString("CONTACT_NUMBER");
                     sb.append("Contact     : ").append(contact == null ? "N/A" : contact).append("\n");
-                    String payment  = rs.getString("PAYMENT_METHOD");
+                    String payment = rs.getString("PAYMENT_METHOD");
                     sb.append("Payment     : ").append(payment == null ? "N/A" : payment).append("\n");
-                    String status   = rs.getString("STATUS_OF_ORDER");
+                    String status = rs.getString("STATUS_OF_ORDER");
                     sb.append("Status      : ").append(status == null ? "Pending" : status).append("\n");
-                    double price    = rs.getDouble("PRICE");
-                    sb.append("Price       : ").append(price <= 0 ? "Not set" : "₱" + String.format("%,.2f", price)).append("\n");
-                    String payType  = rs.getString("PAYMENT_TYPE");
+                    double price = rs.getDouble("PRICE");
+                    sb.append("Price       : ").append(price <= 0 ? "Not set" : "P" + String.format("%,.2f", price)).append("\n");
+                    String payType = rs.getString("PAYMENT_TYPE");
                     sb.append("Pay Type    : ").append(payType == null || payType.isEmpty() ? "Full" : payType).append("\n");
-                    sb.append("Amount Paid : ₱").append(String.format("%,.2f", rs.getDouble("AMOUNT_PAID"))).append("\n");
-                    double bal      = rs.getDouble("BALANCE");
-                    sb.append("Balance     : ").append(bal <= 0 ? "None" : "₱" + String.format("%,.2f", bal)).append("\n");
+                    sb.append("Amount Paid : P").append(String.format("%,.2f", rs.getDouble("AMOUNT_PAID"))).append("\n");
+                    double bal = rs.getDouble("BALANCE");
+                    sb.append("Balance     : ").append(bal <= 0 ? "None" : "P" + String.format("%,.2f", bal)).append("\n");
                     if ("Food".equals(type)) {
                         String customOrder = rs.getString("CUSTOM_ORDER");
                         sb.append("Order       : ").append(customOrder == null ? "N/A" : customOrder).append("\n");
@@ -594,7 +774,9 @@ public class HomeController {
         t.start();
     }
 
-    // ── Reservation card + complete/cancel (identical to original) ────────────
+    // ═════════════════════════════════════════════════════════════════════════
+    // Reservation card + complete / cancel
+    // ═════════════════════════════════════════════════════════════════════════
 
     private VBox createCard(Reservation r) {
         VBox card = new VBox(5);
@@ -611,21 +793,21 @@ public class HomeController {
         typeLabel.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-padding: 2 6;" +
                 "-fx-background-radius: 4; -fx-background-color: " + typeBg + "; -fx-text-fill: white;");
 
-        Label name = new Label("👤 " + r.name);
+        Label name = new Label("Client: " + r.name);
         name.setStyle("-fx-font-weight: bold; -fx-font-size: 12;");
 
-        Label date = new Label("📅 " + r.date);
+        Label date = new Label("Date: " + r.date);
         date.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280;");
 
-        Label pkg = new Label("📦 " + (r.orderPackage > 0 ? "Package " + r.orderPackage : "—") +
-                "  |  👥 " + r.totalGuests + " guests");
+        Label pkg = new Label("Pkg: " + (r.orderPackage > 0 ? "Package " + r.orderPackage : "-") +
+                "  |  Guests: " + r.totalGuests);
         pkg.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280;");
 
-        Label address = new Label("📍 " + r.address);
+        Label address = new Label("Addr: " + r.address);
         address.setStyle("-fx-font-size: 11; -fx-text-fill: #9ca3af;");
 
-        String statusText = (r.status == null || r.status.isEmpty()) ? "Pending" : r.status;
-        Label status = new Label("● " + statusText);
+        String statusText  = (r.status == null || r.status.isEmpty()) ? "Pending" : r.status;
+        Label status = new Label("* " + statusText);
         String statusColor = "Completed".equals(r.status) ? "#16a34a"
                 : "Cancelled".equals(r.status) ? "#dc2626" : "#d97706";
         status.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: " + statusColor + ";");
@@ -633,10 +815,10 @@ public class HomeController {
         String paymentType = (r.paymentType == null || r.paymentType.isEmpty()) ? "Full" : r.paymentType;
         Label paymentLabel;
         if ("Down".equals(paymentType) && r.balance > 0) {
-            paymentLabel = new Label(" Balance: ₱" + String.format("%,.2f", r.balance) + " remaining");
+            paymentLabel = new Label("Balance: P" + String.format("%,.2f", r.balance) + " remaining");
             paymentLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #d97706;");
         } else {
-            paymentLabel = new Label(" Fully Paid");
+            paymentLabel = new Label("Fully Paid");
             paymentLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #16a34a;");
         }
 
@@ -649,11 +831,11 @@ public class HomeController {
                 "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 7 14; -fx-background-radius: 8; -fx-cursor: hand;");
         viewBtn.setOnAction(e -> showInfoWindow(r));
 
-        Button completeBtn = new Button("✔");
+        Button completeBtn = new Button("Done");
         completeBtn.setStyle("-fx-background-color: #22c55e; -fx-text-fill: white;" +
                 "-fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 7 14; -fx-background-radius: 8; -fx-cursor: hand;");
 
-        Button cancelBtn = new Button("✖");
+        Button cancelBtn = new Button("Cancel");
         cancelBtn.setStyle("-fx-background-color: #ef4444; -fx-text-fill: white;" +
                 "-fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 7 14; -fx-background-radius: 8; -fx-cursor: hand;");
 
@@ -681,10 +863,10 @@ public class HomeController {
 
             Label title = new Label("Settle Remaining Balance");
             title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;");
-            Label info = new Label(r.name + " remaining balance:\n₱" + String.format("%,.2f", r.balance));
+            Label info = new Label(r.name + " remaining balance:\nP" + String.format("%,.2f", r.balance));
             info.setStyle("-fx-font-size: 13px; -fx-text-fill: #6b7280;");
             info.setWrapText(true);
-            Label inputLabel = new Label("Enter Amount Paid (₱)");
+            Label inputLabel = new Label("Enter Amount Paid (P)");
             inputLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
             TextField amountField = new TextField();
             amountField.setPromptText("e.g. " + String.format("%.2f", r.balance));
@@ -705,7 +887,7 @@ public class HomeController {
                 try { entered = Double.parseDouble(text); }
                 catch (NumberFormatException ex) { errorLabel.setText("Please enter a valid number."); return; }
                 if (Math.abs(entered - r.balance) > 0.001) {
-                    errorLabel.setText("Amount must exactly match the balance: ₱" + String.format("%,.2f", r.balance));
+                    errorLabel.setText("Amount must exactly match: P" + String.format("%,.2f", r.balance));
                     return;
                 }
                 payStage.close();
@@ -748,7 +930,7 @@ public class HomeController {
                 return;
             }
             javafx.application.Platform.runLater(() -> {
-                paymentLabel.setText("✅ Fully Paid");
+                paymentLabel.setText("Fully Paid");
                 paymentLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #16a34a;");
                 markAsCompleted(r, statusLabel, completeBtn, cancelBtn);
             });
@@ -769,14 +951,14 @@ public class HomeController {
                     ps.executeUpdate();
                 }
                 try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
-                    ps.setString(1, r.name);  ps.setString(2, r.type);
-                    ps.setString(3, r.date);  ps.setInt(4, r.orderPackage);
+                    ps.setString(1, r.name);   ps.setString(2, r.type);
+                    ps.setString(3, r.date);   ps.setInt(4, r.orderPackage);
                     ps.setInt(5, r.totalGuests); ps.setString(6, r.address);
-                    ps.setDouble(7, r.price); ps.setString(8, LocalDate.now().toString());
+                    ps.setDouble(7, r.price);  ps.setString(8, LocalDate.now().toString());
                     ps.executeUpdate();
                 }
                 javafx.application.Platform.runLater(() -> {
-                    statusLabel.setText("● Completed");
+                    statusLabel.setText("* Completed");
                     statusLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #16a34a;");
                     completeBtn.setDisable(true);
                     cancelBtn.setDisable(true);
@@ -801,7 +983,7 @@ public class HomeController {
                 stmt.setInt(1, r.id);
                 stmt.executeUpdate();
                 javafx.application.Platform.runLater(() -> {
-                    statusLabel.setText("● Cancelled");
+                    statusLabel.setText("* Cancelled");
                     statusLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #dc2626;");
                     cancelBtn.setDisable(true);
                     completeBtn.setDisable(true);
@@ -832,10 +1014,10 @@ public class HomeController {
                         "Total Guests: " + r.totalGuests + "\n" +
                         "Address     : " + r.address + "\n" +
                         "Status      : " + (r.status == null || r.status.isEmpty() ? "Pending" : r.status) + "\n" +
-                        "Price       : " + (r.price <= 0 ? "Not set" : "₱" + String.format("%,.2f", r.price)) + "\n" +
+                        "Price       : " + (r.price <= 0 ? "Not set" : "P" + String.format("%,.2f", r.price)) + "\n" +
                         "Pay Type    : " + payType + "\n" +
-                        "Amount Paid : ₱" + String.format("%,.2f", r.amountPaid) + "\n" +
-                        "Balance     : " + (r.balance <= 0 ? "None" : "₱" + String.format("%,.2f", r.balance));
+                        "Amount Paid : P" + String.format("%,.2f", r.amountPaid) + "\n" +
+                        "Balance     : " + (r.balance <= 0 ? "None" : "P" + String.format("%,.2f", r.balance));
 
         Label infoLabel = new Label(info);
         infoLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 13; -fx-padding: 20;");
@@ -859,10 +1041,14 @@ public class HomeController {
         alert.showAndWait();
     }
 
+    // ═════════════════════════════════════════════════════════════════════════
+    // Reservation data class
+    // ═════════════════════════════════════════════════════════════════════════
+
     public static class Reservation {
-        int id;
+        int    id;
         String name, type, date, address, status;
-        int orderPackage, totalGuests;
+        int    orderPackage, totalGuests;
         double price;
         String paymentMethod, notes, contact, customOrder, completedDate, packageName;
         String paymentType;
