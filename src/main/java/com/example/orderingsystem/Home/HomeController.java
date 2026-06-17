@@ -268,17 +268,20 @@ public class HomeController {
 
     private VBox createOrderCard(Order o) {
         VBox card = new VBox(6);
-        String borderColor = "Completed".equals(o.getStatus()) ? "#bbf7d0"
-                : "Cancelled".equals(o.getStatus()) ? "#fecaca" : "#e5e7eb";
-        card.setStyle("-fx-background-color: #ffffff; -fx-border-color: " + borderColor +
-                "; -fx-border-width: 1; -fx-padding: 12; -fx-border-radius: 10; -fx-background-radius: 10;");
+        String borderColor = "Completed".equals(o.getStatus()) ? "#96F3B6"
+                : "Cancelled".equals(o.getStatus()) ? "#FECACA" : "#000000";
+        card.setStyle(
+                "-fx-background-color: #ffffff;" +
+                        "-fx-border-color: " + borderColor + ";" +
+                        "-fx-border-width: 4; -fx-padding: 12;" +
+                        "-fx-border-radius: 10; -fx-background-radius: 10;");
 
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm");
 
         HBox headerRow = new HBox(8);
         headerRow.setAlignment(Pos.CENTER_LEFT);
         Label orderIdLabel = new Label("Order #" + o.getId());
-        orderIdLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 13;");
+        orderIdLabel.setStyle("-fx-text-fill: black; -fx-font-weight: bold; -fx-font-size: 13;");
         HBox.setHgrow(orderIdLabel, Priority.ALWAYS);
 
         Label statusChip = new Label(o.getStatus() == null ? "Pending" : o.getStatus());
@@ -305,16 +308,16 @@ public class HomeController {
         buttons.setAlignment(Pos.CENTER_LEFT);
 
         Button viewBtn = new Button("View Items");
-        viewBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+        viewBtn.setStyle("-fx-background-color: #000000; -fx-text-fill: white;" +
                 "-fx-font-size: 11px; -fx-padding: 5 10; -fx-background-radius: 7; -fx-cursor: hand;");
         viewBtn.setOnAction(e -> showOrderItemsWindow(o));
 
         Button completeBtn = new Button("Complete");
-        completeBtn.setStyle("-fx-background-color: #22c55e; -fx-text-fill: white;" +
+        completeBtn.setStyle("-fx-background-color: green; -fx-text-fill: white;" +
                 "-fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 5 10; -fx-background-radius: 7; -fx-cursor: hand;");
 
         Button cancelBtn = new Button("Cancel");
-        cancelBtn.setStyle("-fx-background-color: #ef4444; -fx-text-fill: white;" +
+        cancelBtn.setStyle("-fx-background-color: red; -fx-text-fill: white;" +
                 "-fx-font-weight: bold; -fx-font-size: 11px; -fx-padding: 5 10; -fx-background-radius: 7; -fx-cursor: hand;");
 
         boolean isDone = "Completed".equals(o.getStatus()) || "Cancelled".equals(o.getStatus());
@@ -780,11 +783,23 @@ public class HomeController {
 
     private VBox createCard(Reservation r) {
         VBox card = new VBox(5);
-        String borderLeft = "Event".equalsIgnoreCase(r.type) ? "#000000" : "#22c55e";
-        card.setStyle("-fx-background-color: #ffffff;" +
-                "-fx-border-color: #f3f4f6 #f3f4f6 #f3f4f6 " + borderLeft + ";" +
-                "-fx-border-width: 1 1 1 3; -fx-padding: 10 10 10 12;" +
-                "-fx-border-radius: 8; -fx-background-radius: 8;");
+
+        String borderLeft;
+        String borderColor;
+
+        if ("Event".equalsIgnoreCase(r.type)) {
+            borderLeft = "#000000";   // strong black accent
+            borderColor = "#9ca3af";  // softer gray
+        } else {
+            borderLeft = "#22c55e";   // strong green accent
+            borderColor = "#bbf7d0";  // softer green
+        }
+
+        card.setStyle(
+                "-fx-background-color: #ffffff;" +
+                        "-fx-border-color: " + borderColor + " " + borderColor + " " + borderColor + " " + borderLeft + ";" +
+                        "-fx-border-width: 1 1 1 3; -fx-padding: 10 10 10 12;" +
+                        "-fx-border-radius: 8; -fx-background-radius: 8;");
 
         String typeText = (r.type == null || r.type.isEmpty()) ? "UNKNOWN" : r.type.toUpperCase();
         String typeBg   = "EVENT".equals(typeText) ? "#000000" : "#22c55e";
@@ -794,7 +809,7 @@ public class HomeController {
                 "-fx-background-radius: 4; -fx-background-color: " + typeBg + "; -fx-text-fill: white;");
 
         Label name = new Label("Client: " + r.name);
-        name.setStyle("-fx-font-weight: bold; -fx-font-size: 12;");
+        name.setStyle("-fx-font-weight: bold; -fx-text-fill: black; -fx-font-size: 12;");
 
         Label date = new Label("Date: " + r.date);
         date.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280;");
@@ -827,7 +842,7 @@ public class HomeController {
         buttons.setAlignment(Pos.CENTER_LEFT);
 
         Button viewBtn = new Button("Info");
-        viewBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+        viewBtn.setStyle("-fx-background-color: #000000; -fx-text-fill: white;" +
                 "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 7 14; -fx-background-radius: 8; -fx-cursor: hand;");
         viewBtn.setOnAction(e -> showInfoWindow(r));
 
