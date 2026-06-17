@@ -1,12 +1,14 @@
 package com.example.orderingsystem.MenuManagement;
 
 import com.example.orderingsystem.AddFood.FoodPageController;
+import com.example.orderingsystem.Cache.AppCache;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
 
 import java.util.Optional;
@@ -52,6 +54,8 @@ public class MenuManagementController {
             if (!name.isEmpty()) {
                 CategoryDAO.addCategory(name);
                 loadCategories();
+                // Push change to AppCache so OrderController auto-updates
+                AppCache.getInstance().refreshCategories();
                 setStatus("Category \"" + name + "\" added.");
             }
         });
@@ -77,6 +81,8 @@ public class MenuManagementController {
             if (!newName.isEmpty() && !newName.equals(selected.getName())) {
                 CategoryDAO.renameCategory(selected.getId(), newName);
                 loadCategories();
+                // Push change to AppCache so OrderController auto-updates
+                AppCache.getInstance().refreshCategories();
                 setStatus("Category renamed to \"" + newName + "\".");
             }
         });
@@ -103,6 +109,8 @@ public class MenuManagementController {
         if (result.isPresent() && result.get() == ButtonType.OK) {
             CategoryDAO.deleteCategory(selected.getId());
             loadCategories();
+            // Push change to AppCache so OrderController auto-updates
+            AppCache.getInstance().refreshCategories();
             setStatus("Category \"" + selected.getName() + "\" and its foods deleted.");
         }
     }
@@ -115,7 +123,14 @@ public class MenuManagementController {
                     getClass().getResource("/com/example/orderingsystem/AddFood/FoodPage.fxml")
             );
             Stage stage = new Stage();
-            stage.setScene(new Scene(loader.load()));
+            Scene scene = new Scene(loader.load());
+
+            // ESC closes the food page
+            scene.setOnKeyPressed(e -> {
+                if (e.getCode() == KeyCode.ESCAPE) stage.close();
+            });
+
+            stage.setScene(scene);
             stage.setTitle("Foods — " + category.getName());
 
             FoodPageController controller = loader.getController();

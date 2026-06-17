@@ -38,6 +38,12 @@
                         style="-fx-background-color: #ef4444; -fx-text-fill: white;
                                -fx-font-size: 13px; -fx-font-weight: bold;
                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
+                <Button text="✕  Close" onAction="#handleClose"
+                        style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
+               -fx-font-size: 13px; -fx-font-weight: bold;
+               -fx-background-radius: 8; -fx-border-color: #e5e7eb;
+               -fx-border-width: 1; -fx-border-radius: 8;
+               -fx-cursor: hand; -fx-padding: 9 18;"/>
             </HBox>
         </VBox>
     </top>

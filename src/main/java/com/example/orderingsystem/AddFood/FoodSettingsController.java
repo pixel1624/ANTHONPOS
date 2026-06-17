@@ -12,6 +12,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -45,7 +46,6 @@ public class FoodSettingsController {
     private FoodPageController parentController;
     private static final DecimalFormat DF = new DecimalFormat("0.00");
     private final ObservableList<RecipeRow> recipeList = FXCollections.observableArrayList();
-
     private RecipeRow editingRow = null;
 
     private static final List<String> UNITS = List.of(
@@ -83,9 +83,10 @@ public class FoodSettingsController {
 
         recipeTable.setItems(recipeList);
 
-        recipeTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null) populateEditPanel(newVal);
-        });
+        recipeTable.getSelectionModel().selectedItemProperty().addListener(
+                (obs, oldVal, newVal) -> {
+                    if (newVal != null) populateEditPanel(newVal);
+                });
 
         if (editPanel != null) editPanel.setVisible(false);
 
@@ -101,17 +102,34 @@ public class FoodSettingsController {
         foodNameLabel.setText(food.getName());
         sellingPriceField.setText(DF.format(food.getSellingPrice()));
         loadRecipe();
+
+        // Hook ESC once the scene is available
+        foodNameLabel.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene != null) {
+                newScene.setOnKeyPressed(e -> {
+                    if (e.getCode() == KeyCode.ESCAPE) closeStage();
+                });
+            }
+        });
     }
 
-    /**
-     * Loads recipe from food_ingredients, but always resolves the CURRENT ingredient name
-     * and unit from the inventory table via menu_ingredients → inventory join.
-     * This ensures renames in inventory are immediately reflected here.
-     */
+    // ── Close (Cancel) button ─────────────────────────────────────────────────
+
+    @FXML
+    private void handleClose() {
+        closeStage();
+    }
+
+    private void closeStage() {
+        Stage stage = (Stage) foodNameLabel.getScene().getWindow();
+        if (stage != null) stage.close();
+    }
+
+    // ── Recipe loading ────────────────────────────────────────────────────────
+
     private void loadRecipe() {
         recipeList.clear();
 
-        // Join food_ingredients with menu_ingredients and inventory to get live names/units
         String sql =
                 "SELECT fi.id AS fi_id, " +
                         "       fi.food_id, " +
@@ -134,34 +152,27 @@ public class FoodSettingsController {
             ps.setInt(1, currentFood.getId());
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
-                int    fiId       = rs.getInt("fi_id");
-                int    miId       = rs.getInt("mi_id");
-                int    inventoryId = rs.getInt("inventory_id");
-                String rawQty     = rs.getString("fi_quantity");
-                double fiPrice    = rs.getDouble("fi_price");
-                String resolvedName = rs.getString("resolved_name");
+                int    fiId          = rs.getInt("fi_id");
+                int    miId          = rs.getInt("mi_id");
+                int    inventoryId   = rs.getInt("inventory_id");
+                String rawQty        = rs.getString("fi_quantity");
+                double fiPrice       = rs.getDouble("fi_price");
+                String resolvedName  = rs.getString("resolved_name");
                 String inventoryUnit = rs.getString("inventory_unit");
 
-                // Parse qty number and unit from stored string (e.g. "2 ml")
                 String qtyNum = rawQty == null ? "" : rawQty;
-                String unit   = inventoryUnit; // prefer inventory's unit
+                String unit   = inventoryUnit;
 
                 if (rawQty != null && !rawQty.isBlank() && !rawQty.equals("-")) {
                     String[] parts = rawQty.trim().split("(?<=\\d)(?=\\s*[a-zA-Z])", 2);
                     if (parts.length == 2) {
                         qtyNum = parts[0].trim();
-                        // Only use parsed unit if inventory unit is blank
-                        if (unit == null || unit.isBlank()) {
-                            unit = parts[1].trim();
-                        }
+                        if (unit == null || unit.isBlank()) unit = parts[1].trim();
                     } else {
                         qtyNum = rawQty.trim();
                     }
                 }
 
-                // If the food_ingredients name differs from inventory name (due to rename),
-                // sync food_ingredients.name to the current inventory name
-                String storedName = rawQty != null ? rs.getString("resolved_name") : "";
                 if (inventoryId > 0 && resolvedName != null) {
                     syncFoodIngredientName(fiId, resolvedName);
                 }
@@ -183,10 +194,6 @@ public class FoodSettingsController {
         clearEditPanel();
     }
 
-    /**
-     * Keeps food_ingredients.name in sync with the current inventory ingredient_name.
-     * Called during loadRecipe() whenever we detect a name difference.
-     */
     private void syncFoodIngredientName(int fiId, String currentInventoryName) {
         String sql = "UPDATE food_ingredients SET name = ? WHERE id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -199,36 +206,33 @@ public class FoodSettingsController {
         }
     }
 
+    // ── Edit panel ────────────────────────────────────────────────────────────
+
     private void populateEditPanel(RecipeRow row) {
         editingRow = row;
         editPanelTitle.setText("Editing: " + row.getName());
         editNameField.setText(row.getName());
-        editNameField.setEditable(false); // Name comes from inventory — read-only
-        editNameField.setStyle("-fx-font-size: 13px; -fx-background-radius: 7; " +
-                "-fx-border-color: #d1d5db; -fx-border-radius: 7; -fx-padding: 6 10; " +
-                "-fx-background-color: #f3f4f6; -fx-text-fill: #6b7280;");
+        editNameField.setEditable(false);
+        editNameField.setStyle(
+                "-fx-font-size: 13px; -fx-background-radius: 7; " +
+                        "-fx-border-color: #d1d5db; -fx-border-radius: 7; -fx-padding: 6 10; " +
+                        "-fx-background-color: #f3f4f6; -fx-text-fill: #6b7280;");
         editQtyField.setText(row.getQuantity());
 
-        // Set unit from the row (which came from inventory)
         String unit = row.getUnit();
-        if (unit != null && !unit.isBlank()) {
-            editUnitCombo.setValue(unit);
-        } else {
-            editUnitCombo.setValue(null);
-        }
+        if (unit != null && !unit.isBlank()) editUnitCombo.setValue(unit);
+        else editUnitCombo.setValue(null);
+
         editPriceField.setText(DF.format(row.getPrice()));
         editPanel.setVisible(true);
     }
 
     private void clearEditPanel() {
         editingRow = null;
-        if (editPanel    != null) editPanel.setVisible(false);
-        if (editNameField  != null) {
-            editNameField.clear();
-            editNameField.setEditable(false);
-        }
-        if (editQtyField   != null) editQtyField.clear();
-        if (editUnitCombo  != null) editUnitCombo.setValue(null);
+        if (editPanel     != null) editPanel.setVisible(false);
+        if (editNameField != null) { editNameField.clear(); editNameField.setEditable(false); }
+        if (editQtyField  != null) editQtyField.clear();
+        if (editUnitCombo != null) editUnitCombo.setValue(null);
         if (editPriceField != null) editPriceField.clear();
         recipeTable.getSelectionModel().clearSelection();
     }
@@ -238,18 +242,18 @@ public class FoodSettingsController {
         if (editingRow == null) return;
 
         String newQty   = editQtyField.getText().trim();
-        String newUnit  = editUnitCombo.getValue() != null ? editUnitCombo.getValue().trim() : "";
+        String newUnit  = editUnitCombo.getValue() != null
+                ? editUnitCombo.getValue().trim() : "";
         String newPrice = editPriceField.getText().trim();
 
         if (newQty.isEmpty()) { showError("Quantity cannot be empty."); return; }
 
         double qty, price;
-        try { qty = Double.parseDouble(newQty); }
+        try { qty   = Double.parseDouble(newQty); }
         catch (NumberFormatException ex) { showError("Quantity must be a valid number."); return; }
         try { price = Double.parseDouble(newPrice); }
         catch (NumberFormatException ex) { showError("Cost must be a valid number."); return; }
 
-        // Validate unit matches inventory unit
         if (editingRow.getInventoryId() > 0) {
             String inventoryUnit = getInventoryUnit(editingRow.getInventoryId());
             if (inventoryUnit != null && !inventoryUnit.isBlank() &&
@@ -257,9 +261,11 @@ public class FoodSettingsController {
                 Alert warn = new Alert(Alert.AlertType.WARNING);
                 warn.setTitle("Unit Mismatch");
                 warn.setHeaderText("Unit mismatch with inventory");
-                warn.setContentText("The inventory stores this ingredient in \"" + inventoryUnit +
-                        "\" but you entered \"" + newUnit + "\". " +
-                        "Using inventory unit \"" + inventoryUnit + "\" for deduction accuracy.");
+                warn.setContentText(
+                        "The inventory stores this ingredient in \"" + inventoryUnit +
+                                "\" but you entered \"" + newUnit + "\". " +
+                                "Using inventory unit \"" + inventoryUnit +
+                                "\" for deduction accuracy.");
                 warn.showAndWait();
                 newUnit = inventoryUnit;
                 editUnitCombo.setValue(newUnit);
@@ -267,25 +273,18 @@ public class FoodSettingsController {
         }
 
         String qtyForStorage = qty + (newUnit.isBlank() ? "" : " " + newUnit);
-
-        // 1. Update food_ingredients (recipe costing display)
         IngredientDAO.updateIngredient(editingRow.getId(), editingRow.getName(), qtyForStorage, price);
 
-        // 2. Update menu_ingredients quantity_required by inventory_id (most reliable key)
         if (editingRow.getMiId() > 0) {
             updateMenuIngredientQtyById(editingRow.getMiId(), qty);
         } else if (editingRow.getInventoryId() > 0) {
-            // Fallback: match by food_id + inventory_id
-            updateMenuIngredientQtyByInventoryId(currentFood.getId(), editingRow.getInventoryId(), qty);
+            updateMenuIngredientQtyByInventoryId(
+                    currentFood.getId(), editingRow.getInventoryId(), qty);
         }
 
         loadRecipe();
     }
 
-    /**
-     * Updates menu_ingredients.quantity_required directly by primary key.
-     * This is the most reliable approach — no name matching needed.
-     */
     private void updateMenuIngredientQtyById(int miId, double newQty) {
         String sql = "UPDATE menu_ingredients SET quantity_required = ? WHERE id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -298,11 +297,11 @@ public class FoodSettingsController {
         }
     }
 
-    /**
-     * Fallback: update menu_ingredients by food_id + inventory_id composite.
-     */
-    private void updateMenuIngredientQtyByInventoryId(int foodId, int inventoryId, double newQty) {
-        String sql = "UPDATE menu_ingredients SET quantity_required = ? WHERE food_id = ? AND inventory_id = ?";
+    private void updateMenuIngredientQtyByInventoryId(
+            int foodId, int inventoryId, double newQty) {
+        String sql =
+                "UPDATE menu_ingredients SET quantity_required = ? " +
+                        "WHERE food_id = ? AND inventory_id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setDouble(1, newQty);
@@ -314,9 +313,6 @@ public class FoodSettingsController {
         }
     }
 
-    /**
-     * Gets the unit stored in inventory for a given inventory id.
-     */
     private String getInventoryUnit(int inventoryId) {
         String sql = "SELECT unit FROM inventory WHERE id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -334,6 +330,8 @@ public class FoodSettingsController {
     private void handleCancelEdit() {
         clearEditPanel();
     }
+
+    // ── Ingredient picker dialog ──────────────────────────────────────────────
 
     @FXML
     private void handleOpenIngredientPicker() {
@@ -355,24 +353,26 @@ public class FoodSettingsController {
             allIngredients = dao.getAllIngredients();
             for (Ingredient ing : allIngredients) {
                 String cat = ing.getCategory();
-                if (cat != null && !cat.isBlank() && !categories.contains(cat)) {
+                if (cat != null && !cat.isBlank() && !categories.contains(cat))
                     categories.add(cat);
-                }
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
 
-        final ObservableList<Ingredient> masterList = FXCollections.observableArrayList(allIngredients);
-        final FilteredList<Ingredient> filtered     = new FilteredList<>(masterList, p -> true);
+        final ObservableList<Ingredient> masterList =
+                FXCollections.observableArrayList(allIngredients);
+        final FilteredList<Ingredient> filtered =
+                new FilteredList<>(masterList, p -> true);
         final String[] selectedCategory = {"All"};
 
         Label title = new Label("Select an Ingredient from Inventory");
-        title.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+        title.setStyle(
+                "-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #111827;");
 
         Label searchLbl = new Label("Search:");
-        searchLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
-
+        searchLbl.setStyle(
+                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
         TextField searchField = new TextField();
         searchField.setPromptText("Type ingredient name...");
         searchField.setPrefHeight(36);
@@ -381,7 +381,8 @@ public class FoodSettingsController {
                         "-fx-border-color: #e5e7eb; -fx-border-radius: 8; -fx-padding: 6 12;");
 
         Label catLbl = new Label("Filter by Category:");
-        catLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
+        catLbl.setStyle(
+                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
 
         String activeStyle =
                 "-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
@@ -404,7 +405,8 @@ public class FoodSettingsController {
             catPane.getChildren().add(btn);
             btn.setOnAction(e -> {
                 selectedCategory[0] = cat;
-                catButtons.forEach(b -> b.setStyle(b.getText().equals(cat) ? activeStyle : idleStyle));
+                catButtons.forEach(b ->
+                        b.setStyle(b.getText().equals(cat) ? activeStyle : idleStyle));
                 applyFilter(filtered, searchField.getText(), cat);
             });
         }
@@ -413,11 +415,13 @@ public class FoodSettingsController {
                 applyFilter(filtered, n, selectedCategory[0]));
 
         Label listLbl = new Label("Available Ingredients:");
-        listLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
+        listLbl.setStyle(
+                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
 
         ListView<Ingredient> listView = new ListView<>(filtered);
         listView.setPrefHeight(200);
-        listView.setStyle("-fx-background-radius: 8; -fx-border-color: #e5e7eb; -fx-border-radius: 8;");
+        listView.setStyle(
+                "-fx-background-radius: 8; -fx-border-color: #e5e7eb; -fx-border-radius: 8;");
         listView.setCellFactory(lv -> new ListCell<>() {
             @Override protected void updateItem(Ingredient item, boolean empty) {
                 super.updateItem(item, empty);
@@ -435,12 +439,14 @@ public class FoodSettingsController {
         });
 
         Label selectedLabel = new Label("No ingredient selected");
-        selectedLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-font-style: italic;");
+        selectedLabel.setStyle(
+                "-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-font-style: italic;");
 
         Separator sep = new Separator();
 
         Label qtyLbl = new Label("Quantity Used per Serving:");
-        qtyLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
+        qtyLbl.setStyle(
+                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
         TextField qtyField = new TextField();
         qtyField.setPromptText("e.g. 200");
         qtyField.setPrefHeight(36);
@@ -448,19 +454,21 @@ public class FoodSettingsController {
                 "-fx-font-size: 13px; -fx-background-radius: 8;" +
                         "-fx-border-color: #e5e7eb; -fx-border-radius: 8; -fx-padding: 6 12;");
 
-        // Unit label — shows inventory's unit (read-only, locked to inventory)
         Label unitLbl = new Label("Unit (from inventory):");
-        unitLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
-
+        unitLbl.setStyle(
+                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
         Label unitDisplay = new Label("— select an ingredient first —");
-        unitDisplay.setStyle("-fx-font-size: 13px; -fx-text-fill: #4a6cf7; -fx-font-weight: bold; " +
-                "-fx-background-color: #eff6ff; -fx-background-radius: 8; -fx-padding: 8 12;");
+        unitDisplay.setStyle(
+                "-fx-font-size: 13px; -fx-text-fill: #4a6cf7; -fx-font-weight: bold; " +
+                        "-fx-background-color: #eff6ff; -fx-background-radius: 8; " +
+                        "-fx-padding: 8 12;");
 
-        // Hidden combo that still holds the value for submission
-        final String[] selectedUnit = {""};
+        final String[] selectedUnit    = {""};
+        final int[]    selectedInvId   = {-1};
 
         Label priceLbl = new Label("Cost Price for This Recipe (₱):");
-        priceLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
+        priceLbl.setStyle(
+                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
         TextField priceField = new TextField();
         priceField.setPromptText("e.g. 25.00");
         priceField.setPrefHeight(36);
@@ -468,31 +476,30 @@ public class FoodSettingsController {
                 "-fx-font-size: 13px; -fx-background-radius: 8;" +
                         "-fx-border-color: #e5e7eb; -fx-border-radius: 8; -fx-padding: 6 12;");
 
-        Label unitInfoLbl = new Label("ℹ Unit is locked to inventory to ensure accurate stock deduction.");
-        unitInfoLbl.setStyle("-fx-font-size: 10px; -fx-text-fill: #9ca3af; -fx-font-style: italic;");
-
-        final int[] selectedInventoryId = {-1};
+        Label unitInfoLbl = new Label(
+                "ℹ Unit is locked to inventory to ensure accurate stock deduction.");
+        unitInfoLbl.setStyle(
+                "-fx-font-size: 10px; -fx-text-fill: #9ca3af; -fx-font-style: italic;");
 
         listView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
-                selectedInventoryId[0] = newVal.getId();
+                selectedInvId[0] = newVal.getId();
                 selectedLabel.setText("Selected: " + newVal.getName() +
-                        "  (Stock: " + String.format("%.2f", newVal.getQuantity()) + " " + newVal.getUnit() + ")");
-                selectedLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #16a34a; -fx-font-weight: bold;");
-
-                // Lock unit to inventory unit
+                        "  (Stock: " + String.format("%.2f", newVal.getQuantity()) +
+                        " " + newVal.getUnit() + ")");
+                selectedLabel.setStyle(
+                        "-fx-font-size: 12px; -fx-text-fill: #16a34a; -fx-font-weight: bold;");
                 String inventoryUnit = newVal.getUnit() != null ? newVal.getUnit() : "";
                 selectedUnit[0] = inventoryUnit;
                 unitDisplay.setText(inventoryUnit.isBlank() ? "(no unit)" : inventoryUnit);
-
-                if (priceField.getText().isBlank()) {
+                if (priceField.getText().isBlank())
                     priceField.setText(DF.format(newVal.getPrice()));
-                }
             }
         });
 
         Label errorLabel = new Label("");
-        errorLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #ef4444; -fx-font-weight: bold;");
+        errorLabel.setStyle(
+                "-fx-font-size: 12px; -fx-text-fill: #ef4444; -fx-font-weight: bold;");
 
         Button addBtn = new Button("+ Add to Recipe");
         addBtn.setPrefHeight(40);
@@ -510,43 +517,55 @@ public class FoodSettingsController {
                         "-fx-border-radius: 8; -fx-cursor: hand; -fx-padding: 8 20;");
         cancelBtn.setOnAction(e -> dialog.close());
 
-        addBtn.setOnAction(e -> {
+        // Shared add logic — used by button AND Enter key
+        Runnable doAdd = () -> {
             Ingredient selected = listView.getSelectionModel().getSelectedItem();
             if (selected == null) {
                 errorLabel.setText("Please select an ingredient from the list.");
                 return;
             }
             String qtyText   = qtyField.getText().trim();
-            String unitText  = selectedUnit[0]; // always from inventory
+            String unitText  = selectedUnit[0];
             String priceText = priceField.getText().trim();
 
             if (qtyText.isEmpty())   { errorLabel.setText("Please enter the quantity used."); return; }
             if (priceText.isEmpty()) { errorLabel.setText("Please enter the cost price.");    return; }
 
             double qty, price;
-            try { qty   = Double.parseDouble(qtyText);   }
-            catch (NumberFormatException ex) { errorLabel.setText("Quantity must be a valid number."); return; }
+            try { qty   = Double.parseDouble(qtyText); }
+            catch (NumberFormatException ex) {
+                errorLabel.setText("Quantity must be a valid number."); return;
+            }
             try { price = Double.parseDouble(priceText); }
-            catch (NumberFormatException ex) { errorLabel.setText("Price must be a valid number.");    return; }
+            catch (NumberFormatException ex) {
+                errorLabel.setText("Price must be a valid number."); return;
+            }
 
-            // Check for duplicate ingredient in this food's recipe
             if (recipeAlreadyHasIngredient(currentFood.getId(), selected.getId())) {
-                errorLabel.setText("This ingredient is already in the recipe. Edit the existing row instead.");
+                errorLabel.setText(
+                        "This ingredient is already in the recipe. " +
+                                "Edit the existing row instead.");
                 return;
             }
 
             String qtyForStorage = qty + (unitText.isBlank() ? "" : " " + unitText);
-
-            // Save to food_ingredients (recipe costing display + cost calc)
-            // Store ingredient name as the CURRENT inventory name (linked by inventory_id)
-            IngredientDAO.addIngredient(currentFood.getId(), selected.getName(), qtyForStorage, price);
-
-            // Save/update to menu_ingredients (actual inventory deduction on order complete)
-            // Uses inventory_id as the reliable foreign key — not name
-            ensureMenuIngredientLink(currentFood.getId(), selected.getName(), selected.getId(), qty);
+            IngredientDAO.addIngredient(
+                    currentFood.getId(), selected.getName(), qtyForStorage, price);
+            ensureMenuIngredientLink(
+                    currentFood.getId(), selected.getName(), selected.getId(), qty);
 
             loadRecipe();
             dialog.close();
+        };
+
+        addBtn.setOnAction(e -> doAdd.run());
+
+        // Enter on qty or price triggers the add
+        qtyField.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ENTER) doAdd.run();
+        });
+        priceField.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ENTER) doAdd.run();
         });
 
         HBox btnRow = new HBox(10, addBtn, cancelBtn);
@@ -572,17 +591,23 @@ public class FoodSettingsController {
 
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: #ffffff; -fx-border-color: transparent;");
+        scroll.setStyle(
+                "-fx-background-color: #ffffff; -fx-border-color: transparent;");
 
-        dialog.setScene(new Scene(scroll, 520, 660));
+        Scene scene = new Scene(scroll, 520, 660);
+
+        // ESC closes the ingredient picker
+        scene.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ESCAPE) dialog.close();
+        });
+
+        dialog.setScene(scene);
         dialog.showAndWait();
     }
 
-    /**
-     * Checks if this food already has an ingredient linked to the given inventory id.
-     */
     private boolean recipeAlreadyHasIngredient(int foodId, int inventoryId) {
-        String sql = "SELECT 1 FROM menu_ingredients WHERE food_id = ? AND inventory_id = ?";
+        String sql =
+                "SELECT 1 FROM menu_ingredients WHERE food_id = ? AND inventory_id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, foodId);
@@ -609,15 +634,16 @@ public class FoodSettingsController {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
         confirm.setTitle("Remove Ingredient");
         confirm.setHeaderText("Remove \"" + row.getName() + "\" from recipe?");
-        confirm.setContentText("This removes it from recipe costing and unlinks it from inventory deduction.");
+        confirm.setContentText(
+                "This removes it from recipe costing and unlinks it from inventory deduction.");
         confirm.showAndWait().ifPresent(btn -> {
             if (btn == ButtonType.OK) {
                 IngredientDAO.deleteIngredient(row.getId());
-                // Also remove the menu_ingredients link so deduction stops
                 if (row.getMiId() > 0) {
                     deleteMenuIngredientById(row.getMiId());
                 } else if (row.getInventoryId() > 0) {
-                    deleteMenuIngredientByFoodAndInventory(currentFood.getId(), row.getInventoryId());
+                    deleteMenuIngredientByFoodAndInventory(
+                            currentFood.getId(), row.getInventoryId());
                 }
                 loadRecipe();
             }
@@ -636,7 +662,8 @@ public class FoodSettingsController {
     }
 
     private void deleteMenuIngredientByFoodAndInventory(int foodId, int inventoryId) {
-        String sql = "DELETE FROM menu_ingredients WHERE food_id = ? AND inventory_id = ?";
+        String sql =
+                "DELETE FROM menu_ingredients WHERE food_id = ? AND inventory_id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, foodId);
@@ -673,28 +700,30 @@ public class FoodSettingsController {
             FoodDAO.updateSellingPrice(currentFood.getId(), sp);
             currentFood.setSellingPrice(sp);
             recalculateCost();
-            new Alert(Alert.AlertType.INFORMATION, "Selling price saved successfully!").show();
+            new Alert(Alert.AlertType.INFORMATION,
+                    "Selling price saved successfully!").show();
         } catch (NumberFormatException e) {
             new Alert(Alert.AlertType.ERROR, "Invalid selling price.").show();
         }
     }
 
-    /**
-     * Inserts a menu_ingredients row if one doesn't already exist for this food+inventory pair.
-     * If it does exist, updates the quantity_required and menu_item_name to keep in sync.
-     * Uses inventory_id as the primary key for matching — never name.
-     */
-    private void ensureMenuIngredientLink(int foodId, String ingredientName, int inventoryId, double quantityRequired) {
-        String checkSql  = "SELECT id FROM menu_ingredients WHERE food_id = ? AND inventory_id = ?";
-        String insertSql = "INSERT INTO menu_ingredients (food_id, menu_item_name, inventory_id, quantity_required) VALUES (?, ?, ?, ?)";
-        String updateSql = "UPDATE menu_ingredients SET quantity_required = ?, menu_item_name = ? WHERE food_id = ? AND inventory_id = ?";
+    private void ensureMenuIngredientLink(
+            int foodId, String ingredientName, int inventoryId, double quantityRequired) {
+        String checkSql  =
+                "SELECT id FROM menu_ingredients WHERE food_id = ? AND inventory_id = ?";
+        String insertSql =
+                "INSERT INTO menu_ingredients " +
+                        "(food_id, menu_item_name, inventory_id, quantity_required) " +
+                        "VALUES (?, ?, ?, ?)";
+        String updateSql =
+                "UPDATE menu_ingredients SET quantity_required = ?, menu_item_name = ? " +
+                        "WHERE food_id = ? AND inventory_id = ?";
         try (Connection conn = DatabaseConnection.getConnection()) {
             try (PreparedStatement check = conn.prepareStatement(checkSql)) {
                 check.setInt(1, foodId);
                 check.setInt(2, inventoryId);
                 ResultSet rs = check.executeQuery();
                 if (rs.next()) {
-                    // Already exists — update quantity and sync name
                     try (PreparedStatement upd = conn.prepareStatement(updateSql)) {
                         upd.setDouble(1, quantityRequired);
                         upd.setString(2, ingredientName);
@@ -730,17 +759,16 @@ public class FoodSettingsController {
         return btn;
     }
 
-    /**
-     * RecipeRow now carries miId and inventoryId for reliable DB operations.
-     */
+    // ── RecipeRow ─────────────────────────────────────────────────────────────
+
     public static class RecipeRow {
-        private final int    id;           // food_ingredients.id
+        private final int    id;
         private final String name;
         private final String quantity;
         private final String unit;
         private final double price;
-        private final int    miId;         // menu_ingredients.id (0 if not linked)
-        private final int    inventoryId;  // inventory.id (0 if not linked)
+        private final int    miId;
+        private final int    inventoryId;
 
         public RecipeRow(int id, String name, String quantity, String unit,
                          double price, int miId, int inventoryId) {

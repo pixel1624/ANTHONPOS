@@ -46,6 +46,12 @@
                                 style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
                                        -fx-font-size: 13px; -fx-font-weight: bold;
                                        -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
+                        <Button text="✕  Close" onAction="#handleClose"
+                                style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
+               -fx-font-size: 13px; -fx-font-weight: bold;
+               -fx-background-radius: 8; -fx-border-color: #e5e7eb;
+               -fx-border-width: 1; -fx-border-radius: 8;
+               -fx-cursor: hand; -fx-padding: 9 18;"/>
                     </HBox>
 
                     <Label text="Click a row to edit it. Quantity deducts from stock when an order is completed."
@@ -193,6 +199,8 @@
                                     style="-fx-background-color: #22c55e; -fx-text-fill: white;
                                            -fx-font-size: 13px; -fx-font-weight: bold;
                                            -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;"/>
+
+
                         </HBox>
                         <Label text="Actual price shown to customers"
                                style="-fx-font-size: 11px; -fx-text-fill: #9ca3af;"/>

@@ -2,6 +2,7 @@ package com.example.orderingsystem.Management;
 
 import com.example.orderingsystem.AddFood.FoodPageController;
 import com.example.orderingsystem.Auth.UserManagementController;
+import com.example.orderingsystem.Cache.AppCache;
 import com.example.orderingsystem.Database.DatabaseConnection;
 import com.example.orderingsystem.MenuManagement.Category;
 import com.example.orderingsystem.MenuManagement.CategoryDAO;
@@ -20,6 +21,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -78,7 +80,7 @@ public class ManagementController {
     @FXML private TableColumn<ResHistoryRow, String>  rhCompletedCol;
     @FXML private TableColumn<ResHistoryRow, String>  rhNotesCol;
 
-    // ── Reservation Packages ADD, DELETE and EDIT ───────────────────────────────────────────────────
+    // ── Reservation Packages ──────────────────────────────────────────────────
     @FXML private VBox packageListBox;
 
     @FXML private TextField        rhSearchName;
@@ -128,7 +130,8 @@ public class ManagementController {
                 (categories.size() == 1 ? "y" : "ies") + " loaded.");
     }
 
-    @FXML private void handleAddCategory() {
+    @FXML
+    private void handleAddCategory() {
         TextInputDialog dialog = new TextInputDialog();
         dialog.setTitle("Add Category");
         dialog.setHeaderText("Create a new menu category");
@@ -138,14 +141,19 @@ public class ManagementController {
             if (!name.isEmpty()) {
                 CategoryDAO.addCategory(name);
                 loadCategories();
+                AppCache.getInstance().refreshCategories();
                 setStatus("Category \"" + name + "\" added.");
             }
         });
     }
 
-    @FXML private void handleRenameCategory() {
+    @FXML
+    private void handleRenameCategory() {
         Category selected = categoryList.getSelectionModel().getSelectedItem();
-        if (selected == null) { showWarning("No Selection", "Please select a category to rename."); return; }
+        if (selected == null) {
+            showWarning("No Selection", "Please select a category to rename.");
+            return;
+        }
         TextInputDialog dialog = new TextInputDialog(selected.getName());
         dialog.setTitle("Rename Category");
         dialog.setHeaderText("Rename \"" + selected.getName() + "\"");
@@ -155,14 +163,19 @@ public class ManagementController {
             if (!newName.isEmpty() && !newName.equals(selected.getName())) {
                 CategoryDAO.renameCategory(selected.getId(), newName);
                 loadCategories();
+                AppCache.getInstance().refreshCategories();
                 setStatus("Category renamed to \"" + newName + "\".");
             }
         });
     }
 
-    @FXML private void handleDeleteCategory() {
+    @FXML
+    private void handleDeleteCategory() {
         Category selected = categoryList.getSelectionModel().getSelectedItem();
-        if (selected == null) { showWarning("No Selection", "Please select a category to delete."); return; }
+        if (selected == null) {
+            showWarning("No Selection", "Please select a category to delete.");
+            return;
+        }
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
         confirm.setTitle("Delete Category");
         confirm.setHeaderText("Delete \"" + selected.getName() + "\"?");
@@ -173,6 +186,7 @@ public class ManagementController {
         if (result.isPresent() && result.get() == ButtonType.OK) {
             CategoryDAO.deleteCategory(selected.getId());
             loadCategories();
+            AppCache.getInstance().refreshCategories();
             setStatus("Category \"" + selected.getName() + "\" and its foods deleted.");
         }
     }
@@ -181,11 +195,21 @@ public class ManagementController {
         try {
             FXMLLoader loader = new FXMLLoader(
                     getClass().getResource("/com/example/orderingsystem/AddFood/FoodPage.fxml"));
+            Parent root = loader.load();
             Stage stage = new Stage();
-            stage.setScene(new Scene(loader.load()));
+            Scene scene = new Scene(root);
+
+            // ESC closes the food page
+            scene.setOnKeyPressed(e -> {
+                if (e.getCode() == KeyCode.ESCAPE) stage.close();
+            });
+
+            stage.setScene(scene);
             stage.setTitle("Foods — " + category.getName());
+
             FoodPageController controller = loader.getController();
             controller.setCategory(category);
+
             stage.show();
         } catch (Exception e) {
             e.printStackTrace();
@@ -225,7 +249,9 @@ public class ManagementController {
         orderNotesCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                if (empty || v == null || v.isBlank()) {
+                    setText("—"); setStyle("-fx-text-fill: #6b7280;"); return;
+                }
                 setText(v); setStyle("-fx-text-fill: #e2e8f0;");
             }
         });
@@ -245,55 +271,58 @@ public class ManagementController {
             }
         });
 
-        // ── Payment Method ──
         orderPaymentCol.setCellValueFactory(data ->
                 new SimpleStringProperty(nullToEmpty(data.getValue().getPaymentMethod())));
         orderPaymentCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                if (empty || v == null || v.isBlank()) {
+                    setText("—"); setStyle("-fx-text-fill: #6b7280;"); return;
+                }
                 setText(v);
                 String color = "GCash".equalsIgnoreCase(v) ? "#0077ff" : "#16a34a";
                 setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
             }
         });
 
-        // ── GCash Reference ──
         orderGcashCol.setCellValueFactory(data ->
                 new SimpleStringProperty(nullToEmpty(data.getValue().getGcashReference())));
         orderGcashCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                if (empty || v == null || v.isBlank()) {
+                    setText("—"); setStyle("-fx-text-fill: #6b7280;"); return;
+                }
                 setText(v); setStyle("-fx-text-fill: #0077ff;");
             }
         });
 
-        // ── Amount Received ──
         orderReceivedCol.setCellValueFactory(data ->
                 new SimpleDoubleProperty(data.getValue().getAmountReceived()).asObject());
         orderReceivedCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double v, boolean empty) {
                 super.updateItem(v, empty);
-                if (empty || v == null || v == 0) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                if (empty || v == null || v == 0) {
+                    setText("—"); setStyle("-fx-text-fill: #6b7280;"); return;
+                }
                 setText(String.format("₱%.2f", v));
                 setStyle("-fx-text-fill: #e2e8f0;");
             }
         });
 
-        // ── Change ──
         orderChangeCol.setCellValueFactory(data ->
                 new SimpleDoubleProperty(data.getValue().getChangeAmount()).asObject());
         orderChangeCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double v, boolean empty) {
                 super.updateItem(v, empty);
-                if (empty || v == null || v == 0) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                if (empty || v == null || v == 0) {
+                    setText("—"); setStyle("-fx-text-fill: #6b7280;"); return;
+                }
                 setText(String.format("₱%.2f", v));
                 setStyle("-fx-text-fill: #f59e0b;");
             }
         });
 
-        // ── Actions ──
         orderActionsCol.setCellFactory(col -> new TableCell<>() {
             private final Button completeBtn = new Button("Complete");
             private final Button cancelBtn   = new Button("Cancel");
@@ -320,7 +349,8 @@ public class ManagementController {
                     order.setStatus("Completed");
                     getTableView().refresh();
                     if (!lowStock.isEmpty()) {
-                        StringBuilder warn = new StringBuilder("The following ingredients are running low:\n\n");
+                        StringBuilder warn = new StringBuilder(
+                                "The following ingredients are running low:\n\n");
                         for (String name : lowStock) warn.append("  - ").append(name).append("\n");
                         Alert a = new Alert(Alert.AlertType.WARNING);
                         a.setTitle("Low Stock Warning");
@@ -339,7 +369,8 @@ public class ManagementController {
                 deleteBtn.setOnAction(e -> {
                     Order order = getTableView().getItems().get(getIndex());
                     Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                            "Delete Order #" + order.getId() + "?", ButtonType.YES, ButtonType.NO);
+                            "Delete Order #" + order.getId() + "?",
+                            ButtonType.YES, ButtonType.NO);
                     confirm.showAndWait().ifPresent(r -> {
                         if (r == ButtonType.YES) {
                             OrderDAO.deleteOrder(order.getId());
@@ -383,7 +414,9 @@ public class ManagementController {
         });
     }
 
-    private void loadAllOrders() { orders.setAll(OrderDAO.getAllOrders()); }
+    private void loadAllOrders() {
+        orders.setAll(OrderDAO.getAllOrders());
+    }
 
     private void loadOrderDetails(Order order) {
         selectedOrderLabel.setText(
@@ -394,7 +427,8 @@ public class ManagementController {
         details.setAll(OrderDAO.getOrderDetails(order.getId()));
     }
 
-    @FXML private void handleRefresh() {
+    @FXML
+    private void handleRefresh() {
         loadAllOrders();
         details.clear();
         selectedOrderLabel.setText("Select an order above to view its items");
@@ -421,19 +455,23 @@ public class ManagementController {
         });
         rhDateCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().date));
         rhPackageCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().packageDisplay));
-        rhGuestsCol.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().totalGuests).asObject());
+        rhGuestsCol.setCellValueFactory(d ->
+                new SimpleIntegerProperty(d.getValue().totalGuests).asObject());
         rhAddressCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().address));
         rhPaymentCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().paymentMethod));
         rhPaymentCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                if (empty || v == null || v.isBlank()) {
+                    setText("—"); setStyle("-fx-text-fill: #6b7280;"); return;
+                }
                 setText(v);
                 String color = "GCash".equalsIgnoreCase(v) ? "#06b6d4" : "#a78bfa";
                 setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
             }
         });
-        rhPriceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().price).asObject());
+        rhPriceCol.setCellValueFactory(d ->
+                new SimpleDoubleProperty(d.getValue().price).asObject());
         rhPriceCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double v, boolean empty) {
                 super.updateItem(v, empty);
@@ -453,11 +491,14 @@ public class ManagementController {
                 setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
             }
         });
-        rhCompletedCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().completedDate));
+        rhCompletedCol.setCellValueFactory(d ->
+                new SimpleStringProperty(d.getValue().completedDate));
         rhCompletedCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                if (empty || v == null || v.isBlank()) {
+                    setText("—"); setStyle("-fx-text-fill: #6b7280;"); return;
+                }
                 setText(v); setStyle("-fx-text-fill: #22c55e;");
             }
         });
@@ -465,7 +506,9 @@ public class ManagementController {
         rhNotesCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
-                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                if (empty || v == null || v.isBlank()) {
+                    setText("—"); setStyle("-fx-text-fill: #6b7280;"); return;
+                }
                 setText(v); setStyle("-fx-text-fill: #e2e8f0;");
             }
         });
@@ -496,10 +539,12 @@ public class ManagementController {
 
     private void loadResHistory(String name, String date, String type) {
         resHistRows.clear();
-        StringBuilder sql = new StringBuilder("SELECT * FROM history_of_reservation WHERE 1=1");
+        StringBuilder sql = new StringBuilder(
+                "SELECT * FROM history_of_reservation WHERE 1=1");
         if (name != null && !name.isEmpty()) sql.append(" AND LOWER(name_of_client) LIKE LOWER(?)");
         if (date != null && !date.isEmpty()) sql.append(" AND completed_date = ?");
-        if (type != null && !type.isEmpty()) sql.append(" AND LOWER(type_of_reservation) = LOWER(?)");
+        if (type != null && !type.isEmpty())
+            sql.append(" AND LOWER(type_of_reservation) = LOWER(?)");
         sql.append(" ORDER BY id DESC");
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -534,7 +579,7 @@ public class ManagementController {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // RESERVATION PACKAGES ADD, DELETE and EDIT
+    // RESERVATION PACKAGES
     // ══════════════════════════════════════════════════════════════════════════
 
     private void setupPackageManagement() {
@@ -562,30 +607,28 @@ public class ManagementController {
                             "-fx-background-radius: 10;" +
                             "-fx-padding: 14 16;");
 
-            // Header row: name + price
             HBox headerRow = new HBox();
             headerRow.setAlignment(Pos.CENTER_LEFT);
 
             Label nameLabel = new Label(pkg.packageName);
-            nameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
+            nameLabel.setStyle(
+                    "-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
             HBox.setHgrow(nameLabel, Priority.ALWAYS);
 
             Label priceLabel = new Label("₱" + String.format("%,.2f", pkg.price));
-            priceLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
+            priceLabel.setStyle(
+                    "-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
             headerRow.getChildren().addAll(nameLabel, priceLabel);
 
-            // Info row: dishes + max guests
             Label infoLabel = new Label(
                     "🍽 " + (pkg.dishCount == null ? "—" : pkg.dishCount) +
                             "   👥 Up to " + pkg.maxGuests + " guests");
             infoLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
 
-            // Description
             Label descLabel = new Label(pkg.description == null ? "" : pkg.description);
             descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
             descLabel.setWrapText(true);
 
-            // Buttons row
             HBox btnRow = new HBox(8);
             btnRow.setAlignment(Pos.CENTER_RIGHT);
             btnRow.setPadding(new javafx.geometry.Insets(6, 0, 0, 0));
@@ -651,11 +694,12 @@ public class ManagementController {
         dialogStage.setResizable(false);
 
         Label title = new Label(isEdit ? "Edit Package" : "Add New Package");
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
+        title.setStyle(
+                "-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
 
-        // Package Name
         Label nameLabel = new Label("Package Name");
-        nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        nameLabel.setStyle(
+                "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
         TextField nameField = new TextField(isEdit ? existing.packageName : "");
         nameField.setPromptText("e.g. Package 7, Premium Package...");
         nameField.setPrefHeight(40);
@@ -665,10 +709,11 @@ public class ManagementController {
                         "-fx-background-radius: 8; -fx-border-color: #2d2d4e;" +
                         "-fx-border-radius: 8; -fx-padding: 8;");
 
-        // Price
         Label priceLabel = new Label("Price (₱)");
-        priceLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
-        TextField priceField = new TextField(isEdit ? String.valueOf((int) existing.price) : "");
+        priceLabel.setStyle(
+                "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField priceField = new TextField(
+                isEdit ? String.valueOf((int) existing.price) : "");
         priceField.setPromptText("e.g. 30000");
         priceField.setPrefHeight(40);
         priceField.setStyle(
@@ -676,15 +721,15 @@ public class ManagementController {
                         "-fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563;" +
                         "-fx-background-radius: 8; -fx-border-color: #2d2d4e;" +
                         "-fx-border-radius: 8; -fx-padding: 8;");
-        // Only allow numbers and decimal
         priceField.textProperty().addListener((obs, oldVal, newVal) -> {
             if (!newVal.matches("[0-9]*\\.?[0-9]*")) priceField.setText(oldVal);
         });
 
-        // Dish Count
         Label dishLabel = new Label("Dish Count (e.g. 14 dishes)");
-        dishLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
-        TextField dishField = new TextField(isEdit ? (existing.dishCount == null ? "" : existing.dishCount) : "");
+        dishLabel.setStyle(
+                "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField dishField = new TextField(
+                isEdit ? (existing.dishCount == null ? "" : existing.dishCount) : "");
         dishField.setPromptText("e.g. 14 dishes");
         dishField.setPrefHeight(40);
         dishField.setStyle(
@@ -693,10 +738,11 @@ public class ManagementController {
                         "-fx-background-radius: 8; -fx-border-color: #2d2d4e;" +
                         "-fx-border-radius: 8; -fx-padding: 8;");
 
-        // Max Guests
         Label guestsLabel = new Label("Max Guests");
-        guestsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
-        TextField guestsField = new TextField(isEdit ? String.valueOf(existing.maxGuests) : "");
+        guestsLabel.setStyle(
+                "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField guestsField = new TextField(
+                isEdit ? String.valueOf(existing.maxGuests) : "");
         guestsField.setPromptText("e.g. 300");
         guestsField.setPrefHeight(40);
         guestsField.setStyle(
@@ -708,11 +754,13 @@ public class ManagementController {
             if (!newVal.matches("[0-9]*")) guestsField.setText(oldVal);
         });
 
-        // Description
         Label descLabel = new Label("Description / Inclusions");
-        descLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
-        TextArea descArea = new TextArea(isEdit ? (existing.description == null ? "" : existing.description) : "");
-        descArea.setPromptText("e.g. Good for up to 300 guests\n• 3 Soups\n• 5 Main Dishes...");
+        descLabel.setStyle(
+                "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextArea descArea = new TextArea(
+                isEdit ? (existing.description == null ? "" : existing.description) : "");
+        descArea.setPromptText(
+                "e.g. Good for up to 300 guests\n• 3 Soups\n• 5 Main Dishes...");
         descArea.setPrefHeight(130);
         descArea.setWrapText(true);
         descArea.setStyle(
@@ -721,11 +769,10 @@ public class ManagementController {
                         "-fx-background-radius: 8; -fx-border-color: #2d2d4e;" +
                         "-fx-border-radius: 8; -fx-padding: 8;");
 
-        // Error label
         Label errorLabel = new Label("");
-        errorLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #ef4444; -fx-font-weight: bold;");
+        errorLabel.setStyle(
+                "-fx-font-size: 12px; -fx-text-fill: #ef4444; -fx-font-weight: bold;");
 
-        // Buttons
         Button confirmBtn = new Button(isEdit ? "Save Changes" : "Add Package");
         confirmBtn.setPrefHeight(42);
         confirmBtn.setStyle(
@@ -743,16 +790,15 @@ public class ManagementController {
         cancelBtn.setOnAction(e -> dialogStage.close());
 
         confirmBtn.setOnAction(e -> {
-            String name     = nameField.getText().trim();
+            String pkgName  = nameField.getText().trim();
             String priceStr = priceField.getText().trim();
             String dish     = dishField.getText().trim();
             String guestStr = guestsField.getText().trim();
             String desc     = descArea.getText().trim();
 
-            // Validate
-            if (name.isEmpty()) { errorLabel.setText("Package name is required."); return; }
-            if (priceStr.isEmpty()) { errorLabel.setText("Price is required."); return; }
-            if (guestStr.isEmpty()) { errorLabel.setText("Max guests is required."); return; }
+            if (pkgName.isEmpty())  { errorLabel.setText("Package name is required."); return; }
+            if (priceStr.isEmpty()) { errorLabel.setText("Price is required.");         return; }
+            if (guestStr.isEmpty()) { errorLabel.setText("Max guests is required.");    return; }
 
             double price;
             int maxGuests;
@@ -769,19 +815,19 @@ public class ManagementController {
                 return;
             }
 
-            // Confirm before saving
             Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
             confirm.setTitle(isEdit ? "Save Changes" : "Add Package");
             confirm.setHeaderText(null);
             confirm.setContentText(isEdit
-                    ? "Save changes to \"" + name + "\"?"
-                    : "Add \"" + name + "\" as a new package?");
+                    ? "Save changes to \"" + pkgName + "\"?"
+                    : "Add \"" + pkgName + "\" as a new package?");
 
             confirm.showAndWait().ifPresent(result -> {
                 if (result == ButtonType.OK) {
                     boolean success = isEdit
-                            ? PackageDAO.updatePackage(existing.id, name, price, dish, desc, maxGuests)
-                            : PackageDAO.addPackage(name, price, dish, desc, maxGuests);
+                            ? PackageDAO.updatePackage(
+                            existing.id, pkgName, price, dish, desc, maxGuests)
+                            : PackageDAO.addPackage(pkgName, price, dish, desc, maxGuests);
 
                     if (success) {
                         dialogStage.close();
@@ -793,6 +839,7 @@ public class ManagementController {
             });
         });
 
+        // ESC closes the package dialog
         HBox btnRow = new HBox(10, confirmBtn, cancelBtn);
         btnRow.setAlignment(Pos.CENTER_RIGHT);
 
@@ -807,7 +854,12 @@ public class ManagementController {
                 btnRow);
         layout.setStyle("-fx-padding: 24; -fx-background-color: #1a1a2e;");
 
-        dialogStage.setScene(new Scene(layout, 480, 580));
+        Scene dialogScene = new Scene(layout, 480, 580);
+        dialogScene.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ESCAPE) dialogStage.close();
+        });
+
+        dialogStage.setScene(dialogScene);
         dialogStage.showAndWait();
     }
 
