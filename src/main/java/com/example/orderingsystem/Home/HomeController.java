@@ -671,7 +671,7 @@ public class HomeController {
                             "-fx-padding: 2 5; -fx-background-radius: 4;");
 
                     Label nameLabel = new Label(name);
-                    nameLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+                    nameLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: black; ");
                     HBox.setHgrow(nameLabel, Priority.ALWAYS);
 
                     Label timeLabel = new Label(timeOnly);
@@ -682,8 +682,9 @@ public class HomeController {
                     statusLabel.setStyle("-fx-font-size: 9px; -fx-text-fill: " + statusColor + ";");
 
                     Button viewInfoBtn = new Button("Info");
-                    viewInfoBtn.setStyle("-fx-font-size: 9px; -fx-background-color: #f3f4f6;" +
-                            "-fx-background-radius: 5; -fx-cursor: hand; -fx-padding: 2 6;");
+                    viewInfoBtn.setStyle("-fx-font-size: 9px; -fx-background-color: #000000;" +
+                            "-fx-background-radius: 5; -fx-cursor: hand; -fx-padding: 2 6;" +
+                            "-fx-text-fill: white;" );
                     viewInfoBtn.setOnAction(e -> showCalendarReservationInfo(id));
 
                     entry.getChildren().addAll(typeTag, nameLabel, timeLabel, statusLabel, viewInfoBtn);
