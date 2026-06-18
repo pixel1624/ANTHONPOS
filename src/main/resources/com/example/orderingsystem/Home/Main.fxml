@@ -20,6 +20,10 @@
             <Label style="-fx-font-size: 11px; -fx-text-fill: #6b7280; -fx-background-color: #f3f4f6; -fx-background-radius: 20; -fx-padding: 4 12; -fx-font-weight: bold;" text="Reservation &amp; Order Hub" />
 
             <Button onAction="#handleRefreshOrders" style="-fx-background-color: green; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 6 16; -fx-cursor: hand;" styleClass="nav-button" text="Refresh" />
+            <Button onAction="#handleLogout"
+                    style="-fx-background-color: #ef4444; -fx-text-fill: white; -fx-font-weight: bold;
+               -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 6 16; -fx-cursor: hand;"
+                    text="Logout" />
         </HBox>
     </top>
 
@@ -66,11 +70,13 @@
 
                     <GridPane fx:id="calendarGrid" hgap="3" style="-fx-padding: 2;" vgap="3" />
 
-                    <HBox alignment="CENTER_LEFT" spacing="12" style="-fx-padding: 2 0 0 2;">
-                        <Label style="-fx-text-fill: black; -fx-font-size: 10px;" text="■" />
-                        <Label style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;" text="Today + Reservation" />
-                        <Label style="-fx-text-fill: gray; -fx-font-size: 10px;" text="■" />
-                        <Label style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;" text="Has Reservation" />
+                    <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 2 0 0 2;">
+                        <Label style="-fx-text-fill: #22c55e; -fx-font-size: 11px;" text="■" />
+                        <Label style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;" text="Food" />
+                        <Label style="-fx-text-fill: #ef4444; -fx-font-size: 11px;" text="■" />
+                        <Label style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;" text="Event" />
+                        <Label style="-fx-text-fill: black; -fx-font-size: 11px;" text="■" />
+                        <Label style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;" text="Today" />
                     </HBox>
 
                     <Separator />
