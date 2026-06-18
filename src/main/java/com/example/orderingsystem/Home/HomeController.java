@@ -17,6 +17,8 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.scene.control.CheckBox;
+import javafx.scene.layout.VBox;
 
 import java.net.URL;
 import java.sql.*;
@@ -646,35 +648,69 @@ public class HomeController {
 
         layout.getChildren().addAll(header, dateLabel, addrLabel, new Separator(), totalLine);
 
-        if (r.customOrder != null && !r.customOrder.isBlank()) {
-            Label itemsHeader = new Label("Order Items:");
-            itemsHeader.setStyle("-fx-font-weight: bold; -fx-font-size: 12; -fx-padding: 6 0 2 0;");
-            layout.getChildren().add(itemsHeader);
-            for (String item : r.customOrder.split("\n")) {
-                Label il = new Label(item.trim());
-                il.setStyle("-fx-font-size: 12; -fx-font-family: monospace;");
-                layout.getChildren().add(il);
-            }
-        } else {
-            layout.getChildren().add(new Label("No custom order details recorded."));
-        }
+        // Button to toggle ingredients list
+        Button toggleIngredientsBtn = new Button("Show Ingredients");
+        toggleIngredientsBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-background-radius: 8; -fx-font-size: 12; -fx-padding: 6 12;");
+        VBox ingredientsBox = new VBox(4);
+        ingredientsBox.setVisible(false);
+        ingredientsBox.setManaged(false);
 
-        if (r.notes != null && !r.notes.isBlank()) {
-            layout.getChildren().add(new Separator());
-            Label nl = new Label("📝  Notes: " + r.notes);
-            nl.setStyle("-fx-font-size: 12; -fx-text-fill: #6b7280; -fx-font-style: italic;");
-            nl.setWrapText(true);
-            layout.getChildren().add(nl);
-        }
+        toggleIngredientsBtn.setOnAction(e -> {
+            if (ingredientsBox.isVisible()) {
+                // Hide the list
+                ingredientsBox.setVisible(false);
+                ingredientsBox.setManaged(false);
+                toggleIngredientsBtn.setText("Show Ingredients");
+            } else {
+                // Show and load ingredients if empty
+                if (ingredientsBox.getChildren().isEmpty()) {
+                    loadIngredients(r.id, ingredientsBox);
+                }
+                ingredientsBox.setVisible(true);
+                ingredientsBox.setManaged(true);
+                toggleIngredientsBtn.setText("Hide Ingredients");
+            }
+        });
+
+        layout.getChildren().addAll(toggleIngredientsBtn, ingredientsBox);
 
         Button closeBtn = new Button("Close");
         closeBtn.setOnAction(e -> stage.close());
-        layout.getChildren().addAll(new Separator(), closeBtn);
+        closeBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+        layout.getChildren().add(closeBtn);
 
-        ScrollPane scroll = new ScrollPane(layout);
-        scroll.setFitToWidth(true);
-        stage.setScene(new Scene(scroll, 420, 380));
-        stage.showAndWait();
+        Scene scene = new Scene(new ScrollPane(layout), 420, 500);
+        stage.setScene(scene);
+        stage.show();
+
+    }
+
+    // Helper method to load ingredients from the database
+    private void loadIngredients(int foodId, VBox container) {
+        // Clear previous items
+        container.getChildren().clear();
+
+        String sql = "SELECT name, quantity FROM food_ingredients WHERE food_id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, foodId);
+            ResultSet rs = pstmt.executeQuery();
+
+            while (rs.next()) {
+                String ingName = rs.getString("name");
+                String qty = rs.getString("quantity");
+                CheckBox cb = new CheckBox(ingName + " (" + qty + ")");
+                cb.setStyle("-fx-font-size: 12px; -fx-padding: 2 5;");
+                container.getChildren().add(cb);
+            }
+        } catch (SQLException e) {
+            // Handle exception
+            e.printStackTrace();
+            Label errorLabel = new Label("Failed to load ingredients");
+            errorLabel.setStyle("-fx-text-fill: red; -fx-font-size: 12;");
+            container.getChildren().add(errorLabel);
+        }
     }
 
     private void showOrderItemsWindow(Order o) {
@@ -1018,6 +1054,7 @@ public class HomeController {
         cancelBtn.setStyle("-fx-background-color: #ef4444; -fx-text-fill: white; -fx-font-weight: bold;" +
                 "-fx-font-size: 12px; -fx-padding: 7 14; -fx-background-radius: 8; -fx-cursor: hand;");
 
+
         if ("Completed".equals(r.status) || "Cancelled".equals(r.status)) {
             doneBtn.setDisable(true); cancelBtn.setDisable(true);
         }
@@ -1061,6 +1098,36 @@ public class HomeController {
         row.getChildren().addAll(lbl, control);
         return row;
     }
+
+    private void showIngredientWindow(Reservation r) {
+        Stage ingStage = new Stage();
+        ingStage.setTitle("Ingredients: " + r.name);
+        ingStage.initModality(Modality.APPLICATION_MODAL);
+
+        VBox checklistContainer = new VBox(10);
+        checklistContainer.setPadding(new Insets(15));
+        checklistContainer.setStyle("-fx-background-color: white;");
+
+        // Call your existing helper method to fill the container
+        populateIngredientChecklist(r.orderPackage, checklistContainer);
+
+        ScrollPane scrollPane = new ScrollPane(checklistContainer);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setPrefHeight(300);
+
+        Button closeBtn = new Button("Close");
+        closeBtn.setStyle("-fx-padding: 5 15; -fx-cursor: hand;");
+        closeBtn.setOnAction(e -> ingStage.close());
+
+        VBox layout = new VBox(15, new Label("Prep List for " + r.name), scrollPane, closeBtn);
+        layout.setPadding(new Insets(20));
+        layout.setAlignment(Pos.CENTER);
+
+        ingStage.setScene(new Scene(layout, 300, 450));
+        ingStage.show();
+    }
+
+
 
     // ═══════════════════════════════════════════════════════════════
     // Calendar — date-type map (Food=green, Event=red, Both=striped)
@@ -1561,13 +1628,27 @@ public class HomeController {
                         "Balance     : " + (r.balance <= 0 ? "None" : "₱" + String.format("%,.2f", r.balance));
         Label infoLabel = new Label(info);
         infoLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 13; -fx-padding: 20;");
+
+        // Create the "View Ingredients" button
+        Button viewIngredientsBtn = new Button("View Ingredients");
+        viewIngredientsBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 8; -fx-padding: 6 12; -fx-cursor: hand;");
+        // Set action to open the ingredients window
+        viewIngredientsBtn.setOnAction(e -> showIngredientWindow(r));
+
+        // Create the "Close" button
         Button closeBtn = new Button("Close");
         closeBtn.setOnAction(e -> infoStage.close());
-        VBox layout = new VBox(15, infoLabel, closeBtn);
-        layout.setStyle("-fx-padding: 20; -fx-alignment: center;");
-        infoStage.setScene(new Scene(layout));
-        infoStage.sizeToScene();
-        infoStage.setResizable(false);
+        closeBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+
+        // Arrange buttons in an HBox
+        HBox buttonBox = new HBox(10, viewIngredientsBtn, closeBtn);
+        buttonBox.setAlignment(Pos.CENTER);
+
+        // Create the layout VBox
+        VBox layout = new VBox(15, infoLabel, buttonBox);
+        layout.setStyle("-fx-padding: 20;");
+
+        infoStage.setScene(new Scene(layout, 420, 430));
         infoStage.showAndWait();
     }
 
@@ -1625,6 +1706,43 @@ public class HomeController {
     // ═══════════════════════════════════════════════════════════════
     // Reservation data class
     // ═══════════════════════════════════════════════════════════════
+    private void populateIngredientChecklist(int foodId, VBox checklistContainer) {
+        checklistContainer.getChildren().clear();
+
+        String sql = "SELECT name, quantity FROM food_ingredients WHERE food_id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setInt(1, foodId);
+            ResultSet rs = pstmt.executeQuery();
+
+            while (rs.next()) {
+                String name = rs.getString("name");
+                String qty = rs.getString("quantity");
+
+                // 2. Create the CheckBox dynamically
+                CheckBox cb = new CheckBox(name + " (" + qty + ")");
+                cb.setStyle("-fx-font-size: 13px; -fx-padding: 5px;");
+
+                // 3. Add to the VBox
+                checklistContainer.getChildren().add(cb);
+            }
+        } catch (SQLException e) {
+            showError("Failed to load ingredients: " + e.getMessage());
+        }
+    }
+
+    private void showError(String message) {
+        javafx.application.Platform.runLater(() -> {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Error");
+            alert.setHeaderText(null);
+            alert.setContentText(message);
+            alert.showAndWait();
+        });
+    }
+
 
     public static class Reservation {
         int    id;
