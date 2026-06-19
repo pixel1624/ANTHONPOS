@@ -4,7 +4,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<BorderPane prefHeight="700" prefWidth="1100" stylesheets="@Order.css" style="-fx-background-color: #f4f6fb;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Order.OrderController">
+<BorderPane prefHeight="700" prefWidth="1100" style="-fx-background-color: #616161;" stylesheets="@Order.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Order.OrderController">
 
     <!-- TOP BAR -->
     <top>
@@ -17,80 +17,102 @@
     </top>
 
     <center>
-        <HBox spacing="0" BorderPane.alignment="CENTER">
+        <HBox spacing="0" style="-fx-background-color: #616161;" BorderPane.alignment="CENTER">
 
             <!-- LEFT: Category Panel -->
-            <VBox maxWidth="210" minWidth="210" spacing="10" style="-fx-background-color: #616161; -fx-border-color: #616161; -fx-border-width: 0 1 0 0;">
+            <VBox maxWidth="320.0" minWidth="210" prefHeight="638.0" prefWidth="320.0" spacing="10" style="-fx-background-color: white; -fx-border-color: #616161; -fx-border-width: 15 15 15 15;">
                 <padding><Insets bottom="16" left="12" right="12" top="16" /></padding>
-                <Label alignment="CENTER" prefHeight="25.0" prefWidth="185.0" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;" text="Categories" />
+
+                <Label alignment="CENTER" contentDisplay="CENTER" prefHeight="25.0" prefWidth="200.0" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: black;" text="Categories" textAlignment="CENTER" textFill="WHITE" />
+
                 <Separator />
-                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefHeight="557.0" prefWidth="185.0" style="-fx-background-color: #E7E7E7; -fx-padding: 0; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" vbarPolicy="AS_NEEDED">
-                    <VBox fx:id="categoryContainer" spacing="6" />
+
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" style="-fx-background-color: white; -fx-background-radius: 12; -fx-border-color: white; -fx-padding: 2; -fx-border-radius: 12;" vbarPolicy="AS_NEEDED">
+                    <VBox fx:id="categoryContainer" spacing="10" fillWidth="true" style="-fx-background-color: white; -fx-border-color: white;" />
                 </ScrollPane>
             </VBox>
 
             <!-- MIDDLE: Food Items Panel -->
-            <VBox spacing="10" style="-fx-background-color: #616161;" HBox.hgrow="ALWAYS">
-                <padding><Insets bottom="16" left="16" right="16" top="16" /></padding>
-                <HBox alignment="CENTER_LEFT" spacing="10">
-                    <Label style="-fx-text-fill: white; -fx-font-size: 14px;" text="Menu /" />
-                    <Label fx:id="selectedCategoryLabel" style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: white;" text="Select a Category" />
+            <VBox prefHeight="636.0"
+                  prefWidth="537.0"
+                  spacing="10"
+                  style="-fx-background-color: white;
+                            -fx-background-radius: 16;
+                            -fx-border-radius: 16;
+                            -fx-border-color: #d1d5db;
+                            -fx-border-width: 2 2 2 2;" HBox.hgrow="ALWAYS">
+                <padding>
+                    <Insets bottom="16" left="16" right="16" top="16" />
+                </padding>
+
+                <HBox alignment="CENTER_LEFT" spacing="10" style="-fx-border-color: white;">
+                    <Label style="-fx-text-fill: black; -fx-font-size: 14px;" text="Menu /" />
+
+                    <Label fx:id="selectedCategoryLabel" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: black;" text="Select a Category" />
                 </HBox>
+
                 <Separator />
-                <StackPane VBox.vgrow="ALWAYS">
-                    <Label fx:id="noFoodLabel" style="-fx-text-fill: #6b7280; -fx-font-size: 14px;" text="Please select a category to view items." visible="true" />
-                    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" style="-fx-background-color: #E7E7E7; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" vbarPolicy="AS_NEEDED">
-                        <FlowPane fx:id="foodItemsPane" hgap="16" style="-fx-background-color: transparent;" vgap="16" visible="false">
-                            <padding><Insets bottom="6" left="6" right="6" top="6" /></padding>
+
+                <StackPane style="-fx-background-color: white; -fx-background-radius: 15; -fx-border-radius: 15;" VBox.vgrow="ALWAYS">
+
+                    <Label fx:id="noFoodLabel" style="-fx-text-fill: black; -fx-font-size: 14px;" text="Please select a category to view items." visible="true" />
+
+                    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefHeight="555.0" prefWidth="582.0" style="-fx-background-color: white; -fx-border-color: white;" vbarPolicy="AS_NEEDED">
+
+                        <FlowPane fx:id="foodItemsPane" hgap="20" style="-fx-background-color: white; -fx-padding:15;" vgap="20" visible="false">
+                            <padding>
+                                <Insets bottom="6" left="6" right="6" top="6" />
+                            </padding>
                         </FlowPane>
+
                     </ScrollPane>
                 </StackPane>
             </VBox>
 
             <!-- RIGHT: Cart Panel -->
-            <VBox maxWidth="420" minWidth="380" spacing="8" style="-fx-background-color: #616161; -fx-border-color: #616161; -fx-border-width: 0 0 0 1;">
+            <VBox maxWidth="420" minWidth="380" spacing="8" style="-fx-background-color: white; -fx-border-color: #616161; -fx-border-width: 14 14 14 14;">
                 <padding><Insets bottom="16" left="16" right="16" top="16" /></padding>
 
-                <Label style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;" text="Your Cart" />
+                <Label style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: black;" text="Your Cart" />
 
                 <!-- CUSTOMER NAME -->
                 <HBox alignment="CENTER_LEFT" spacing="8">
-                    <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: white;" text="Customer:" />
+                    <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;" text="Customer:" />
                     <TextField fx:id="customerNameField" promptText="Enter customer name…" style="-fx-background-radius: 8; -fx-border-color: #e5e7eb; -fx-border-radius: 8; -fx-padding: 6 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8); -fx-font-size: 13px;" HBox.hgrow="ALWAYS" />
                 </HBox>
 
                 <!-- ORDER NOTES -->
-                <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: white;" text="Order Notes:" />
+                <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;" text="Order Notes:" />
                 <TextArea fx:id="orderNotesField" prefRowCount="2" promptText="e.g. less ice, no onions, extra spicy…" style="-fx-background-radius: 8; -fx-border-color: #e5e7eb; -fx-border-radius: 8; -fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" wrapText="true" />
 
                 <Separator style="-fx-background-color: black;" />
 
                 <!-- PAYMENT METHOD -->
-                <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: white;" text="Payment Method:" />
+                <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;" text="Payment Method:" />
 
                 <HBox alignment="CENTER_LEFT" spacing="16">
-                    <RadioButton fx:id="cashRadio" selected="true" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: white; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" text="💵 Cash">
+                    <RadioButton fx:id="cashRadio" selected="true" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" text="💵 Cash">
                         <toggleGroup><ToggleGroup fx:id="paymentToggleGroup" /></toggleGroup>
                     </RadioButton>
-                    <RadioButton fx:id="gcashRadio" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: white; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" text="📱 GCash" toggleGroup="$paymentToggleGroup" />
+                    <RadioButton fx:id="gcashRadio" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" text="📱 GCash" toggleGroup="$paymentToggleGroup" />
                 </HBox>
 
                 <!-- CASH PAYMENT BOX -->
                 <VBox fx:id="cashPaymentBox" spacing="6" style="-fx-background-color: #f9fafb; -fx-background-radius: 8; -fx-border-color: #e5e7eb; -fx-border-radius: 8; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);">
                     <HBox alignment="CENTER_LEFT" spacing="8">
-                        <Label style="-fx-font-size: 13px; -fx-text-fill: #374151; -fx-min-width: 130;" text="Amount Received:" />
+                        <Label style="-fx-font-size: 13px; -fx-text-fill: black; -fx-min-width: 130;" text="Amount Received:" />
                         <TextField fx:id="amountReceivedField" promptText="0.00" style="-fx-background-radius: 6; -fx-border-color: #e5e7eb; -fx-border-radius: 6; -fx-padding: 6 10; -fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" HBox.hgrow="ALWAYS" />
                     </HBox>
-                    <Label fx:id="changeLabel" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Change:  ₱0.00" />
+                    <Label fx:id="changeLabel" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;" text="Change:  ₱0.00" />
                 </VBox>
 
                 <!-- GCASH PAYMENT BOX -->
                 <VBox fx:id="gcashPaymentBox" managed="false" spacing="6" style="-fx-background-color: #eff6ff; -fx-background-radius: 8;                              -fx-border-color: #bfdbfe; -fx-border-radius: 8; -fx-padding: 10;" visible="false">
                     <HBox alignment="CENTER_LEFT" spacing="8">
-                        <Label style="-fx-font-size: 13px; -fx-text-fill: #1d4ed8; -fx-min-width: 130;" text="GCash Ref #:" />
+                        <Label style="-fx-font-size: 13px; -fx-text-fill: black; -fx-min-width: 130;" text="GCash Ref #:" />
                         <TextField fx:id="gcashReferenceField" promptText="e.g. 1234567890" style="-fx-background-radius: 6; -fx-border-color: #bfdbfe;                                           -fx-border-radius: 6; -fx-padding: 6 10; -fx-font-size: 13px;" HBox.hgrow="ALWAYS" />
                     </HBox>
-                    <Label style="-fx-font-size: 11px; -fx-text-fill: #3b82f6;" text="📱 Enter the 13-digit GCash reference number" />
+                    <Label style="-fx-font-size: 11px; -fx-text-fill: black;" text="📱 Enter the 13-digit GCash reference number" />
                 </VBox>
 
                 <Separator style="-fx-background-color: black;" />
@@ -112,7 +134,7 @@
 
                 <!-- TOTAL -->
                 <HBox alignment="CENTER_RIGHT">
-                    <Label fx:id="totalLabel" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white;" text="Total:  ₱0.00" />
+                    <Label fx:id="totalLabel" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: black;" text="Total:  ₱0.00" />
                 </HBox>
 
                 <Separator style="-fx-background-color: black;" />

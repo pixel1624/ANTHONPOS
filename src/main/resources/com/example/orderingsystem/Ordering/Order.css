@@ -1,15 +1,31 @@
-.nav-button {
-    -fx-background-color: #f3f4f6;
-    -fx-text-fill: #FFFFFF;
+/* place cart */
+.nav-button-place {
+    -fx-background-color: #FF6666;
+    -fx-text-fill: #000000;
     -fx-font-size: 13px;
     -fx-background-radius: 10;
     -fx-cursor: hand;
     -fx-font-weight: bold;
 }
 
-.nav-button:hover {
-    -fx-background-color: white;
-    -fx-effect: dropshadow(gaussian, #FFFFFF, 10, 0.8, 0, 0);
+.nav-button-place:hover {
+    -fx-background-color: #FF6666;
+    -fx-effect: dropshadow(gaussian, #FF6666, 10, 0.8, 0, 0);
+}
+
+/* clear cart */
+.nav-button-clear {
+    -fx-background-color: #00A305;
+    -fx-text-fill: #000000;
+    -fx-font-size: 13px;
+    -fx-background-radius: 10;
+    -fx-cursor: hand;
+    -fx-font-weight: bold;
+}
+
+.nav-button-clear:hover {
+    -fx-background-color: #00A305;
+    -fx-effect: dropshadow(gaussian, #00A305, 10, 0.8, 0, 0);
 }
 
 /* styleClass="nav-button" */

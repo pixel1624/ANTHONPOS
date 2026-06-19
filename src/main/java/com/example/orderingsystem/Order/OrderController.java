@@ -156,21 +156,44 @@ public class OrderController {
 
     private Button createCategoryButton(Category c) {
         Button btn = new Button(c.getName());
-        btn.setPrefWidth(180);
-        btn.setPrefHeight(45);
-        String idle   =
-                "-fx-background-color:#ffffff;-fx-border-color:#e0e0e0;" +
-                        "-fx-border-radius:8;-fx-background-radius:8;" +
-                        "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#333333;";
-        String hover  =
-                "-fx-background-color:#f0f4ff;-fx-border-color:#4a6cf7;" +
-                        "-fx-border-radius:8;-fx-background-radius:8;" +
-                        "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#4a6cf7;";
+        btn.setMaxWidth(Double.MAX_VALUE);
+        btn.setPrefHeight(55);
+
+        String idle =
+                "-fx-background-color:#000000;" +
+                        "-fx-border-color:#000000;" +
+                        "-fx-border-width:2;" +
+                        "-fx-border-radius:14;" +
+                        "-fx-background-radius:14;" +
+                        "-fx-font-size:14px;" +
+                        "-fx-font-weight:bold;" +
+                        "-fx-cursor:hand;" +
+                        "-fx-text-fill:white;";
+
+        String hover =
+                "-fx-background-color:#111111;" +
+                        "-fx-border-color:#000000;" +
+                        "-fx-border-width:2;" +
+                        "-fx-border-radius:14;" +
+                        "-fx-background-radius:14;" +
+                        "-fx-font-size:14px;" +
+                        "-fx-font-weight:bold;" +
+                        "-fx-cursor:hand;" +
+                        "-fx-text-fill:white;" +
+                        "-fx-effect:dropshadow(gaussian,#000000,20,0.6,0,0);";
+
         String active =
-                "-fx-background-color:#4a6cf7;-fx-border-color:#4a6cf7;" +
-                        "-fx-border-radius:8;-fx-background-radius:8;" +
-                        "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:white;" +
-                        "-fx-font-weight:bold;";
+                "-fx-background-color:#000000;" +
+                        "-fx-border-color:#000000;" +
+                        "-fx-border-width:2;" +
+                        "-fx-border-radius:14;" +
+                        "-fx-background-radius:14;" +
+                        "-fx-font-size:14px;" +
+                        "-fx-font-weight:bold;" +
+                        "-fx-cursor:hand;" +
+                        "-fx-text-fill:white;" +
+                        "-fx-effect:dropshadow(gaussian,#000000,25,0.8,0,0);";
+
         btn.setStyle(idle);
         btn.setOnMouseEntered(e -> {
             if (currentCategory == null || currentCategory.getId() != c.getId())
@@ -191,9 +214,9 @@ public class OrderController {
 
     private void resetAllCategoryButtons() {
         String idle =
-                "-fx-background-color:#ffffff;-fx-border-color:#e0e0e0;" +
+                "-fx-background-color:#000000;-fx-border-color:#000000;" +
                         "-fx-border-radius:8;-fx-background-radius:8;" +
-                        "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:#333333;";
+                        "-fx-font-size:14px;-fx-cursor:hand;-fx-text-fill:white;";
         categoryContainer.getChildren().forEach(node -> {
             if (node instanceof Button b) b.setStyle(idle);
         });
@@ -216,37 +239,51 @@ public class OrderController {
 
     private VBox createFoodCard(MenuItem item) {
         VBox card = new VBox(8);
-        card.setPrefWidth(150);
-        card.setPrefHeight(130);
+        card.setPrefWidth(180);
+        card.setPrefHeight(180);
         card.setAlignment(Pos.CENTER);
         card.setPadding(new Insets(12));
-        String idle  =
-                "-fx-background-color:#ffffff;-fx-border-color:#e8e8e8;" +
-                        "-fx-border-radius:12;-fx-background-radius:12;" +
-                        "-fx-effect:dropshadow(gaussian,rgba(0,0,0,0.08),6,0,0,2);" +
+
+        String idle =
+                "-fx-background-color:#000000;" +
+                        "-fx-border-color:#111111;" +
+                        "-fx-border-width:2;" +
+                        "-fx-border-radius:16;" +
+                        "-fx-background-radius:16;" +
+                        "-fx-effect:dropshadow(gaussian,rgba(0,0,0,0.25),10,0,0,3);" +
                         "-fx-cursor:hand;";
+
         String hover =
-                "-fx-background-color:#f5f7ff;-fx-border-color:#4a6cf7;" +
-                        "-fx-border-radius:12;-fx-background-radius:12;" +
-                        "-fx-effect:dropshadow(gaussian,rgba(74,108,247,0.2),10,0,0,3);" +
-                        "-fx-cursor:hand;";
+                "-fx-background-color:#111111;" +
+                        "-fx-border-color:#000000;" +
+                        "-fx-border-width:2;" +
+                        "-fx-border-radius:16;" +
+                        "-fx-background-radius:16;" +
+                        "-fx-effect:dropshadow(gaussian,#000000,20,0.7,0,0);" +
+                        "-fx-cursor:hand;" +
+                        "-fx-translate-y:-4;";
+
         card.setStyle(idle);
 
         Label nameLabel = new Label(item.getName());
         nameLabel.setFont(Font.font("System", FontWeight.BOLD, 14));
-        nameLabel.setTextFill(Color.web("#222222"));
+        nameLabel.setTextFill(Color.WHITE);
         nameLabel.setWrapText(true);
         nameLabel.setAlignment(Pos.CENTER);
 
         Label priceLabel = new Label(String.format("₱%.2f", item.getSellingPrice()));
         priceLabel.setFont(Font.font("System", 13));
-        priceLabel.setTextFill(Color.web("#4a6cf7"));
+        priceLabel.setTextFill(Color.WHITE);
 
         Button addBtn = new Button("+ Add to Cart");
         addBtn.setStyle(
-                "-fx-background-color:#4a6cf7;-fx-text-fill:white;" +
-                        "-fx-font-size:12px;-fx-background-radius:6;" +
-                        "-fx-cursor:hand;-fx-padding:5 10;");
+                "-fx-background-color:white;" +
+                        "-fx-text-fill:black;" +
+                        "-fx-font-size:12px;" +
+                        "-fx-font-weight:bold;" +
+                        "-fx-background-radius:8;" +
+                        "-fx-cursor:hand;" +
+                        "-fx-padding:6 12;");
         addBtn.setOnAction(e -> addToCart(item));
 
         card.setOnMouseEntered(e -> card.setStyle(hover));
@@ -597,7 +634,7 @@ public class OrderController {
         }
         sb.append(line)
                 .append("      Thank you for dining!     \n")
-                .append("       Please come again :)     \n")
+                .append("       Please come again 🙂     \n")
                 .append(line);
         return sb.toString();
     }
