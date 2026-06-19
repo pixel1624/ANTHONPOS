@@ -1,13 +1,29 @@
-.nav-button {
-    -fx-background-color: #f3f4f6;
-    -fx-text-fill: #FFFFFF;
+/* logout refresh */
+.nav-button-refresh {
+    -fx-background-color: #B8FFB8;
+    -fx-text-fill: #B8FFB8;
     -fx-font-size: 13px;
     -fx-background-radius: 10;
     -fx-cursor: hand;
     -fx-font-weight: bold;
 }
 
-.nav-button:hover {
-    -fx-background-color: white;
-    -fx-effect: dropshadow(gaussian, #FFFFFF, 10, 0.8, 0, 0);
+.nav-button-refresh:hover {
+    -fx-background-color: #B8FFB8;
+    -fx-effect: dropshadow(gaussian, #B8FFB8, 5, 0.8, 0, 0);
+}
+
+/* logout button */
+.nav-button-logout {
+    -fx-background-color: #FF8C8C;
+    -fx-text-fill: #FF8C8C;
+    -fx-font-size: 13px;
+    -fx-background-radius: 10;
+    -fx-cursor: hand;
+    -fx-font-weight: bold;
+}
+
+.nav-button-logout:hover {
+    -fx-background-color: #FF8C8C;
+    -fx-effect: dropshadow(gaussian, #FF8C8C, 5, 0.8, 0, 0);
 }

@@ -1,0 +1,15 @@
+.nav-button {
+    -fx-background-color: #f3f4f6;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 13px;
+    -fx-background-radius: 10;
+    -fx-cursor: hand;
+    -fx-font-weight: bold;
+}
+
+.nav-button:hover {
+    -fx-background-color: white;
+    -fx-effect: dropshadow(gaussian, #FFFFFF, 10, 0.8, 0, 0);
+}
+
+/* styleClass="nav-button" */

@@ -4,7 +4,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<BorderPane prefHeight="676.0" prefWidth="1123.0" style="-fx-background-color: #f0f2f8;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Home.HomeController">
+<BorderPane prefHeight="676.0" prefWidth="1123.0" style="-fx-background-color: #f0f2f8;" stylesheets="@Main.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Home.HomeController">
 
     <!-- HEADER -->
     <top>
@@ -19,22 +19,22 @@
 
             <Label style="-fx-font-size: 11px; -fx-text-fill: #6b7280; -fx-background-color: #f3f4f6; -fx-background-radius: 20; -fx-padding: 4 12; -fx-font-weight: bold;" text="Reservation &amp; Order Hub" />
 
-            <Button onAction="#handleRefreshOrders" style="-fx-background-color: green; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 6 16; -fx-cursor: hand;" styleClass="nav-button" text="Refresh" />
-            <Button onAction="#handleLogout" style="-fx-background-color: #ef4444; -fx-text-fill: white; -fx-font-weight: bold;                -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 6 16; -fx-cursor: hand;" text="Logout" />
+            <Button onAction="#handleRefreshOrders" style="-fx-background-color: green; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 6 16; -fx-cursor: hand;" styleClass="nav-button-refresh" text="Refresh" />
+            <Button onAction="#handleLogout" style="-fx-background-color: #ef4444; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 6 16; -fx-cursor: hand;" styleClass="nav-button-logout" text="Logout" />
         </HBox>
     </top>
 
     <!-- CENTER -->
     <center>
-        <HBox spacing="14" style="-fx-padding: 16; -fx-background-color: #616161;">
+        <HBox prefHeight="617.0" prefWidth="700.0" spacing="14" style="-fx-padding: 16; -fx-background-color: #616161;">
 
             <!-- LEFT COLUMN -->
-            <VBox prefWidth="291.0" spacing="14">
+            <VBox prefHeight="585.0" prefWidth="350.0" spacing="14">
 
                 <!-- STAT CARDS -->
                 <HBox spacing="12">
 
-                    <VBox prefHeight="82.0" prefWidth="155.0" spacing="4" style="-fx-background-color: #ffffff; -fx-padding: 16 20; -fx-background-radius: 12; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 12; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);">
+                    <VBox prefHeight="82.0" prefWidth="162.0" spacing="4" style="-fx-background-color: #ffffff; -fx-padding: 16 20; -fx-background-radius: 12; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 12; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);">
                         <HBox alignment="CENTER_LEFT" prefHeight="48.0" prefWidth="102.0" spacing="8">
                             <VBox alignment="TOP_CENTER" prefWidth="102.0">
                                 <Label style="-fx-font-size: 11px; -fx-text-fill: #6b7280; -fx-font-weight: bold;" text="Orders Today" />
@@ -43,7 +43,7 @@
                         </HBox>
                     </VBox>
 
-                    <VBox prefHeight="82.0" prefWidth="155.0" spacing="4" style="-fx-background-color: #ffffff; -fx-padding: 16 20; -fx-background-radius: 12; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 12; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);">
+                    <VBox prefHeight="82.0" prefWidth="162.0" spacing="4" style="-fx-background-color: #ffffff; -fx-padding: 16 20; -fx-background-radius: 12; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 12; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);">
                         <HBox alignment="CENTER_LEFT" spacing="8">
                             <VBox alignment="TOP_CENTER" prefHeight="47.0" prefWidth="121.0">
                                 <Label contentDisplay="CENTER" style="-fx-font-size: 10; -fx-text-fill: #6b7280; -fx-font-weight: bold;" text="Active Reservations" textAlignment="CENTER" />
@@ -55,9 +55,9 @@
                 </HBox>
 
                 <!-- CALENDAR -->
-                <VBox prefHeight="489.0" prefWidth="291.0" spacing="10" style="-fx-background-color: #ffffff; -fx-padding: 16; -fx-background-radius: 14; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" VBox.vgrow="ALWAYS">
+                <VBox prefHeight="489.0" prefWidth="340.0" spacing="10" style="-fx-background-color: #ffffff; -fx-padding: 16; -fx-background-radius: 14; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" VBox.vgrow="ALWAYS">
 
-                    <HBox alignment="CENTER" spacing="0" style="-fx-background-color: black; -fx-background-radius: 8; -fx-padding: 4 6;">
+                    <HBox alignment="CENTER" prefHeight="33.0" prefWidth="300.0" spacing="0" style="-fx-background-color: black; -fx-background-radius: 8; -fx-padding: 4 6;">
                         <Button onAction="#handlePrevMonth" style="-fx-background-color: transparent; -fx-font-size: 12px; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 4 10;" text="◀" />
 
                         <Label fx:id="monthYearLabel" alignment="CENTER" maxWidth="Infinity" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: white;" text="Month Year" HBox.hgrow="ALWAYS" />
@@ -65,14 +65,14 @@
                         <Button onAction="#handleNextMonth" style="-fx-background-color: transparent; -fx-font-size: 12px; -fx-text-fill: white; -fx-cursor: hand; -fx-padding: 4 10;" text="▶" />
                     </HBox>
 
-                    <GridPane fx:id="calendarGrid" hgap="3" style="-fx-padding: 2;" vgap="3" />
+                    <GridPane fx:id="calendarGrid" alignment="CENTER" hgap="3" prefHeight="0.0" prefWidth="285.0" style="-fx-padding: 2;" vgap="3" />
 
                     <Separator />
 
-                    <Label fx:id="selectedDateLabel" style="-fx-font-size: 11px; -fx-text-fill: #6b7280; -fx-font-style: italic;" text="Click a highlighted date to view reservations" wrapText="true" />
+                    <Label fx:id="selectedDateLabel" prefHeight="16.0" prefWidth="285.0" style="-fx-font-size: 11px; -fx-text-fill: #6b7280; -fx-font-style: italic;" text="Click a highlighted date to view reservations" wrapText="true" />
 
                     <ScrollPane fitToWidth="true" prefHeight="299.0" prefWidth="257.0" style="-fx-background-color: transparent;                                    -fx-background: transparent;                                    -fx-border-color: transparent;" VBox.vgrow="ALWAYS">
-                        <VBox fx:id="calendarReservationList" prefHeight="288.0" prefWidth="240.0" spacing="5" />
+                        <VBox fx:id="calendarReservationList" prefHeight="358.0" prefWidth="324.0" spacing="5" />
                     </ScrollPane>
 
                 </VBox>
@@ -80,7 +80,7 @@
             </VBox>
 
             <!-- ORDER MONITOR -->
-            <VBox prefHeight="580.0" prefWidth="417.0" spacing="10" style="-fx-background-color: #ffffff; -fx-padding: 16; -fx-background-radius: 14; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" HBox.hgrow="ALWAYS">
+            <VBox prefHeight="585.0" prefWidth="382.0" spacing="10" style="-fx-background-color: #ffffff; -fx-padding: 16; -fx-background-radius: 14; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" HBox.hgrow="ALWAYS">
 
                 <HBox alignment="CENTER_LEFT" prefHeight="35.0" prefWidth="383.0" spacing="10" style="-fx-background-color: black; -fx-background-radius: 8; -fx-padding: 4 6;">
 
@@ -104,7 +104,7 @@
 
     <!-- RIGHT PANEL — Reservation Monitor only, no history button -->
     <right>
-        <VBox prefHeight="617.0" prefWidth="369.0" spacing="10" style="-fx-background-color: #ffffff; -fx-padding: 16; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 0 1; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);">
+        <VBox prefHeight="617.0" prefWidth="408.0" spacing="10" style="-fx-background-color: #ffffff; -fx-padding: 16; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 0 1; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);">
 
             <HBox alignment="TOP_CENTER" spacing="8" style="-fx-background-color: black; -fx-background-radius: 8; -fx-padding: 4 6;">
                 <Label style="-fx-font-size: 16px; -fx-text-fill: white;" text="📋" />
