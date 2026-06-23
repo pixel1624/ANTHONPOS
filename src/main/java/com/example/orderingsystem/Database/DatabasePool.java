@@ -97,6 +97,7 @@ public class DatabasePool {
         config.setJdbcUrl(url);
         config.setUsername(user);
         config.setPassword(password);
+        config.addDataSourceProperty("prepareThreshold", "0");
 
         // Pool sizing
         config.setMinimumIdle(2);
