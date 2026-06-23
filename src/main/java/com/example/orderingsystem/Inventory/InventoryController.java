@@ -43,6 +43,9 @@ import java.util.Optional;
  *
  * All original features (low-stock alert, depreciation alert, category
  * management, admin auth guard) are preserved.
+ *
+ * UNIT FIX: Ingredients are always stored in base units (g, ml, pcs).
+ *   kg and L are display-only aliases rendered by UnitConverter.format().
  */
 public class InventoryController implements MainController.Refreshable {
 
@@ -82,19 +85,19 @@ public class InventoryController implements MainController.Refreshable {
     @FXML private TableColumn<Packaging, Void>   pColActions;
 
     // ── FXML — cookware table ─────────────────────────────────────────────────
-    @FXML private TableView<Cookware>                    cookwareTable;
-    @FXML private TableColumn<Cookware, String>          cColName;
-    @FXML private TableColumn<Cookware, String>          cColCategory;
-    @FXML private TableColumn<Cookware, Integer>         cColQty;
-    @FXML private TableColumn<Cookware, String>          cColBatchNo;
-    @FXML private TableColumn<Cookware, LocalDate>       cColDateBought;
-    @FXML private TableColumn<Cookware, Integer>         cColDeprMonths;
-    @FXML private TableColumn<Cookware, LocalDate>       cColDeprDate;
-    @FXML private TableColumn<Cookware, Double>          cColCost;
-    @FXML private TableColumn<Cookware, Double>          cColValue;
-    @FXML private TableColumn<Cookware, String>          cColCondition;
-    @FXML private TableColumn<Cookware, String>          cColDeprStatus;
-    @FXML private TableColumn<Cookware, Void>            cColActions;
+    @FXML private TableView<Cookware>              cookwareTable;
+    @FXML private TableColumn<Cookware, String>    cColName;
+    @FXML private TableColumn<Cookware, String>    cColCategory;
+    @FXML private TableColumn<Cookware, Integer>   cColQty;
+    @FXML private TableColumn<Cookware, String>    cColBatchNo;
+    @FXML private TableColumn<Cookware, LocalDate> cColDateBought;
+    @FXML private TableColumn<Cookware, Integer>   cColDeprMonths;
+    @FXML private TableColumn<Cookware, LocalDate> cColDeprDate;
+    @FXML private TableColumn<Cookware, Double>    cColCost;
+    @FXML private TableColumn<Cookware, Double>    cColValue;
+    @FXML private TableColumn<Cookware, String>    cColCondition;
+    @FXML private TableColumn<Cookware, String>    cColDeprStatus;
+    @FXML private TableColumn<Cookware, Void>      cColActions;
 
     // ── Category filter ComboBoxes ────────────────────────────────────────────
     @FXML private ComboBox<String> cbIngredientCategory;
@@ -107,7 +110,6 @@ public class InventoryController implements MainController.Refreshable {
     private final CookwareDAO  cookwareDao   = new CookwareDAO();
     private final CategoryDAO  categoryDao   = new CategoryDAO();
 
-    // Phase 9: ObservableLists backed by FilteredLists — no redundant refresh()
     private final ObservableList<Ingredient> ingredientMaster = FXCollections.observableArrayList();
     private final ObservableList<Packaging>  packagingMaster  = FXCollections.observableArrayList();
     private final ObservableList<Cookware>   cookwareMaster   = FXCollections.observableArrayList();
@@ -133,34 +135,27 @@ public class InventoryController implements MainController.Refreshable {
         cookwareTable.setItems(filteredCookware);
 
         cbIngredientCategory.valueProperty().addListener((o, a, b) -> applyIngredientFilter());
-        cbPackagingCategory.valueProperty().addListener((o, a, b) -> applyPackagingFilter());
-        cbCookwareCategory.valueProperty().addListener((o, a, b) -> applyCookwareFilter());
+        cbPackagingCategory.valueProperty().addListener((o, a, b)  -> applyPackagingFilter());
+        cbCookwareCategory.valueProperty().addListener((o, a, b)   -> applyCookwareFilter());
 
         tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
             txtSearch.clear();
             clearFilter();
-            if (newTab == tabPackaging)      { btnAdd.setText("＋ Add Packaging"); refreshPackagingStatus(); }
-            else if (newTab == tabCookware)  { btnAdd.setText("＋ Add Cookware");  refreshCookwareStatus(); }
+            if      (newTab == tabPackaging) { btnAdd.setText("＋ Add Packaging");  refreshPackagingStatus(); }
+            else if (newTab == tabCookware)  { btnAdd.setText("＋ Add Cookware");   refreshCookwareStatus(); }
             else                             { btnAdd.setText("＋ Add Ingredient"); refreshIngredientStatus(); }
         });
 
-        // Phase 2: load data on background thread
         loadAll();
         loadCategoryFilters();
     }
 
-    // ── Refreshable (Phase 4) ─────────────────────────────────────────────────
+    // ── Refreshable ───────────────────────────────────────────────────────────
 
-    /**
-     * Called by MainController when the Inventory tab is navigated back to.
-     * Refreshes from AppCache (which the background scheduler keeps current).
-     */
     @Override
-    public void refresh() {
-        loadAll();
-    }
+    public void refresh() { loadAll(); }
 
-    // ── Phase 2: Async data loading ───────────────────────────────────────────
+    // ── Async data loading ────────────────────────────────────────────────────
 
     @FXML
     public void loadAll() {
@@ -169,31 +164,21 @@ public class InventoryController implements MainController.Refreshable {
         loadCookware();
     }
 
-    /**
-     * Phase 5: Check AppCache first. If the cache is populated, set it
-     * directly on the FX thread (instant). Only hit the DB if the cache is dirty.
-     */
     private void loadIngredients() {
         List<Ingredient> cached = AppCache.getInstance().getIngredients();
         if (!cached.isEmpty()) {
-            // Data is in memory — update table immediately, no SQL needed
             ingredientMaster.setAll(cached);
             refreshIngredientStatus();
             return;
         }
-
-        // Cache miss — load from DB on background thread
         lblStatus.setText("Loading ingredients…");
         AsyncDataLoader.run(
                 () -> {
-                    try {
-                        return ingredientDao.getAllIngredients();
-                    } catch (SQLException e) {
-                        throw new RuntimeException(e);
-                    }
-                },      // background
-                list -> {                                     // FX thread
-                    AppCache.getInstance().loadIngredients(); // warm cache
+                    try { return ingredientDao.getAllIngredients(); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
+                },
+                list -> {
+                    AppCache.getInstance().loadIngredients();
                     ingredientMaster.setAll(list);
                     refreshIngredientStatus();
                     loadCategoryFilters();
@@ -209,14 +194,10 @@ public class InventoryController implements MainController.Refreshable {
             refreshPackagingStatus();
             return;
         }
-
         AsyncDataLoader.run(
                 () -> {
-                    try {
-                        return packagingDao.getAllPackaging();
-                    } catch (SQLException e) {
-                        throw new RuntimeException(e);
-                    }
+                    try { return packagingDao.getAllPackaging(); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 list -> {
                     AppCache.getInstance().loadPackaging();
@@ -228,15 +209,10 @@ public class InventoryController implements MainController.Refreshable {
     }
 
     private void loadCookware() {
-        // Cookware is not currently in AppCache (cookware list is less frequently needed)
-        // Load it asynchronously to avoid blocking the FX thread
         AsyncDataLoader.run(
                 () -> {
-                    try {
-                        return cookwareDao.getAllCookware();
-                    } catch (SQLException e) {
-                        throw new RuntimeException(e);
-                    }
+                    try { return cookwareDao.getAllCookware(); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 list -> {
                     cookwareMaster.setAll(list);
@@ -258,11 +234,8 @@ public class InventoryController implements MainController.Refreshable {
         String current = cb.getValue();
         AsyncDataLoader.run(
                 () -> {
-                    try {
-                        return categoryDao.getCategories(type);
-                    } catch (SQLException e) {
-                        throw new RuntimeException(e);
-                    }
+                    try { return categoryDao.getCategories(type); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 list -> {
                     ObservableList<String> items = FXCollections.observableArrayList(list);
@@ -281,7 +254,7 @@ public class InventoryController implements MainController.Refreshable {
     // ── Filter application ────────────────────────────────────────────────────
 
     private void applyIngredientFilter() {
-        String search  = txtSearch.getText().toLowerCase().trim();
+        String search   = txtSearch.getText().toLowerCase().trim();
         String category = cbIngredientCategory.getValue();
         boolean allCat  = category == null || category.equals("All Categories");
         filteredIngredients.setPredicate(ing -> {
@@ -335,7 +308,7 @@ public class InventoryController implements MainController.Refreshable {
         long overdue = cookwareMaster.stream().filter(c -> "OVERDUE".equals(c.getDepreciationStatus())).count();
         long dueSoon = cookwareMaster.stream().filter(c -> "DUE SOON".equals(c.getDepreciationStatus())).count();
         String extra = "";
-        if (overdue > 0)      extra = "   |   🔴 " + overdue + " overdue";
+        if      (overdue > 0) extra = "   |   🔴 " + overdue + " overdue";
         else if (dueSoon > 0) extra = "   |   🟡 " + dueSoon + " due soon";
         lblStatus.setText("Cookware items: " + cookwareMaster.size() + extra);
         updateAlertButtons();
@@ -343,7 +316,7 @@ public class InventoryController implements MainController.Refreshable {
 
     private void updateAlertButtons() {
         long totalLow = ingredientMaster.stream().filter(Ingredient::isLowStock).count()
-                + packagingMaster.stream().filter(Packaging::isLowStock).count();
+                      + packagingMaster.stream().filter(Packaging::isLowStock).count();
         btnLowStock.setStyle(totalLow > 0
                 ? "-fx-background-color: #e53935; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"
                 : "-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
@@ -378,74 +351,51 @@ public class InventoryController implements MainController.Refreshable {
     private void openAddDialog() {
         if (!requireAdminAuth()) return;
         Tab selected = tabPane.getSelectionModel().getSelectedItem();
-        if (selected == tabPackaging)     openAddPackagingDialog();
-        else if (selected == tabCookware) openAddCookwareDialog();
-        else                              openAddIngredientDialog();
+        if      (selected == tabPackaging) openAddPackagingDialog();
+        else if (selected == tabCookware)  openAddCookwareDialog();
+        else                               openAddIngredientDialog();
     }
 
     @FXML
     private void openManageCategories() {
         if (!requireAdminAuth()) return;
         Tab selected = tabPane.getSelectionModel().getSelectedItem();
-        if (selected == tabPackaging)
-            openCategoryManager("Packaging Categories", CategoryDAO.Type.PACKAGING, cbPackagingCategory);
-        else if (selected == tabCookware)
-            openCategoryManager("Cookware Categories", CategoryDAO.Type.COOKWARE, cbCookwareCategory);
-        else
-            openCategoryManager("Ingredient Categories", CategoryDAO.Type.INGREDIENT, cbIngredientCategory);
+        if      (selected == tabPackaging) openCategoryManager("Packaging Categories",  CategoryDAO.Type.PACKAGING,  cbPackagingCategory);
+        else if (selected == tabCookware)  openCategoryManager("Cookware Categories",   CategoryDAO.Type.COOKWARE,   cbCookwareCategory);
+        else                               openCategoryManager("Ingredient Categories", CategoryDAO.Type.INGREDIENT, cbIngredientCategory);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // PHASE 6: Smart CRUD — update ObservableList in place, not full reload
-    // ─────────────────────────────────────────────────────────────────────────
+    // ── CRUD — ingredients ────────────────────────────────────────────────────
 
     private void openAddIngredientDialog() {
         Dialog<IngredientResult> dialog = buildIngredientDialog(null);
         dialog.setTitle("Add New Ingredient");
-        dialog.showAndWait().ifPresent(result -> {
-            AsyncDataLoader.runVoid(
-                    () -> {
-                        try {
-                            ingredientDao.addIngredient(result.ingredient, result.categoryId);
-                        } catch (SQLException e) {
-                            throw new RuntimeException(e);
-                        }
-                    },
-                    () -> {
-                        // Phase 6: invalidate cache + reload (full reload needed since
-                        // the new row's generated id isn't known until after the INSERT)
-                        AppCache.getInstance().invalidateIngredients();
-                        loadIngredients();
-                    },
-                    ex -> showError("Failed to add ingredient", ex.getMessage())
-            );
-        });
+        dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
+                () -> {
+                    try { ingredientDao.addIngredient(result.ingredient, result.categoryId); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
+                },
+                () -> { AppCache.getInstance().invalidateIngredients(); loadIngredients(); },
+                ex -> showError("Failed to add ingredient", ex.getMessage())
+        ));
     }
 
     private void openEditIngredientDialog(Ingredient existing) {
         Dialog<IngredientResult> dialog = buildIngredientDialog(existing);
         dialog.setTitle("Edit Ingredient");
-        dialog.showAndWait().ifPresent(result -> {
-            AsyncDataLoader.runVoid(
-                    () -> {
-                        try {
-                            ingredientDao.updateIngredient(result.ingredient, result.categoryId);
-                        } catch (SQLException e) {
-                            throw new RuntimeException(e);
-                        }
-                    },
-                    () -> {
-                        // Phase 6: smart update — swap the single row in the master list
-                        int idx = indexOf(ingredientMaster, existing.getId());
-                        if (idx >= 0) {
-                            ingredientMaster.set(idx, result.ingredient);
-                        }
-                        AppCache.getInstance().updateIngredientInCache(result.ingredient);
-                        refreshIngredientStatus();
-                    },
-                    ex -> showError("Failed to update ingredient", ex.getMessage())
-            );
-        });
+        dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
+                () -> {
+                    try { ingredientDao.updateIngredient(result.ingredient, result.categoryId); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
+                },
+                () -> {
+                    int idx = indexOf(ingredientMaster, existing.getId());
+                    if (idx >= 0) ingredientMaster.set(idx, result.ingredient);
+                    AppCache.getInstance().updateIngredientInCache(result.ingredient);
+                    refreshIngredientStatus();
+                },
+                ex -> showError("Failed to update ingredient", ex.getMessage())
+        ));
     }
 
     private void confirmDeleteIngredient(Ingredient ing) {
@@ -454,66 +404,53 @@ public class InventoryController implements MainController.Refreshable {
         confirm.setHeaderText("Delete \"" + ing.getName() + "\"?");
         confirm.setContentText("This will also remove it from any linked menu items. This cannot be undone.");
         confirm.showAndWait().ifPresent(btn -> {
-            if (btn == ButtonType.OK) {
-                AsyncDataLoader.runVoid(
-                        () -> {
-                            try {
-                                ingredientDao.deleteIngredient(ing.getId());
-                            } catch (SQLException e) {
-                                throw new RuntimeException(e);
-                            }
-                        },
-                        () -> {
-                            // Phase 6: remove from list directly
-                            ingredientMaster.remove(ing);
-                            AppCache.getInstance().removeIngredientFromCache(ing.getId());
-                            refreshIngredientStatus();
-                        },
-                        ex -> showError("Failed to delete ingredient", ex.getMessage())
-                );
-            }
+            if (btn != ButtonType.OK) return;
+            AsyncDataLoader.runVoid(
+                    () -> {
+                        try { ingredientDao.deleteIngredient(ing.getId()); }
+                        catch (SQLException e) { throw new RuntimeException(e); }
+                    },
+                    () -> {
+                        ingredientMaster.remove(ing);
+                        AppCache.getInstance().removeIngredientFromCache(ing.getId());
+                        refreshIngredientStatus();
+                    },
+                    ex -> showError("Failed to delete ingredient", ex.getMessage())
+            );
         });
     }
+
+    // ── CRUD — packaging ──────────────────────────────────────────────────────
 
     private void openAddPackagingDialog() {
         Dialog<PackagingResult> dialog = buildPackagingDialog(null);
         dialog.setTitle("Add Packaging / Utensil");
-        dialog.showAndWait().ifPresent(result -> {
-            AsyncDataLoader.runVoid(
-                    () -> {
-                        try {
-                            packagingDao.addPackaging(result.packaging, result.categoryId);
-                        } catch (SQLException e) {
-                            throw new RuntimeException(e);
-                        }
-                    },
-                    () -> { AppCache.getInstance().invalidatePackaging(); loadPackaging(); },
-                    ex -> showError("Failed to add packaging", ex.getMessage())
-            );
-        });
+        dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
+                () -> {
+                    try { packagingDao.addPackaging(result.packaging, result.categoryId); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
+                },
+                () -> { AppCache.getInstance().invalidatePackaging(); loadPackaging(); },
+                ex -> showError("Failed to add packaging", ex.getMessage())
+        ));
     }
 
     private void openEditPackagingDialog(Packaging existing) {
         Dialog<PackagingResult> dialog = buildPackagingDialog(existing);
         dialog.setTitle("Edit Packaging / Utensil");
-        dialog.showAndWait().ifPresent(result -> {
-            AsyncDataLoader.runVoid(
-                    () -> {
-                        try {
-                            packagingDao.updatePackaging(result.packaging, result.categoryId);
-                        } catch (SQLException e) {
-                            throw new RuntimeException(e);
-                        }
-                    },
-                    () -> {
-                        int idx = indexOfPkg(packagingMaster, existing.getId());
-                        if (idx >= 0) packagingMaster.set(idx, result.packaging);
-                        AppCache.getInstance().invalidatePackaging();
-                        refreshPackagingStatus();
-                    },
-                    ex -> showError("Failed to update packaging", ex.getMessage())
-            );
-        });
+        dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
+                () -> {
+                    try { packagingDao.updatePackaging(result.packaging, result.categoryId); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
+                },
+                () -> {
+                    int idx = indexOfPkg(packagingMaster, existing.getId());
+                    if (idx >= 0) packagingMaster.set(idx, result.packaging);
+                    AppCache.getInstance().invalidatePackaging();
+                    refreshPackagingStatus();
+                },
+                ex -> showError("Failed to update packaging", ex.getMessage())
+        ));
     }
 
     private void confirmDeletePackaging(Packaging pkg) {
@@ -522,64 +459,52 @@ public class InventoryController implements MainController.Refreshable {
         confirm.setHeaderText("Delete \"" + pkg.getName() + "\"?");
         confirm.setContentText("This cannot be undone.");
         confirm.showAndWait().ifPresent(btn -> {
-            if (btn == ButtonType.OK) {
-                AsyncDataLoader.runVoid(
-                        () -> {
-                            try {
-                                packagingDao.deletePackaging(pkg.getId());
-                            } catch (SQLException e) {
-                                throw new RuntimeException(e);
-                            }
-                        },
-                        () -> {
-                            packagingMaster.remove(pkg);
-                            AppCache.getInstance().invalidatePackaging();
-                            refreshPackagingStatus();
-                        },
-                        ex -> showError("Failed to delete packaging", ex.getMessage())
-                );
-            }
+            if (btn != ButtonType.OK) return;
+            AsyncDataLoader.runVoid(
+                    () -> {
+                        try { packagingDao.deletePackaging(pkg.getId()); }
+                        catch (SQLException e) { throw new RuntimeException(e); }
+                    },
+                    () -> {
+                        packagingMaster.remove(pkg);
+                        AppCache.getInstance().invalidatePackaging();
+                        refreshPackagingStatus();
+                    },
+                    ex -> showError("Failed to delete packaging", ex.getMessage())
+            );
         });
     }
+
+    // ── CRUD — cookware ───────────────────────────────────────────────────────
 
     private void openAddCookwareDialog() {
         Dialog<CookwareResult> dialog = buildCookwareDialog(null);
         dialog.setTitle("Add Cookware");
-        dialog.showAndWait().ifPresent(result -> {
-            AsyncDataLoader.runVoid(
-                    () -> {
-                        try {
-                            cookwareDao.addCookware(result.cookware, result.categoryId);
-                        } catch (SQLException e) {
-                            throw new RuntimeException(e);
-                        }
-                    },
-                    this::loadCookware,
-                    ex -> showError("Failed to add cookware", ex.getMessage())
-            );
-        });
+        dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
+                () -> {
+                    try { cookwareDao.addCookware(result.cookware, result.categoryId); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
+                },
+                this::loadCookware,
+                ex -> showError("Failed to add cookware", ex.getMessage())
+        ));
     }
 
     private void openEditCookwareDialog(Cookware existing) {
         Dialog<CookwareResult> dialog = buildCookwareDialog(existing);
         dialog.setTitle("Edit Cookware");
-        dialog.showAndWait().ifPresent(result -> {
-            AsyncDataLoader.runVoid(
-                    () -> {
-                        try {
-                            cookwareDao.updateCookware(result.cookware, result.categoryId);
-                        } catch (SQLException e) {
-                            throw new RuntimeException(e);
-                        }
-                    },
-                    () -> {
-                        int idx = indexOfCookware(cookwareMaster, existing.getId());
-                        if (idx >= 0) cookwareMaster.set(idx, result.cookware);
-                        refreshCookwareStatus();
-                    },
-                    ex -> showError("Failed to update cookware", ex.getMessage())
-            );
-        });
+        dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
+                () -> {
+                    try { cookwareDao.updateCookware(result.cookware, result.categoryId); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
+                },
+                () -> {
+                    int idx = indexOfCookware(cookwareMaster, existing.getId());
+                    if (idx >= 0) cookwareMaster.set(idx, result.cookware);
+                    refreshCookwareStatus();
+                },
+                ex -> showError("Failed to update cookware", ex.getMessage())
+        ));
     }
 
     private void confirmDeleteCookware(Cookware cw) {
@@ -588,72 +513,51 @@ public class InventoryController implements MainController.Refreshable {
         confirm.setHeaderText("Delete \"" + cw.getName() + "\"?");
         confirm.setContentText("This cannot be undone.");
         confirm.showAndWait().ifPresent(btn -> {
-            if (btn == ButtonType.OK) {
-                AsyncDataLoader.runVoid(
-                        () -> {
-                            try {
-                                cookwareDao.deleteCookware(cw.getId());
-                            } catch (SQLException e) {
-                                throw new RuntimeException(e);
-                            }
-                        },
-                        () -> {
-                            cookwareMaster.remove(cw);
-                            refreshCookwareStatus();
-                        },
-                        ex -> showError("Failed to delete cookware", ex.getMessage())
-                );
-            }
+            if (btn != ButtonType.OK) return;
+            AsyncDataLoader.runVoid(
+                    () -> {
+                        try { cookwareDao.deleteCookware(cw.getId()); }
+                        catch (SQLException e) { throw new RuntimeException(e); }
+                    },
+                    () -> {
+                        cookwareMaster.remove(cw);
+                        refreshCookwareStatus();
+                    },
+                    ex -> showError("Failed to delete cookware", ex.getMessage())
+            );
         });
     }
 
-    // Phase 6: index helpers for smart in-place updates
+    // ── Index helpers ─────────────────────────────────────────────────────────
+
     private static int indexOf(ObservableList<Ingredient> list, int id) {
-        for (int i = 0; i < list.size(); i++) {
-            if (list.get(i).getId() == id) return i;
-        }
+        for (int i = 0; i < list.size(); i++) if (list.get(i).getId() == id) return i;
         return -1;
     }
-
     private static int indexOfPkg(ObservableList<Packaging> list, int id) {
-        for (int i = 0; i < list.size(); i++) {
-            if (list.get(i).getId() == id) return i;
-        }
+        for (int i = 0; i < list.size(); i++) if (list.get(i).getId() == id) return i;
         return -1;
     }
-
     private static int indexOfCookware(ObservableList<Cookware> list, int id) {
-        for (int i = 0; i < list.size(); i++) {
-            if (list.get(i).getId() == id) return i;
-        }
+        for (int i = 0; i < list.size(); i++) if (list.get(i).getId() == id) return i;
         return -1;
     }
 
-    // ── Low stock / depreciation alerts ──────────────────────────────────────
+    // ── Alert dialogs ─────────────────────────────────────────────────────────
 
     @FXML
     private void showLowStockAlert() {
         AsyncDataLoader.run(
                 () -> {
-                    List<Ingredient> lowIng = null;
                     try {
-                        lowIng = ingredientDao.getLowStockIngredients();
-                    } catch (SQLException e) {
-                        throw new RuntimeException(e);
-                    }
-                    List<Packaging> lowPkg = null;
-                    try {
-                        lowPkg = packagingDao.getLowStockPackaging();
-                    } catch (SQLException e) {
-                        throw new RuntimeException(e);
-                    }
-                    return new Object[]{ lowIng, lowPkg };
+                        List<Ingredient> lowIng = ingredientDao.getLowStockIngredients();
+                        List<Packaging>  lowPkg = packagingDao.getLowStockPackaging();
+                        return new Object[]{ lowIng, lowPkg };
+                    } catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 result -> {
-                    @SuppressWarnings("unchecked")
-                    List<Ingredient> lowIng = (List<Ingredient>) result[0];
-                    @SuppressWarnings("unchecked")
-                    List<Packaging>  lowPkg = (List<Packaging>) result[1];
+                    @SuppressWarnings("unchecked") List<Ingredient> lowIng = (List<Ingredient>) result[0];
+                    @SuppressWarnings("unchecked") List<Packaging>  lowPkg = (List<Packaging>)  result[1];
 
                     if (lowIng.isEmpty() && lowPkg.isEmpty()) {
                         new Alert(Alert.AlertType.INFORMATION, "All items are sufficiently stocked.").show();
@@ -663,15 +567,16 @@ public class InventoryController implements MainController.Refreshable {
                     if (!lowIng.isEmpty()) {
                         sb.append("── Ingredients ──\n");
                         for (Ingredient ing : lowIng)
-                            sb.append(String.format("• %s — %.2f %s (threshold: %.2f %s)%n",
-                                    ing.getName(), ing.getQuantity(), ing.getUnit(),
-                                    ing.getLowStockThreshold(), ing.getUnit()));
+                            sb.append(String.format("• %s — %s (min: %s)%n",
+                                    ing.getName(),
+                                    UnitConverter.format(ing.getQuantity(),          ing.getUnit()),
+                                    UnitConverter.format(ing.getLowStockThreshold(), ing.getUnit())));
                     }
                     if (!lowPkg.isEmpty()) {
                         if (sb.length() > 0) sb.append("\n");
                         sb.append("── Packaging & Utensils ──\n");
                         for (Packaging pkg : lowPkg)
-                            sb.append(String.format("• %s — %.2f %s (threshold: %.2f %s)%n",
+                            sb.append(String.format("• %s — %.2f %s (min: %.2f %s)%n",
                                     pkg.getName(), pkg.getQuantity(), pkg.getUnit(),
                                     pkg.getLowStockThreshold(), pkg.getUnit()));
                     }
@@ -690,11 +595,8 @@ public class InventoryController implements MainController.Refreshable {
     private void showDepreciationAlert() {
         AsyncDataLoader.run(
                 () -> {
-                    try {
-                        return cookwareDao.getDepreciationAlerts(30);
-                    } catch (SQLException e) {
-                        throw new RuntimeException(e);
-                    }
+                    try { return cookwareDao.getDepreciationAlerts(30); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 alerts -> {
                     if (alerts.isEmpty()) {
@@ -738,8 +640,7 @@ public class InventoryController implements MainController.Refreshable {
         );
     }
 
-    // ── Column setup — identical to original ─────────────────────────────────
-    // (columns are set up in initialize() once, never recreated)
+    // ── Column setup ──────────────────────────────────────────────────────────
 
     private void setupIngredientColumns() {
         iColName.setCellValueFactory(new PropertyValueFactory<>("name"));
@@ -750,18 +651,46 @@ public class InventoryController implements MainController.Refreshable {
         iColPrice.setCellValueFactory(new PropertyValueFactory<>("price"));
         iColThreshold.setCellValueFactory(new PropertyValueFactory<>("lowStockThreshold"));
 
+        // Price column
         iColPrice.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double val, boolean empty) {
                 super.updateItem(val, empty);
                 setText(empty || val == null ? null : String.format("₱ %.2f", val));
             }
         });
+
+        // Quantity: number only — unit label lives in the Unit column
         iColQuantity.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double val, boolean empty) {
                 super.updateItem(val, empty);
-                setText(empty || val == null ? null : String.format("%.2f", val));
+                if (empty || val == null) { setText(null); return; }
+                Ingredient ing = getTableView().getItems().get(getIndex());
+                // Convert to display scale (e.g. 2500 g -> show "2.5"), unit column shows "kg"
+                setText(UnitConverter.formatNum(UnitConverter.toDisplayValue(val, ing.getUnit())));
             }
         });
+
+        // Unit: show the smart display unit ("kg" when stored as g >= 1000, else "g")
+        iColUnit.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String val, boolean empty) {
+                super.updateItem(val, empty);
+                if (empty || val == null) { setText(null); return; }
+                Ingredient ing = getTableView().getItems().get(getIndex());
+                setText(UnitConverter.displayUnit(ing.getQuantity(), ing.getUnit()));
+            }
+        });
+
+        // Threshold: number only, scaled to match the display unit
+        iColThreshold.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double val, boolean empty) {
+                super.updateItem(val, empty);
+                if (empty || val == null) { setText(null); return; }
+                Ingredient ing = getTableView().getItems().get(getIndex());
+                setText(UnitConverter.formatNum(UnitConverter.toDisplayValue(val, ing.getUnit())));
+            }
+        });
+
+        // Status: low stock indicator
         iColStatus.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String val, boolean empty) {
                 super.updateItem(val, empty);
@@ -771,15 +700,21 @@ public class InventoryController implements MainController.Refreshable {
                 else                  { setText("✓ OK");  setStyle("-fx-text-fill: #43a047; -fx-font-weight: bold;"); }
             }
         });
+
+        // Actions
         iColActions.setCellFactory(col -> new TableCell<>() {
             private final Button btnEdit   = actionBtn("Edit",   "#1976d2");
             private final Button btnDelete = actionBtn("Delete", "#e53935");
             private final HBox   box       = new HBox(6, btnEdit, btnDelete);
             {
-                btnEdit.setOnAction(e -> { if (!requireAdminAuth()) return;
-                    openEditIngredientDialog(getTableView().getItems().get(getIndex())); });
-                btnDelete.setOnAction(e -> { if (!requireAdminAuth()) return;
-                    confirmDeleteIngredient(getTableView().getItems().get(getIndex())); });
+                btnEdit.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    openEditIngredientDialog(getTableView().getItems().get(getIndex()));
+                });
+                btnDelete.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    confirmDeleteIngredient(getTableView().getItems().get(getIndex()));
+                });
             }
             @Override protected void updateItem(Void val, boolean empty) {
                 super.updateItem(val, empty);
@@ -823,10 +758,14 @@ public class InventoryController implements MainController.Refreshable {
             private final Button btnDelete = actionBtn("Delete", "#e53935");
             private final HBox   box       = new HBox(6, btnEdit, btnDelete);
             {
-                btnEdit.setOnAction(e -> { if (!requireAdminAuth()) return;
-                    openEditPackagingDialog(getTableView().getItems().get(getIndex())); });
-                btnDelete.setOnAction(e -> { if (!requireAdminAuth()) return;
-                    confirmDeletePackaging(getTableView().getItems().get(getIndex())); });
+                btnEdit.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    openEditPackagingDialog(getTableView().getItems().get(getIndex()));
+                });
+                btnDelete.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    confirmDeletePackaging(getTableView().getItems().get(getIndex()));
+                });
             }
             @Override protected void updateItem(Void val, boolean empty) {
                 super.updateItem(val, empty);
@@ -849,17 +788,19 @@ public class InventoryController implements MainController.Refreshable {
                 setText(empty || val == null ? null : val.format(DATE_FMT));
             }
         });
+
         cColDeprMonths.setCellValueFactory(new PropertyValueFactory<>("depreciationMonths"));
         cColDeprMonths.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Integer val, boolean empty) {
                 super.updateItem(val, empty);
                 if (empty || val == null) { setText(null); return; }
                 int yrs = val / 12, mos = val % 12;
-                if (yrs == 0) setText(mos + " mo");
+                if      (yrs == 0) setText(mos + " mo");
                 else if (mos == 0) setText(yrs + " yr");
-                else setText(yrs + " yr " + mos + " mo");
+                else               setText(yrs + " yr " + mos + " mo");
             }
         });
+
         cColDeprDate.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(LocalDate val, boolean empty) {
                 super.updateItem(val, empty);
@@ -868,6 +809,7 @@ public class InventoryController implements MainController.Refreshable {
                 setText(d != null ? d.format(DATE_FMT) : "—");
             }
         });
+
         cColCost.setCellValueFactory(new PropertyValueFactory<>("purchaseCost"));
         cColCost.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double val, boolean empty) {
@@ -875,6 +817,7 @@ public class InventoryController implements MainController.Refreshable {
                 setText(empty || val == null ? null : String.format("₱ %.2f", val));
             }
         });
+
         cColValue.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double val, boolean empty) {
                 super.updateItem(val, empty);
@@ -882,6 +825,7 @@ public class InventoryController implements MainController.Refreshable {
                 setText(String.format("₱ %.2f", getTableView().getItems().get(getIndex()).getCurrentValue()));
             }
         });
+
         cColCondition.setCellValueFactory(new PropertyValueFactory<>("condition"));
         cColCondition.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String val, boolean empty) {
@@ -896,6 +840,7 @@ public class InventoryController implements MainController.Refreshable {
                 }
             }
         });
+
         cColDeprStatus.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String val, boolean empty) {
                 super.updateItem(val, empty);
@@ -908,15 +853,20 @@ public class InventoryController implements MainController.Refreshable {
                 }
             }
         });
+
         cColActions.setCellFactory(col -> new TableCell<>() {
             private final Button btnEdit   = actionBtn("Edit",   "#1976d2");
             private final Button btnDelete = actionBtn("Delete", "#e53935");
             private final HBox   box       = new HBox(6, btnEdit, btnDelete);
             {
-                btnEdit.setOnAction(e -> { if (!requireAdminAuth()) return;
-                    openEditCookwareDialog(getTableView().getItems().get(getIndex())); });
-                btnDelete.setOnAction(e -> { if (!requireAdminAuth()) return;
-                    confirmDeleteCookware(getTableView().getItems().get(getIndex())); });
+                btnEdit.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    openEditCookwareDialog(getTableView().getItems().get(getIndex()));
+                });
+                btnDelete.setOnAction(e -> {
+                    if (!requireAdminAuth()) return;
+                    confirmDeleteCookware(getTableView().getItems().get(getIndex()));
+                });
             }
             @Override protected void updateItem(Void val, boolean empty) {
                 super.updateItem(val, empty);
@@ -925,7 +875,7 @@ public class InventoryController implements MainController.Refreshable {
         });
     }
 
-    // ── Dialog builders — identical to original ───────────────────────────────
+    // ── Dialog builders ───────────────────────────────────────────────────────
 
     private record IngredientResult(Ingredient ingredient, Integer categoryId) {}
     private record PackagingResult(Packaging packaging, Integer categoryId) {}
@@ -937,18 +887,61 @@ public class InventoryController implements MainController.Refreshable {
 
         TextField        tfName      = new TextField();
         TextField        tfQuantity  = new TextField();
-        ComboBox<String> cbUnit      = new ComboBox<>(FXCollections.observableArrayList("g", "ml", "kg", "L", "pcs"));
+        // BASE UNITS ONLY — kg and L are display aliases, never stored in DB
+        // Full unit list — non-base units are auto-converted to g/ml on save
+        ComboBox<String> cbUnit      = new ComboBox<>(FXCollections.observableArrayList(
+                "g", "kg", "ml", "L", "tsp", "tbsp", "cup",
+                "pcs", "slice", "pack", "sachet", "bottle", "can", "bunch", "loaf", "sheet",
+                "oz", "lb"));
         TextField        tfPrice     = new TextField();
         TextField        tfThreshold = new TextField();
         ComboBox<String> cbCategory  = buildCategoryCombo(CategoryDAO.Type.INGREDIENT);
         cbUnit.setPromptText("Select unit");
 
+        // Hint label
+        Label lblUnitHint = new Label("Non-base units (kg, oz, tsp…) are auto-converted to g/ml on save.");
+        lblUnitHint.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 10px;");
+
+        // Live preview
+        Label lblPreview = new Label();
+        lblPreview.setStyle("-fx-text-fill: #1976d2; -fx-font-size: 11px; -fx-font-weight: bold;");
+        Runnable updatePreview = () -> {
+            try {
+                double qty  = Double.parseDouble(tfQuantity.getText().trim());
+                String unit = cbUnit.getValue();
+                if (unit == null) { lblPreview.setText(""); return; }
+                // Determine the physical base for this unit
+                String base = switch (unit.toLowerCase()) {
+                    case "kg","g","oz","lb","tsp","tbsp","cup" -> "g";
+                    case "l","ml" -> "ml";
+                    default -> unit;
+                };
+                if (unit.equalsIgnoreCase("l") || unit.equalsIgnoreCase("ml")) base = "ml";
+                double stored = UnitConverter.toInventoryBase(qty, unit, base);
+                if (unit.equalsIgnoreCase(base)) {
+                    lblPreview.setText("→ stored as: " + UnitConverter.format(stored, base));
+                } else {
+                    lblPreview.setText("→ stored as: " + UnitConverter.format(stored, base) +
+                            "  (converted from " + UnitConverter.formatNum(qty) + " " + unit + ")");
+                }
+            } catch (NumberFormatException e) { lblPreview.setText(""); }
+        };
+
         if (existing != null) {
             tfName.setText(existing.getName());
-            tfQuantity.setText(String.valueOf(existing.getQuantity()));
-            cbUnit.setValue(existing.getUnit());
+            // Convert any legacy kg/L values to base unit before showing in the form
+            String storedUnit      = existing.getUnit();
+            double storedQty       = existing.getQuantity();
+            double storedThreshold = existing.getLowStockThreshold();
+            if ("kg".equals(storedUnit) || "L".equals(storedUnit)) {
+                storedQty       *= 1000;
+                storedThreshold *= 1000;
+                storedUnit       = UnitConverter.toBaseUnit(storedUnit);
+            }
+            tfQuantity.setText(UnitConverter.formatNum(storedQty));
+            cbUnit.setValue(storedUnit);
             tfPrice.setText(String.valueOf(existing.getPrice()));
-            tfThreshold.setText(String.valueOf(existing.getLowStockThreshold()));
+            tfThreshold.setText(UnitConverter.formatNum(storedThreshold));
             cbCategory.setValue(existing.getCategory().isBlank() ? null : existing.getCategory());
         }
 
@@ -957,32 +950,48 @@ public class InventoryController implements MainController.Refreshable {
         grid.add(new Label("Category:"),           0, 1); grid.add(cbCategory,  1, 1);
         grid.add(new Label("Quantity:"),           0, 2); grid.add(tfQuantity,  1, 2);
         grid.add(new Label("Unit:"),               0, 3); grid.add(cbUnit,      1, 3);
-        grid.add(new Label("Price (₱):"),          0, 4); grid.add(tfPrice,     1, 4);
-        grid.add(new Label("Low Stock Alert At:"), 0, 5); grid.add(tfThreshold, 1, 5);
+        grid.add(new Label(""),                    0, 4); grid.add(lblUnitHint, 1, 4);
+        grid.add(new Label(""),                    0, 5); grid.add(lblPreview,  1, 5);
+        grid.add(new Label("Price (₱):"),          0, 6); grid.add(tfPrice,     1, 6);
+        grid.add(new Label("Low Stock Alert At:"), 0, 7); grid.add(tfThreshold, 1, 7);
         dialog.getDialogPane().setContent(grid);
 
         Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
         okButton.setDisable(true);
         Runnable validate = () -> okButton.setDisable(
-                tfName.getText().isBlank() || tfQuantity.getText().isBlank() ||
-                        cbUnit.getValue() == null  || tfPrice.getText().isBlank() || tfThreshold.getText().isBlank());
-        tfName.textProperty().addListener((o, a, b) -> validate.run());
-        tfQuantity.textProperty().addListener((o, a, b) -> validate.run());
-        cbUnit.valueProperty().addListener((o, a, b) -> validate.run());
-        tfPrice.textProperty().addListener((o, a, b) -> validate.run());
+                tfName.getText().isBlank()     || tfQuantity.getText().isBlank() ||
+                cbUnit.getValue() == null      || tfPrice.getText().isBlank()    ||
+                tfThreshold.getText().isBlank());
+        tfName.textProperty().addListener((o, a, b)      -> validate.run());
+        tfQuantity.textProperty().addListener((o, a, b)  -> { validate.run(); updatePreview.run(); });
+        cbUnit.valueProperty().addListener((o, a, b)     -> { validate.run(); updatePreview.run(); });
+        tfPrice.textProperty().addListener((o, a, b)     -> validate.run());
         tfThreshold.textProperty().addListener((o, a, b) -> validate.run());
+        updatePreview.run();
 
         dialog.setResultConverter(btn -> {
             if (btn != ButtonType.OK) return null;
             try {
+                String selectedUnit = cbUnit.getValue();
+                // Determine physical base for whatever unit the user chose
+                String baseUnit = switch (selectedUnit == null ? "" : selectedUnit.toLowerCase()) {
+                    case "kg","g","oz","lb","tsp","tbsp","cup" -> "g";
+                    case "l","ml" -> "ml";
+                    default -> selectedUnit != null ? selectedUnit : "pcs";
+                };
+                if (selectedUnit != null &&
+                        (selectedUnit.equalsIgnoreCase("l") || selectedUnit.equalsIgnoreCase("ml")))
+                    baseUnit = "ml";
+                double qty       = UnitConverter.toInventoryBase(
+                        Double.parseDouble(tfQuantity.getText().trim()), selectedUnit, baseUnit);
+                double threshold = UnitConverter.toInventoryBase(
+                        Double.parseDouble(tfThreshold.getText().trim()), selectedUnit, baseUnit);
+                String unit      = baseUnit; // always stored as base unit in DB
                 Ingredient ing = new Ingredient(
                         existing != null ? existing.getId() : 0,
-                        tfName.getText().trim(),
-                        Double.parseDouble(tfQuantity.getText().trim()),
-                        cbUnit.getValue(),
+                        tfName.getText().trim(), qty, unit,
                         Double.parseDouble(tfPrice.getText().trim()),
-                        Double.parseDouble(tfThreshold.getText().trim()),
-                        cbCategory.getValue()
+                        threshold, cbCategory.getValue()
                 );
                 Integer catId = resolveId(CategoryDAO.Type.INGREDIENT, cbCategory.getValue());
                 return new IngredientResult(ing, catId);
@@ -1030,12 +1039,13 @@ public class InventoryController implements MainController.Refreshable {
         Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
         okButton.setDisable(true);
         Runnable validate = () -> okButton.setDisable(
-                tfName.getText().isBlank() || tfQuantity.getText().isBlank() ||
-                        cbUnit.getValue() == null  || tfPrice.getText().isBlank() || tfThreshold.getText().isBlank());
-        tfName.textProperty().addListener((o, a, b) -> validate.run());
-        tfQuantity.textProperty().addListener((o, a, b) -> validate.run());
-        cbUnit.valueProperty().addListener((o, a, b) -> validate.run());
-        tfPrice.textProperty().addListener((o, a, b) -> validate.run());
+                tfName.getText().isBlank()     || tfQuantity.getText().isBlank() ||
+                cbUnit.getValue() == null      || tfPrice.getText().isBlank()    ||
+                tfThreshold.getText().isBlank());
+        tfName.textProperty().addListener((o, a, b)      -> validate.run());
+        tfQuantity.textProperty().addListener((o, a, b)  -> validate.run());
+        cbUnit.valueProperty().addListener((o, a, b)     -> validate.run());
+        tfPrice.textProperty().addListener((o, a, b)     -> validate.run());
         tfThreshold.textProperty().addListener((o, a, b) -> validate.run());
 
         dialog.setResultConverter(btn -> {
@@ -1092,13 +1102,12 @@ public class InventoryController implements MainController.Refreshable {
             LocalDate bd = dpDateBought.getValue();
             String mo = tfDeprMonths.getText().trim();
             if (bd != null && mo.matches("\\d+")) {
-                try {
-                    lblDeprPreview.setText("Replace by: " + bd.plusMonths(Integer.parseInt(mo)).format(DATE_FMT));
-                } catch (NumberFormatException ignored) { lblDeprPreview.setText("Replace by: —"); }
+                try { lblDeprPreview.setText("Replace by: " + bd.plusMonths(Integer.parseInt(mo)).format(DATE_FMT)); }
+                catch (NumberFormatException ignored) { lblDeprPreview.setText("Replace by: —"); }
             } else { lblDeprPreview.setText("Replace by: —"); }
         };
         dpDateBought.valueProperty().addListener((o, a, b) -> updatePreview.run());
-        tfDeprMonths.textProperty().addListener((o, a, b) -> updatePreview.run());
+        tfDeprMonths.textProperty().addListener((o, a, b)  -> updatePreview.run());
 
         if (existing != null) {
             tfName.setText(existing.getName());
@@ -1114,29 +1123,29 @@ public class InventoryController implements MainController.Refreshable {
         }
 
         GridPane grid = buildFormGrid();
-        grid.add(new Label("Cookware Name:"),         0, 0);  grid.add(tfName,        1, 0);
-        grid.add(new Label("Category:"),              0, 1);  grid.add(cbCategory,    1, 1);
-        grid.add(new Label("Quantity:"),              0, 2);  grid.add(tfQty,         1, 2);
-        grid.add(new Label("Batch No.:"),             0, 3);  grid.add(tfBatchNo,     1, 3);
-        grid.add(new Label("Date Bought:"),           0, 4);  grid.add(dpDateBought,  1, 4);
-        grid.add(new Label("Depreciation (months):"), 0, 5);  grid.add(tfDeprMonths,  1, 5);
-        grid.add(new Label(""),                       0, 6);  grid.add(lblDeprPreview,1, 6);
-        grid.add(new Label("Purchase Cost (₱):"),    0, 7);  grid.add(tfCost,        1, 7);
-        grid.add(new Label("Condition:"),             0, 8);  grid.add(cbCondition,   1, 8);
-        grid.add(new Label("Notes:"),                 0, 9);  grid.add(taNotes,       1, 9);
+        grid.add(new Label("Cookware Name:"),         0, 0); grid.add(tfName,         1, 0);
+        grid.add(new Label("Category:"),              0, 1); grid.add(cbCategory,     1, 1);
+        grid.add(new Label("Quantity:"),              0, 2); grid.add(tfQty,          1, 2);
+        grid.add(new Label("Batch No.:"),             0, 3); grid.add(tfBatchNo,      1, 3);
+        grid.add(new Label("Date Bought:"),           0, 4); grid.add(dpDateBought,   1, 4);
+        grid.add(new Label("Depreciation (months):"), 0, 5); grid.add(tfDeprMonths,  1, 5);
+        grid.add(new Label(""),                       0, 6); grid.add(lblDeprPreview, 1, 6);
+        grid.add(new Label("Purchase Cost (₱):"),    0, 7); grid.add(tfCost,         1, 7);
+        grid.add(new Label("Condition:"),             0, 8); grid.add(cbCondition,    1, 8);
+        grid.add(new Label("Notes:"),                 0, 9); grid.add(taNotes,        1, 9);
         dialog.getDialogPane().setContent(grid);
 
         Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
         okButton.setDisable(true);
         Runnable validate = () -> okButton.setDisable(
-                tfName.getText().isBlank() || tfQty.getText().isBlank() ||
-                        dpDateBought.getValue() == null || tfDeprMonths.getText().isBlank() ||
-                        tfCost.getText().isBlank() || cbCondition.getValue() == null);
-        tfName.textProperty().addListener((o, a, b) -> validate.run());
-        tfQty.textProperty().addListener((o, a, b) -> validate.run());
-        dpDateBought.valueProperty().addListener((o, a, b) -> validate.run());
+                tfName.getText().isBlank()    || tfQty.getText().isBlank() ||
+                dpDateBought.getValue() == null || tfDeprMonths.getText().isBlank() ||
+                tfCost.getText().isBlank()    || cbCondition.getValue() == null);
+        tfName.textProperty().addListener((o, a, b)       -> validate.run());
+        tfQty.textProperty().addListener((o, a, b)        -> validate.run());
+        dpDateBought.valueProperty().addListener((o, a, b)-> validate.run());
         tfDeprMonths.textProperty().addListener((o, a, b) -> validate.run());
-        tfCost.textProperty().addListener((o, a, b) -> validate.run());
+        tfCost.textProperty().addListener((o, a, b)       -> validate.run());
         cbCondition.valueProperty().addListener((o, a, b) -> validate.run());
 
         dialog.setResultConverter(btn -> {
@@ -1165,7 +1174,7 @@ public class InventoryController implements MainController.Refreshable {
         return dialog;
     }
 
-    // ── Category manager dialog — identical to original ────────────────────────
+    // ── Category manager dialog ────────────────────────────────────────────────
 
     private void openCategoryManager(String title, CategoryDAO.Type type, ComboBox<String> filterCombo) {
         Dialog<Void> dialog = new Dialog<>();
@@ -1185,12 +1194,12 @@ public class InventoryController implements MainController.Refreshable {
         };
         refreshList.run();
 
-        TextField tfNew = new TextField();
+        TextField tfNew  = new TextField();
         tfNew.setPromptText("New category name...");
         tfNew.setPrefWidth(220);
-        Button btnAdd = new Button("＋ Add");
-        btnAdd.setStyle("-fx-background-color: #1976d2; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;");
-        btnAdd.setOnAction(e -> {
+        Button btnAddCat = new Button("＋ Add");
+        btnAddCat.setStyle("-fx-background-color: #1976d2; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;");
+        btnAddCat.setOnAction(e -> {
             String name = tfNew.getText().trim();
             if (name.isBlank()) return;
             try {
@@ -1200,7 +1209,7 @@ public class InventoryController implements MainController.Refreshable {
                 loadCategoryCombo(filterCombo, type);
             } catch (SQLException ex) { showError("Failed to add category", ex.getMessage()); }
         });
-        tfNew.setOnAction(e -> btnAdd.fire());
+        tfNew.setOnAction(e -> btnAddCat.fire());
 
         Button btnRename = new Button("✏ Rename");
         Button btnDelete = new Button("✕ Delete");
@@ -1251,7 +1260,7 @@ public class InventoryController implements MainController.Refreshable {
             });
         });
 
-        HBox addRow    = new HBox(8, tfNew, btnAdd);
+        HBox addRow    = new HBox(8, tfNew, btnAddCat);
         addRow.setAlignment(Pos.CENTER_LEFT);
         HBox actionRow = new HBox(8, btnRename, btnDelete);
         actionRow.setAlignment(Pos.CENTER_LEFT);
@@ -1270,11 +1279,8 @@ public class InventoryController implements MainController.Refreshable {
         ComboBox<String> cb = new ComboBox<>();
         cb.setPromptText("(No category)");
         cb.setPrefWidth(200);
-        try {
-            cb.setItems(categoryDao.getObservableCategories(type));
-        } catch (SQLException e) {
-            // leave empty
-        }
+        try { cb.setItems(categoryDao.getObservableCategories(type)); }
+        catch (SQLException e) { /* leave empty */ }
         return cb;
     }
 
@@ -1313,7 +1319,7 @@ public class InventoryController implements MainController.Refreshable {
         return btn;
     }
 
-    // ── Admin auth guard — identical to original ──────────────────────────────
+    // ── Admin auth guard ──────────────────────────────────────────────────────
 
     private boolean requireAdminAuth() {
         if (SessionManager.getInstance().isAdmin()) return true;
@@ -1382,11 +1388,8 @@ public class InventoryController implements MainController.Refreshable {
     public void triggerIngredientDeduction(String menuItemName, int quantity) {
         AsyncDataLoader.runVoid(
                 () -> {
-                    try {
-                        ingredientDao.deductStockForMenuItem(menuItemName, quantity);
-                    } catch (SQLException e) {
-                        throw new RuntimeException(e);
-                    }
+                    try { ingredientDao.deductStockForMenuItem(menuItemName, quantity); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 () -> { AppCache.getInstance().invalidateIngredients(); loadIngredients(); },
                 ex -> showError("Ingredient deduction failed", ex.getMessage())
@@ -1396,11 +1399,8 @@ public class InventoryController implements MainController.Refreshable {
     public void triggerPackagingDeduction(String menuItemName, int quantity) {
         AsyncDataLoader.runVoid(
                 () -> {
-                    try {
-                        packagingDao.deductStockForMenuItem(menuItemName, quantity);
-                    } catch (SQLException e) {
-                        throw new RuntimeException(e);
-                    }
+                    try { packagingDao.deductStockForMenuItem(menuItemName, quantity); }
+                    catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 () -> { AppCache.getInstance().invalidatePackaging(); loadPackaging(); },
                 ex -> showError("Packaging deduction failed", ex.getMessage())
