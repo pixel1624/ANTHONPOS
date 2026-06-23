@@ -1,3 +1,7 @@
+// Decide If Check boxes will be save in the database or save it within memory (ingredients view in for reservation
+// Reservation view ingrediens function remain as is or improved? (anthon thoughts)
+// View Ingredients bugs test
+
 package com.example.orderingsystem.Home;
 
 import com.example.orderingsystem.Cache.AppCache;
@@ -654,128 +658,6 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // View items windows
-    // ═══════════════════════════════════════════════════════════════
-
-    private void showFoodReservationItemsWindow(Reservation r) {
-        Stage stage = new Stage();
-        stage.initModality(Modality.APPLICATION_MODAL);
-        stage.setTitle("Food Reservation — " + r.name);
-        VBox layout = new VBox(8);
-        layout.setStyle("-fx-padding: 20;");
-
-        Label header = new Label("📋  Food Reservation for: " + r.name);
-        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14;");
-        String dateStr = r.date != null && r.date.length() >= 10 ? r.date.substring(0, 10) : "N/A";
-        String timeStr = r.date != null && r.date.length() > 10 ? r.date.substring(11) : "";
-        Label dateLabel = new Label("📅  " + dateStr + (timeStr.isBlank() ? "" : "   🕐  " + timeStr));
-        dateLabel.setStyle("-fx-font-size: 12; -fx-text-fill: #6b7280;");
-        Label addrLabel = new Label("📍  " + (r.address == null ? "N/A" : r.address));
-        addrLabel.setStyle("-fx-font-size: 12; -fx-text-fill: #6b7280;");
-        Label totalLine = new Label(String.format("💰  Total: ₱%,.2f", r.price));
-        totalLine.setStyle("-fx-font-size: 13; -fx-font-weight: bold; -fx-text-fill: #059669;");
-
-        layout.getChildren().addAll(header, dateLabel, addrLabel, new Separator(), totalLine);
-
-        // Button to toggle ingredients list
-        Button toggleIngredientsBtn = new Button("Show Ingredients");
-        toggleIngredientsBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-background-radius: 8; -fx-font-size: 12; -fx-padding: 6 12;");
-        VBox ingredientsBox = new VBox(4);
-        ingredientsBox.setVisible(false);
-        ingredientsBox.setManaged(false);
-
-        toggleIngredientsBtn.setOnAction(e -> {
-            if (ingredientsBox.isVisible()) {
-                // Hide the list
-                ingredientsBox.setVisible(false);
-                ingredientsBox.setManaged(false);
-                toggleIngredientsBtn.setText("Show Ingredients");
-            } else {
-                // Show and load ingredients if empty
-                if (ingredientsBox.getChildren().isEmpty()) {
-                    loadIngredients(r.id, ingredientsBox);
-                }
-                ingredientsBox.setVisible(true);
-                ingredientsBox.setManaged(true);
-                toggleIngredientsBtn.setText("Hide Ingredients");
-            }
-        });
-
-        layout.getChildren().addAll(toggleIngredientsBtn, ingredientsBox);
-
-        Button closeBtn = new Button("Close");
-        closeBtn.setOnAction(e -> stage.close());
-        closeBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
-        layout.getChildren().add(closeBtn);
-
-        Scene scene = new Scene(new ScrollPane(layout), 420, 500);
-        stage.setScene(scene);
-        stage.show();
-
-    }
-
-    // Helper method to load ingredients from the database
-    private void loadIngredients(int foodId, VBox container) {
-        // Clear previous items
-        container.getChildren().clear();
-
-        String sql = "SELECT name, quantity FROM food_ingredients WHERE food_id = ?";
-
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, foodId);
-            ResultSet rs = pstmt.executeQuery();
-
-            while (rs.next()) {
-                String ingName = rs.getString("name");
-                String qty = rs.getString("quantity");
-                CheckBox cb = new CheckBox(ingName + " (" + qty + ")");
-                cb.setStyle("-fx-font-size: 12px; -fx-padding: 2 5;");
-                container.getChildren().add(cb);
-            }
-        } catch (SQLException e) {
-            // Handle exception
-            e.printStackTrace();
-            Label errorLabel = new Label("Failed to load ingredients");
-            errorLabel.setStyle("-fx-text-fill: red; -fx-font-size: 12;");
-            container.getChildren().add(errorLabel);
-        }
-    }
-
-    private void showOrderItemsWindow(Order o) {
-        Stage stage = new Stage();
-        stage.initModality(Modality.APPLICATION_MODAL);
-        stage.setTitle("Order #" + o.getId() + " - Items");
-        List<OrderDetail> details = OrderDAO.getOrderDetails(o.getId());
-        VBox layout = new VBox(8);
-        layout.setStyle("-fx-padding: 20;");
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm");
-        Label header = new Label("Order #" + o.getId() + "  |  " + o.getOrderDate().format(fmt));
-        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14;");
-        layout.getChildren().add(header);
-        if (details.isEmpty()) {
-            layout.getChildren().add(new Label("No items found for this order."));
-        } else {
-            for (OrderDetail d : details) {
-                Label item = new Label(String.format("%-20s x%-3d  ₱%.2f  ->  ₱%.2f",
-                        d.getFoodName(), d.getQuantity(), d.getPrice(), d.getSubtotal()));
-                item.setStyle("-fx-font-family: monospace; -fx-font-size: 12;");
-                layout.getChildren().add(item);
-            }
-        }
-        Label totalLine = new Label(String.format("%-28s ₱%.2f", "TOTAL:", o.getTotalAmount()));
-        totalLine.setStyle("-fx-font-family: monospace; -fx-font-size: 13; -fx-font-weight: bold; -fx-padding: 6 0 0 0;");
-        layout.getChildren().addAll(new Separator(), totalLine);
-        Button closeBtn = new Button("Close");
-        closeBtn.setOnAction(e -> stage.close());
-        layout.getChildren().add(closeBtn);
-        ScrollPane scroll = new ScrollPane(layout);
-        scroll.setFitToWidth(true);
-        stage.setScene(new Scene(scroll, 420, 320));
-        stage.showAndWait();
-    }
-
-    // ═══════════════════════════════════════════════════════════════
     // Manual refresh
     // ═══════════════════════════════════════════════════════════════
 
@@ -1136,36 +1018,6 @@ public class HomeController {
         row.getChildren().addAll(lbl, control);
         return row;
     }
-
-    private void showIngredientWindow(Reservation r) {
-        Stage ingStage = new Stage();
-        ingStage.setTitle("Ingredients: " + r.name);
-        ingStage.initModality(Modality.APPLICATION_MODAL);
-
-        VBox checklistContainer = new VBox(10);
-        checklistContainer.setPadding(new Insets(15));
-        checklistContainer.setStyle("-fx-background-color: white;");
-
-        // Call your existing helper method to fill the container
-        populateIngredientChecklist(r.orderPackage, checklistContainer);
-
-        ScrollPane scrollPane = new ScrollPane(checklistContainer);
-        scrollPane.setFitToWidth(true);
-        scrollPane.setPrefHeight(300);
-
-        Button closeBtn = new Button("Close");
-        closeBtn.setStyle("-fx-padding: 5 15; -fx-cursor: hand;");
-        closeBtn.setOnAction(e -> ingStage.close());
-
-        VBox layout = new VBox(15, new Label("Prep List for " + r.name), scrollPane, closeBtn);
-        layout.setPadding(new Insets(20));
-        layout.setAlignment(Pos.CENTER);
-
-        ingStage.setScene(new Scene(layout, 300, 450));
-        ingStage.show();
-    }
-
-
 
     // ═══════════════════════════════════════════════════════════════
     // Calendar — date-type map (Food=green, Event=red, Both=striped)
@@ -1650,45 +1502,514 @@ public class HomeController {
     private void showInfoWindow(Reservation r) {
         Stage infoStage = new Stage();
         infoStage.initModality(Modality.APPLICATION_MODAL);
-        infoStage.setTitle("Reservation Info");
+        infoStage.setTitle("Reservation Info — " + r.name);
+
         String payType = (r.paymentType == null || r.paymentType.isEmpty()) ? "Full" : r.paymentType;
+
+        // ── Receipt-style info label ──────────────────────────────
         String info =
-                "Name        : " + r.name + "\n" +
+                "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+                        "  RESERVATION DETAILS\n" +
+                        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+                        "Name        : " + r.name + "\n" +
                         "Type        : " + (r.type == null ? "N/A" : r.type) + "\n" +
                         "Date        : " + r.date + "\n" +
-                        "Package     : " + r.orderPackage + "\n" +
+                        "Contact     : " + (r.contact == null || r.contact.isEmpty() ? "N/A" : r.contact) + "\n" +
+                        "Address     : " + (r.address == null || r.address.isEmpty() ? "N/A" : r.address) + "\n" +
                         "Total Guests: " + r.totalGuests + "\n" +
-                        "Address     : " + r.address + "\n" +
                         "Status      : " + (r.status == null || r.status.isEmpty() ? "Pending" : r.status) + "\n" +
+                        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
                         "Price       : " + (r.price <= 0 ? "Not set" : "₱" + String.format("%,.2f", r.price)) + "\n" +
                         "Pay Type    : " + payType + "\n" +
                         "Amount Paid : ₱" + String.format("%,.2f", r.amountPaid) + "\n" +
-                        "Balance     : " + (r.balance <= 0 ? "None" : "₱" + String.format("%,.2f", r.balance));
+                        "Balance     : " + (r.balance <= 0 ? "None" : "₱" + String.format("%,.2f", r.balance)) + "\n" +
+                        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━";
+
         Label infoLabel = new Label(info);
-        infoLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 13; -fx-padding: 20;");
+        infoLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 12px; -fx-padding: 10;");
 
-        // Create the "View Ingredients" button
-        Button viewIngredientsBtn = new Button("View Ingredients");
-        viewIngredientsBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 8; -fx-padding: 6 12; -fx-cursor: hand;");
-        // Set action to open the ingredients window
-        viewIngredientsBtn.setOnAction(e -> showIngredientWindow(r));
+        // ── Bottom section: package or food order summary ─────────
+        VBox bottomSection = new VBox(6);
+        bottomSection.setStyle(
+                "-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb;" +
+                        "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8;" +
+                        "-fx-padding: 10;");
 
-        // Create the "Close" button
+        boolean isFood = "Food".equalsIgnoreCase(r.type);
+
+        if (isFood) {
+            // Food reservation — show what they ordered
+            String orderSummary = (r.customOrder == null || r.customOrder.isBlank())
+                    ? "No food order recorded." : r.customOrder;
+
+            Label orderTitle = new Label("🍽  Food Order:");
+            orderTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
+
+            Label orderLabel = new Label(orderSummary);
+            orderLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #111827; -fx-wrap-text: true;");
+            orderLabel.setWrapText(true);
+
+            Button viewOrderBtn = new Button("🍽  View This Food Order");
+            viewOrderBtn.setStyle(
+                    "-fx-background-color: #22c55e; -fx-text-fill: white; -fx-font-weight: bold;" +
+                            "-fx-font-size: 12px; -fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;");
+            viewOrderBtn.setMaxWidth(Double.MAX_VALUE);
+
+            // Only enable if there's an actual custom order
+            if (r.customOrder == null || r.customOrder.isBlank()) {
+                viewOrderBtn.setDisable(true);
+            } else {
+                viewOrderBtn.setOnAction(e -> showFoodOrderDetailsWindow(r));
+            }
+
+            bottomSection.getChildren().addAll(orderTitle, orderLabel, viewOrderBtn);
+
+        } else {
+            // Event reservation — show the package
+            String pkgDisplay = (r.packageName == null || r.packageName.isBlank())
+                    ? (r.orderPackage > 0 ? "Package " + r.orderPackage : "No package selected")
+                    : r.packageName;
+            String pkgPrice = r.price > 0 ? "  —  ₱" + String.format("%,.2f", r.price) : "";
+
+            Label pkgTitle = new Label("📦  Package Selected:");
+            pkgTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
+
+            Label pkgLabel = new Label(pkgDisplay + pkgPrice);
+            pkgLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+
+            Button viewPkgBtn = new Button("📦  View This Package");
+            viewPkgBtn.setStyle(
+                    "-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-weight: bold;" +
+                            "-fx-font-size: 12px; -fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;");
+            viewPkgBtn.setMaxWidth(Double.MAX_VALUE);
+
+            if (r.packageName == null || r.packageName.isBlank()) {
+                viewPkgBtn.setDisable(true);
+            } else {
+                viewPkgBtn.setOnAction(e -> showEventPackageDetailsWindow(r));
+            }
+
+            bottomSection.getChildren().addAll(pkgTitle, pkgLabel, viewPkgBtn);
+        }
+
+        // ── Close button ──────────────────────────────────────────
         Button closeBtn = new Button("Close");
         closeBtn.setOnAction(e -> infoStage.close());
-        closeBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+        closeBtn.setStyle(
+                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
 
-        // Arrange buttons in an HBox
-        HBox buttonBox = new HBox(10, viewIngredientsBtn, closeBtn);
-        buttonBox.setAlignment(Pos.CENTER);
+        HBox closeBtnRow = new HBox(closeBtn);
+        closeBtnRow.setAlignment(Pos.CENTER_RIGHT);
 
-        // Create the layout VBox
-        VBox layout = new VBox(15, infoLabel, buttonBox);
-        layout.setStyle("-fx-padding: 20;");
+        VBox layout = new VBox(10, infoLabel, bottomSection, closeBtnRow);
+        layout.setStyle("-fx-padding: 20; -fx-background-color: white;");
 
-        infoStage.setScene(new Scene(layout, 420, 430));
+        ScrollPane scroll = new ScrollPane(layout);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: white; -fx-background: white;");
+
+        infoStage.setScene(new Scene(scroll, 440, 560));
         infoStage.showAndWait();
     }
+
+    private void showFoodOrderDetailsWindow(Reservation r) {
+        Stage stage = new Stage();
+        stage.initModality(Modality.APPLICATION_MODAL);
+        stage.setTitle("Food Order — " + r.name);
+
+        VBox layout = new VBox(10);
+        layout.setStyle("-fx-padding: 20; -fx-background-color: white;");
+
+        // ── Header ────────────────────────────────────────────────
+        Label header = new Label("🍽  Food Order for: " + r.name);
+        header.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+
+        String dateStr = (r.date != null && r.date.length() >= 10) ? r.date.substring(0, 10) : "N/A";
+        String timeStr = (r.date != null && r.date.length() > 10) ? r.date.substring(11) : "";
+        Label subHeader = new Label("📅  " + dateStr + (timeStr.isBlank() ? "" : "   🕐  " + timeStr));
+        subHeader.setStyle("-fx-font-size: 11px; -fx-text-fill: #6b7280;");
+
+        layout.getChildren().addAll(header, subHeader, new Separator());
+
+        // ── Parse food names from customOrder ─────────────────────
+        // customOrder is stored as comma-separated: "Fried Chicken, Spaghetti, Lumpia"
+        String[] dishNames = r.customOrder.split("\\n");
+
+        if (dishNames.length == 0) {
+            Label empty = new Label("No food items found.");
+            empty.setStyle("-fx-text-fill: #9ca3af; -fx-font-size: 12px;");
+            layout.getChildren().add(empty);
+        } else {
+            for (String rawName : dishNames) {
+                String dishName = rawName.trim().replaceAll("^[•\\-\\*]+\\s*", "");
+                if (dishName.isEmpty()) continue;
+
+                // ── Dish card ─────────────────────────────────────
+                VBox dishCard = new VBox(4);
+                dishCard.setStyle(
+                        "-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb;" +
+                                "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8;" +
+                                "-fx-padding: 10;");
+
+                // Dish header row with expand button
+                HBox dishHeader = new HBox(8);
+                dishHeader.setAlignment(Pos.CENTER_LEFT);
+
+                Button expandBtn = new Button("▶");
+                expandBtn.setStyle(
+                        "-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                                "-fx-font-size: 10px; -fx-font-weight: bold; -fx-background-radius: 4;" +
+                                "-fx-padding: 3 7; -fx-cursor: hand;");
+                expandBtn.setMinWidth(30);
+
+                Label dishLabel = new Label("🍴  " + dishName);
+                dishLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+                HBox.setHgrow(dishLabel, Priority.ALWAYS);
+
+                dishHeader.getChildren().addAll(expandBtn, dishLabel);
+
+                // ── Ingredient checklist (hidden by default) ──────
+                VBox ingredientBox = new VBox(5);
+                ingredientBox.setVisible(false);
+                ingredientBox.setManaged(false);
+                ingredientBox.setStyle("-fx-padding: 5 0 0 10;");
+
+                // Expand/collapse toggle
+                final boolean[] loaded = {false};
+                expandBtn.setOnAction(e -> {
+                    boolean isOpen = ingredientBox.isVisible();
+                    if (!isOpen) {
+                        // Load ingredients only once
+                        if (!loaded[0]) {
+                            loadIngredientsByFoodName(dishName, ingredientBox);
+                            loaded[0] = true;
+                        }
+                        ingredientBox.setVisible(true);
+                        ingredientBox.setManaged(true);
+                        expandBtn.setText("▼");
+                        expandBtn.setStyle(
+                                "-fx-background-color: #22c55e; -fx-text-fill: white;" +
+                                        "-fx-font-size: 10px; -fx-font-weight: bold; -fx-background-radius: 4;" +
+                                        "-fx-padding: 3 7; -fx-cursor: hand;");
+                    } else {
+                        ingredientBox.setVisible(false);
+                        ingredientBox.setManaged(false);
+                        expandBtn.setText("▶");
+                        expandBtn.setStyle(
+                                "-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                                        "-fx-font-size: 10px; -fx-font-weight: bold; -fx-background-radius: 4;" +
+                                        "-fx-padding: 3 7; -fx-cursor: hand;");
+                    }
+                });
+
+                dishCard.getChildren().addAll(dishHeader, ingredientBox);
+                layout.getChildren().add(dishCard);
+            }
+        }
+
+        // ── Total + Close ─────────────────────────────────────────
+        layout.getChildren().add(new Separator());
+        Label totalLabel = new Label(String.format("💰  Total: ₱%,.2f", r.price));
+        totalLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #059669;");
+
+        Button closeBtn = new Button("Close");
+        closeBtn.setStyle(
+                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+        closeBtn.setOnAction(e -> stage.close());
+
+        HBox bottomRow = new HBox(10, totalLabel, closeBtn);
+        bottomRow.setAlignment(Pos.CENTER_RIGHT);
+        HBox.setHgrow(totalLabel, Priority.ALWAYS);
+
+        layout.getChildren().add(bottomRow);
+
+        ScrollPane scroll = new ScrollPane(layout);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: white; -fx-background: white;");
+
+        stage.setScene(new Scene(scroll, 460, 540));
+        stage.showAndWait();
+    }
+
+    private void showEventPackageDetailsWindow(Reservation r) {
+        Stage stage = new Stage();
+        stage.initModality(Modality.APPLICATION_MODAL);
+        stage.setTitle("Package Details — " + r.name);
+
+        VBox layout = new VBox(10);
+        layout.setStyle("-fx-padding: 20; -fx-background-color: white;");
+
+        // ── Header ────────────────────────────────────────────────
+        Label header = new Label("📦  Package Details");
+        header.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+
+        Label clientLabel = new Label("👤  Client: " + r.name);
+        clientLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+
+        layout.getChildren().addAll(header, clientLabel, new Separator());
+
+        // ── Fetch package description from DB ─────────────────────
+        String pkgName = r.packageName == null ? "" : r.packageName.trim();
+        String description = "";
+        double pkgPrice = r.price;
+
+        String sql = "SELECT description, price FROM packages WHERE package_name = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, pkgName);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                description = rs.getString("description");
+                pkgPrice    = rs.getDouble("price");
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        // ── Package name + price card ─────────────────────────────
+        VBox pkgCard = new VBox(6);
+        pkgCard.setStyle(
+                "-fx-background-color: #f0f4ff; -fx-border-color: #4a6cf7;" +
+                        "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8;" +
+                        "-fx-padding: 12;");
+
+        Label pkgNameLabel = new Label("📦  " + (pkgName.isEmpty() ? "Unknown Package" : pkgName));
+        pkgNameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1e3a8a;");
+
+        Label pkgPriceLabel = new Label("₱" + String.format("%,.2f", pkgPrice));
+        pkgPriceLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
+
+        pkgCard.getChildren().addAll(pkgNameLabel, pkgPriceLabel);
+        layout.getChildren().add(pkgCard);
+
+        // ── Description / inclusions ──────────────────────────────
+        Label inclTitle = new Label("📋  Package Inclusions:");
+        inclTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
+        layout.getChildren().add(inclTitle);
+
+        if (description == null || description.isBlank()) {
+            Label noDesc = new Label("No description available for this package.");
+            noDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af; -fx-font-style: italic;");
+            layout.getChildren().add(noDesc);
+        } else {
+            // Split description by newline and render each line
+            String[] lines = description.split("\\n");
+            for (String line : lines) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) continue;
+
+                // Bullet point styling
+                String display = trimmed.startsWith("-") ? trimmed : "• " + trimmed;
+                Label lineLabel = new Label(display);
+                lineLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #374151; -fx-padding: 1 0;");
+                lineLabel.setWrapText(true);
+                layout.getChildren().add(lineLabel);
+            }
+        }
+
+        // ── Note about ingredients ────────────────────────────────
+        layout.getChildren().add(new Separator());
+        Label note = new Label("The view ingredients for events reservation is still being discussed");
+        note.setStyle("-fx-font-size: 11px; -fx-text-fill: #9ca3af; -fx-font-style: italic;");
+        note.setWrapText(true);
+        layout.getChildren().add(note);
+
+        // ── Close button ──────────────────────────────────────────
+        Button closeBtn = new Button("Close");
+        closeBtn.setStyle(
+                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+        closeBtn.setOnAction(e -> stage.close());
+
+        HBox closeBtnRow = new HBox(closeBtn);
+        closeBtnRow.setAlignment(Pos.CENTER_RIGHT);
+        layout.getChildren().add(closeBtnRow);
+
+        ScrollPane scroll = new ScrollPane(layout);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: white; -fx-background: white;");
+
+        stage.setScene(new Scene(scroll, 440, 500));
+        stage.showAndWait();
+    }
+
+    private void loadIngredientsByFoodName(String foodName, VBox container) {
+        container.getChildren().clear();
+
+        // Step 1: Find food_id by name
+        String findFoodSql = "SELECT id FROM foods WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))";
+        int foodId = -1;
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(findFoodSql)) {
+            ps.setString(1, foodName);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                foodId = rs.getInt("id");
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            Label err = new Label(" Error looking up food.");
+            err.setStyle("-fx-text-fill: #dc2626; -fx-font-size: 11px;");
+            container.getChildren().add(err);
+            return;
+        }
+
+        if (foodId == -1) {
+            // Food not found in menu
+            Label notFound = new Label("  \"" + foodName + "\" not found in menu.");
+            notFound.setStyle("-fx-text-fill: #d97706; -fx-font-size: 11px; -fx-font-style: italic;");
+            container.getChildren().add(notFound);
+            return;
+        }
+
+        // Step 2: Fetch ingredients by food_id
+        String ingSql = "SELECT name, quantity FROM food_ingredients WHERE food_id = ?";
+        boolean hasIngredients = false;
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(ingSql)) {
+            ps.setInt(1, foodId);
+            ResultSet rs = ps.executeQuery();
+
+            while (rs.next()) {
+                hasIngredients = true;
+                String ingName = rs.getString("name");
+                String qty     = rs.getString("quantity");
+
+                CheckBox cb = new CheckBox(ingName + "  (" + qty + ")");
+                cb.setStyle("-fx-font-size: 12px; -fx-padding: 2 5; -fx-text-fill: #374151;");
+                container.getChildren().add(cb);
+            }
+
+            if (!hasIngredients) {
+                Label noRec = new Label("📭  No recipe added yet for this dish.");
+                noRec.setStyle("-fx-font-size: 11px; -fx-text-fill: #9ca3af; -fx-font-style: italic;");
+                container.getChildren().add(noRec);
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+            Label err = new Label("⚠️  Failed to load ingredients.");
+            err.setStyle("-fx-text-fill: #dc2626; -fx-font-size: 11px;");
+            container.getChildren().add(err);
+        }
+    }
+
+    private void showFoodReservationItemsWindow(Reservation r) {
+        Stage stage = new Stage();
+        stage.initModality(Modality.APPLICATION_MODAL);
+        stage.setTitle("Food Reservation — " + r.name);
+
+        VBox layout = new VBox(10);
+        layout.setStyle("-fx-padding: 20; -fx-background-color: white;");
+
+        Label header = new Label("🍽  Food Order for: " + r.name);
+        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #111827;");
+
+        String dateStr = (r.date != null && r.date.length() >= 10) ? r.date.substring(0, 10) : "N/A";
+        String timeStr = (r.date != null && r.date.length() > 10) ? r.date.substring(11) : "";
+        Label dateLabel = new Label("📅  " + dateStr + (timeStr.isBlank() ? "" : "   🕐  " + timeStr));
+        dateLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+
+        Label addrLabel = new Label("📍  " + (r.address == null ? "N/A" : r.address));
+        addrLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+
+        Label totalLine = new Label(String.format("💰  Total: ₱%,.2f", r.price));
+        totalLine.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #059669;");
+
+        layout.getChildren().addAll(header, dateLabel, addrLabel, new Separator(), totalLine, new Separator());
+
+        // ── Parse and render each dish with ingredient checklist ──
+        if (r.customOrder == null || r.customOrder.isBlank()) {
+            Label empty = new Label("No food order recorded.");
+            empty.setStyle("-fx-text-fill: #9ca3af; -fx-font-size: 12px;");
+            layout.getChildren().add(empty);
+        } else {
+            String[] dishNames = r.customOrder.split("\\n");
+            for (String rawName : dishNames) {
+                String dishName = rawName.trim().replaceAll("^[•\\-\\*]+\\s*", "");
+                if (dishName.isEmpty()) continue;
+
+                VBox dishCard = new VBox(4);
+                dishCard.setStyle(
+                        "-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb;" +
+                                "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8;" +
+                                "-fx-padding: 10;");
+
+                HBox dishHeader = new HBox(8);
+                dishHeader.setAlignment(Pos.CENTER_LEFT);
+
+                Button expandBtn = new Button("▶");
+                expandBtn.setStyle(
+                        "-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                                "-fx-font-size: 10px; -fx-font-weight: bold; -fx-background-radius: 4;" +
+                                "-fx-padding: 3 7; -fx-cursor: hand;");
+                expandBtn.setMinWidth(30);
+
+                Label dishLabel = new Label("🍴  " + dishName);
+                dishLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+                HBox.setHgrow(dishLabel, Priority.ALWAYS);
+
+                dishHeader.getChildren().addAll(expandBtn, dishLabel);
+
+                VBox ingredientBox = new VBox(5);
+                ingredientBox.setVisible(false);
+                ingredientBox.setManaged(false);
+                ingredientBox.setStyle("-fx-padding: 5 0 0 10;");
+
+                final boolean[] loaded = {false};
+                expandBtn.setOnAction(e -> {
+                    boolean isOpen = ingredientBox.isVisible();
+                    if (!isOpen) {
+                        if (!loaded[0]) {
+                            loadIngredientsByFoodName(dishName, ingredientBox);
+                            loaded[0] = true;
+                        }
+                        ingredientBox.setVisible(true);
+                        ingredientBox.setManaged(true);
+                        expandBtn.setText("▼");
+                        expandBtn.setStyle(
+                                "-fx-background-color: #22c55e; -fx-text-fill: white;" +
+                                        "-fx-font-size: 10px; -fx-font-weight: bold; -fx-background-radius: 4;" +
+                                        "-fx-padding: 3 7; -fx-cursor: hand;");
+                    } else {
+                        ingredientBox.setVisible(false);
+                        ingredientBox.setManaged(false);
+                        expandBtn.setText("▶");
+                        expandBtn.setStyle(
+                                "-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                                        "-fx-font-size: 10px; -fx-font-weight: bold; -fx-background-radius: 4;" +
+                                        "-fx-padding: 3 7; -fx-cursor: hand;");
+                    }
+                });
+
+                dishCard.getChildren().addAll(dishHeader, ingredientBox);
+                layout.getChildren().add(dishCard);
+            }
+        }
+
+        layout.getChildren().add(new Separator());
+        Button closeBtn = new Button("Close");
+        closeBtn.setOnAction(e -> stage.close());
+        closeBtn.setStyle(
+                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+
+        HBox closeBtnRow = new HBox(closeBtn);
+        closeBtnRow.setAlignment(Pos.CENTER_RIGHT);
+        layout.getChildren().add(closeBtnRow);
+
+        ScrollPane scroll = new ScrollPane(layout);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: white; -fx-background: white;");
+
+        stage.setScene(new Scene(scroll, 460, 540));
+        stage.show();
+    }
+
 
     // ═══════════════════════════════════════════════════════════════
     // Shared helpers
@@ -1741,47 +2062,42 @@ public class HomeController {
         return r;
     }
 
+    private void showOrderItemsWindow(Order o) {
+        Stage stage = new Stage();
+        stage.initModality(Modality.APPLICATION_MODAL);
+        stage.setTitle("Order #" + o.getId() + " - Items");
+        List<OrderDetail> details = OrderDAO.getOrderDetails(o.getId());
+        VBox layout = new VBox(8);
+        layout.setStyle("-fx-padding: 20;");
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm");
+        Label header = new Label("Order #" + o.getId() + "  |  " + o.getOrderDate().format(fmt));
+        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14;");
+        layout.getChildren().add(header);
+        if (details.isEmpty()) {
+            layout.getChildren().add(new Label("No items found for this order."));
+        } else {
+            for (OrderDetail d : details) {
+                Label item = new Label(String.format("%-20s x%-3d  ₱%.2f  ->  ₱%.2f",
+                        d.getFoodName(), d.getQuantity(), d.getPrice(), d.getSubtotal()));
+                item.setStyle("-fx-font-family: monospace; -fx-font-size: 12;");
+                layout.getChildren().add(item);
+            }
+        }
+        Label totalLine = new Label(String.format("%-28s ₱%.2f", "TOTAL:", o.getTotalAmount()));
+        totalLine.setStyle("-fx-font-family: monospace; -fx-font-size: 13; -fx-font-weight: bold; -fx-padding: 6 0 0 0;");
+        layout.getChildren().addAll(new Separator(), totalLine);
+        Button closeBtn = new Button("Close");
+        closeBtn.setOnAction(e -> stage.close());
+        layout.getChildren().add(closeBtn);
+        ScrollPane scroll = new ScrollPane(layout);
+        scroll.setFitToWidth(true);
+        stage.setScene(new Scene(scroll, 420, 320));
+        stage.showAndWait();
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // Reservation data class
     // ═══════════════════════════════════════════════════════════════
-    private void populateIngredientChecklist(int foodId, VBox checklistContainer) {
-        checklistContainer.getChildren().clear();
-
-        String sql = "SELECT name, quantity FROM food_ingredients WHERE food_id = ?";
-
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-            pstmt.setInt(1, foodId);
-            ResultSet rs = pstmt.executeQuery();
-
-            while (rs.next()) {
-                String name = rs.getString("name");
-                String qty = rs.getString("quantity");
-
-                // 2. Create the CheckBox dynamically
-                CheckBox cb = new CheckBox(name + " (" + qty + ")");
-                cb.setStyle("-fx-font-size: 13px; -fx-padding: 5px;");
-
-                // 3. Add to the VBox
-                checklistContainer.getChildren().add(cb);
-            }
-        } catch (SQLException e) {
-            showError("Failed to load ingredients: " + e.getMessage());
-        }
-    }
-
-    private void showError(String message) {
-        javafx.application.Platform.runLater(() -> {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Error");
-            alert.setHeaderText(null);
-            alert.setContentText(message);
-            alert.showAndWait();
-        });
-    }
-
-
     public static class Reservation {
         int    id;
         String name, type, date, address, status;
