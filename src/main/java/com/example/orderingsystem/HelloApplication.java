@@ -84,4 +84,3 @@ public class HelloApplication extends Application {
         }
     }
 }
-//RESET

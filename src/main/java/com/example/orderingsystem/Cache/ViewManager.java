@@ -149,4 +149,5 @@ public class ViewManager {
     public static final String INVENTORY   = "/com/example/orderingsystem/Inventory/Inventory.fxml";
     public static final String RESERVATION = "/com/example/orderingsystem/Reservation/Reservation.fxml";
     public static final String MANAGEMENT  = "/com/example/orderingsystem/Management/Management.fxml";
+    public static final String SALES_REPORT = "/com/example/orderingsystem/SalesReport/SalesReport.fxml";
 }

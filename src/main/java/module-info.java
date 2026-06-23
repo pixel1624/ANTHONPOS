@@ -7,6 +7,7 @@ module com.example.orderingsystem {
     requires com.google.gson;
     requires org.slf4j;
     requires org.xerial.sqlitejdbc;
+    requires java.desktop;
 
     opens com.example.orderingsystem to javafx.fxml;
     exports com.example.orderingsystem;
@@ -49,4 +50,7 @@ module com.example.orderingsystem {
 
     exports com.example.orderingsystem.sync;
     opens com.example.orderingsystem.sync to javafx.fxml;
+
+    exports com.example.orderingsystem.SalesReport;
+    opens com.example.orderingsystem.SalesReport to javafx.fxml;
 }
