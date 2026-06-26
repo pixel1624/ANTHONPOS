@@ -13,18 +13,23 @@ import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.io.IOException;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 public class OrderController {
 
@@ -57,6 +62,9 @@ public class OrderController {
     private final ObservableList<CartItem> cartItems = FXCollections.observableArrayList();
     private Category currentCategory;
 
+    // Packaging column — created programmatically so it works without changing the FXML column list
+    private TableColumn<CartItem, Void> cartPackagingCol;
+
     @FXML
     public void initialize() {
         setupCartTable();
@@ -67,10 +75,6 @@ public class OrderController {
         listenToCategoryChanges();
     }
 
-    /**
-     * Whenever AppCache categories change (add/rename/delete from Management),
-     * the category panel here reloads automatically — no manual refresh needed.
-     */
     private void listenToCategoryChanges() {
         AppCache.getInstance().getCategories().addListener(
                 (ListChangeListener<Category>) change ->
@@ -140,7 +144,6 @@ public class OrderController {
             categoryContainer.getChildren().add(createCategoryButton(c));
         }
 
-        // If the selected category was removed, clear the food panel
         if (currentCategory != null) {
             boolean stillExists = cats.stream()
                     .anyMatch(c -> c.getId() == currentCategory.getId());
@@ -293,8 +296,12 @@ public class OrderController {
     }
 
     private void addToCart(MenuItem item) {
+        // Only merge into an existing row if it has the same food AND no packaging.
+        // Rows with packaging are treated as distinct entries (different serving style),
+        // so clicking the card again always creates a fresh unpackaged row for that food.
         Optional<CartItem> existing = cartItems.stream()
-                .filter(ci -> ci.getId() == item.getId()).findFirst();
+                .filter(ci -> ci.getId() == item.getId() && !ci.hasPackaging())
+                .findFirst();
         if (existing.isPresent()) {
             existing.get().setQuantity(existing.get().getQuantity() + 1);
             cartTable.refresh();
@@ -314,6 +321,7 @@ public class OrderController {
         cartNameCol.setCellValueFactory(data ->
                 new SimpleStringProperty(data.getValue().getName()));
 
+        // Qty column with ± buttons
         cartQtyCol.setCellValueFactory(data ->
                 new SimpleIntegerProperty(data.getValue().getQuantity()).asObject());
         cartQtyCol.setCellFactory(col -> new TableCell<>() {
@@ -364,10 +372,116 @@ public class OrderController {
         cartSubtotalCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double subtotal, boolean empty) {
                 super.updateItem(subtotal, empty);
-                setText(empty || subtotal == null ? null :
-                        String.format("₱%.2f", subtotal));
+                setText(empty || subtotal == null ? null : String.format("₱%.2f", subtotal));
             }
         });
+
+        // ── Packaging column (📦 button) ──────────────────────────────────────
+        cartPackagingCol = new TableColumn<>("📦");
+        cartPackagingCol.setPrefWidth(50);
+        cartPackagingCol.setMinWidth(45);
+        cartPackagingCol.setMaxWidth(60);
+        cartPackagingCol.setCellFactory(col -> new TableCell<>() {
+            private final Button btn = new Button("📦");
+            {
+                btn.setStyle(
+                        "-fx-background-color: transparent;" +
+                        "-fx-font-size: 16px;" +
+                        "-fx-cursor: hand;" +
+                        "-fx-padding: 2 4;");
+                btn.setTooltip(new Tooltip("Select packaging / utensils"));
+                btn.setOnAction(e -> {
+                    CartItem item = getTableView().getItems().get(getIndex());
+                    openPackagingDialog(item);
+                });
+            }
+            @Override protected void updateItem(Void v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty) { setGraphic(null); return; }
+                CartItem item = getTableView().getItems().get(getIndex());
+                // Tint the button green if packaging has been selected
+                if (item.hasPackaging()) {
+                    btn.setStyle(
+                            "-fx-background-color: #dcfce7;" +
+                            "-fx-background-radius: 6;" +
+                            "-fx-font-size: 15px;" +
+                            "-fx-cursor: hand;" +
+                            "-fx-padding: 2 4;");
+                } else {
+                    btn.setStyle(
+                            "-fx-background-color: transparent;" +
+                            "-fx-font-size: 16px;" +
+                            "-fx-cursor: hand;" +
+                            "-fx-padding: 2 4;");
+                }
+                setGraphic(btn);
+            }
+        });
+        cartTable.getColumns().add(cartPackagingCol);
+    }
+
+    // ── Packaging dialog ──────────────────────────────────────────────────────
+
+    private void openPackagingDialog(CartItem cartItem) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(
+                    "/com/example/orderingsystem/Ordering/PackagingSelection.fxml"));
+            javafx.scene.Parent root = loader.load();
+
+            PackagingSelectionController ctrl = loader.getController();
+            ctrl.setCartItem(cartItem);
+
+            Stage dialog = new Stage();
+            dialog.setTitle("Packaging / Utensils — " + cartItem.getName());
+            dialog.initModality(Modality.APPLICATION_MODAL);
+            dialog.setScene(new Scene(root));
+            dialog.setResizable(false);
+            dialog.showAndWait();
+
+            if (ctrl.isConfirmed()) {
+                List<SelectedPackaging> result = ctrl.getResult();
+                cartItem.setSelectedPackaging(result);
+
+                // If the cashier cleared all packaging from this row, check whether
+                // another unpackaged row for the same food already exists.
+                // If so, merge this row into that one and remove the duplicate.
+                if (!cartItem.hasPackaging()) {
+                    Optional<CartItem> sibling = cartItems.stream()
+                            .filter(ci -> ci != cartItem
+                                    && ci.getId() == cartItem.getId()
+                                    && !ci.hasPackaging())
+                            .findFirst();
+                    if (sibling.isPresent()) {
+                        sibling.get().setQuantity(sibling.get().getQuantity() + cartItem.getQuantity());
+                        cartItems.remove(cartItem);
+                    }
+                }
+
+                cartTable.refresh();
+            }
+        } catch (IOException ex) {
+            ex.printStackTrace();
+            new Alert(Alert.AlertType.ERROR, "Could not open packaging dialog.").show();
+        }
+    }
+
+    /** Show a read-only popup summarising the packaging on a cart item. */
+    private void showPackagingSummary(CartItem cartItem) {
+        if (!cartItem.hasPackaging()) {
+            new Alert(Alert.AlertType.INFORMATION,
+                    "No packaging selected for " + cartItem.getName() + ".").show();
+            return;
+        }
+        StringBuilder sb = new StringBuilder("Packaging for " + cartItem.getName() + ":\n\n");
+        for (SelectedPackaging sp : cartItem.getSelectedPackaging()) {
+            sb.append(String.format("  • %s — %.0f %s%n",
+                    sp.getName(), sp.getQuantity(), sp.getUnit()));
+        }
+        Alert a = new Alert(Alert.AlertType.INFORMATION);
+        a.setTitle("Packaging Summary");
+        a.setHeaderText(cartItem.getName());
+        a.setContentText(sb.toString());
+        a.showAndWait();
     }
 
     private void updateTotal() {
@@ -438,10 +552,10 @@ public class OrderController {
             }
         }
 
-        // Low-stock check
+        // Low-stock check (ingredients)
         List<String> menuItemNames = cartItems.stream()
                 .map(CartItem::getName)
-                .collect(java.util.stream.Collectors.toList());
+                .collect(Collectors.toList());
         try {
             InventoryDAO inventoryDAO = new InventoryDAO();
             List<String> lowStock =
@@ -459,7 +573,7 @@ public class OrderController {
             }
         } catch (Exception e) { e.printStackTrace(); }
 
-        // Order summary
+        // Build order summary
         StringBuilder summary = new StringBuilder("Order Summary:\n\n");
         summary.append("Customer : ").append(customerName).append("\n");
         summary.append("Payment  : ").append(paymentMethod).append("\n");
@@ -471,9 +585,16 @@ public class OrderController {
         }
         if (!notes.isEmpty()) summary.append("Notes    : ").append(notes).append("\n");
         summary.append("\n");
-        cartItems.forEach(ci -> summary.append(
-                String.format("%-20s x%d  ₱%.2f%n",
-                        ci.getName(), ci.getQuantity(), ci.getSubtotal())));
+        for (CartItem ci : cartItems) {
+            summary.append(String.format("%-20s x%d  ₱%.2f%n",
+                    ci.getName(), ci.getQuantity(), ci.getSubtotal()));
+            if (ci.hasPackaging()) {
+                for (SelectedPackaging sp : ci.getSelectedPackaging()) {
+                    summary.append(String.format("    + %-16s %.0f %s%n",
+                            sp.getName(), sp.getQuantity(), sp.getUnit()));
+                }
+            }
+        }
         summary.append(String.format("%n%-20s       ₱%.2f", "TOTAL:", total));
 
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
@@ -595,8 +716,7 @@ public class OrderController {
                 s.setContentText("Receipt sent to printer successfully!");
                 s.showAndWait();
             } else {
-                new Alert(Alert.AlertType.ERROR,
-                        "Printing failed. Please try again.").show();
+                new Alert(Alert.AlertType.ERROR, "Printing failed. Please try again.").show();
             }
         }
     }
@@ -620,9 +740,16 @@ public class OrderController {
         sb.append(dline)
                 .append(String.format("%-18s %4s  %8s%n", "Item", "Qty", "Subtotal"))
                 .append(dline);
-        for (CartItem item : cartItems)
+        for (CartItem item : cartItems) {
             sb.append(String.format("%-18s x%-3d  ₱%7.2f%n",
                     item.getName(), item.getQuantity(), item.getSubtotal()));
+            if (item.hasPackaging()) {
+                for (SelectedPackaging sp : item.getSelectedPackaging()) {
+                    sb.append(String.format("  + %-16s%.0f %s%n",
+                            sp.getName(), sp.getQuantity(), sp.getUnit()));
+                }
+            }
+        }
         sb.append(dline)
                 .append(String.format("%-18s       ₱%7.2f%n", "TOTAL:", total));
         sb.append(dline);

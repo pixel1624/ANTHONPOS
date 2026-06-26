@@ -11,6 +11,10 @@ import java.util.List;
 public class OrderDAO {
 
     // ── SAVE ORDER ────────────────────────────────────────────────────────────
+    /**
+     * Saves the order, its line items, and the selected packaging for each item
+     * in a single transaction.  Returns the new order ID, or -1 on failure.
+     */
     public static int saveOrder(ObservableList<CartItem> cartItems, double totalAmount,
                                 String customerName, String notes,
                                 String paymentMethod, String gcashReference,
@@ -25,10 +29,16 @@ public class OrderDAO {
                 "INSERT INTO order_details(order_id, food_id, food_name, quantity, price, subtotal) " +
                         "VALUES (?,?,?,?,?,?)";
 
+        // Each row records: which order, which packaging item, and how many units
+        String packagingSql =
+                "INSERT INTO order_packaging(order_id, packaging_id, quantity) VALUES (?,?,?)";
+
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
 
             int orderId;
+
+            // 1. Insert the order header
             try (PreparedStatement stmt = conn.prepareStatement(orderSql, Statement.RETURN_GENERATED_KEYS)) {
                 stmt.setString(1, customerName);
                 stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
@@ -46,6 +56,7 @@ public class OrderDAO {
                 else { conn.rollback(); return -1; }
             }
 
+            // 2. Insert order_details rows
             try (PreparedStatement stmt = conn.prepareStatement(detailSql)) {
                 for (CartItem item : cartItems) {
                     stmt.setInt(1, orderId);
@@ -57,6 +68,24 @@ public class OrderDAO {
                     stmt.addBatch();
                 }
                 stmt.executeBatch();
+            }
+
+            // 3. Insert order_packaging rows (only if packaging was selected)
+            try (PreparedStatement stmt = conn.prepareStatement(packagingSql)) {
+                boolean hasBatch = false;
+                for (CartItem item : cartItems) {
+                    if (!item.hasPackaging()) continue;
+                    for (SelectedPackaging sp : item.getSelectedPackaging()) {
+                        stmt.setInt(1, orderId);
+                        stmt.setInt(2, sp.getId());
+                        // Multiply packaging qty by food qty
+                        // (e.g. 2 burgers × 1 box each = 2 boxes total)
+                        stmt.setDouble(3, sp.getQuantity() * item.getQuantity());
+                        stmt.addBatch();
+                        hasBatch = true;
+                    }
+                }
+                if (hasBatch) stmt.executeBatch();
             }
 
             conn.commit();
@@ -129,7 +158,7 @@ public class OrderDAO {
         return details;
     }
 
-    // ── DEDUCT INVENTORY BY ORDER ID ─────────────────────────────────────────
+    // ── DEDUCT INVENTORY (INGREDIENTS) BY ORDER ID ───────────────────────────
     public static void deductInventoryByOrderId(int orderId) {
         String selectSql =
                 "SELECT od.quantity AS order_qty, mi.inventory_id, mi.quantity_required " +
@@ -157,6 +186,40 @@ public class OrderDAO {
 
                 deductStmt.setDouble(1, totalDeduct);
                 deductStmt.setInt(2, inventoryId);
+                deductStmt.addBatch();
+            }
+
+            if (rowCount > 0) deductStmt.executeBatch();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    // ── DEDUCT PACKAGING BY ORDER ID ─────────────────────────────────────────
+    /**
+     * Reads order_packaging for this order and deducts each entry from the
+     * packaging table.  Called alongside deductInventoryByOrderId when an
+     * order is marked Complete.
+     */
+    public static void deductPackagingByOrderId(int orderId) {
+        String selectSql =
+                "SELECT packaging_id, quantity FROM order_packaging WHERE order_id = ?";
+        String deductSql =
+                "UPDATE packaging SET quantity = GREATEST(0, quantity - ?) WHERE id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement selectStmt = conn.prepareStatement(selectSql);
+             PreparedStatement deductStmt = conn.prepareStatement(deductSql)) {
+
+            selectStmt.setInt(1, orderId);
+            ResultSet rs = selectStmt.executeQuery();
+            int rowCount = 0;
+
+            while (rs.next()) {
+                rowCount++;
+                deductStmt.setDouble(1, rs.getDouble("quantity"));
+                deductStmt.setInt(2, rs.getInt("packaging_id"));
                 deductStmt.addBatch();
             }
 

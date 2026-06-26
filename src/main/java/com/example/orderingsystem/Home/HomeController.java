@@ -390,6 +390,7 @@ public class HomeController {
         completeBtn.setOnAction(e -> {
             OrderDAO.updateOrderStatus(o.getId(), "Completed");
             OrderDAO.deductInventoryByOrderId(o.getId());
+            OrderDAO.deductPackagingByOrderId(o.getId());
             AppCache.getInstance().updateOrderStatusInCache(o.getId(), "Completed");
             BackgroundRefreshService.getInstance().forceRefreshInventory();
             updateChip(statusChip, "Completed");
@@ -1027,7 +1028,7 @@ public class HomeController {
         lbl.setMinWidth(65);
         lbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #6b7280; -fx-font-weight: bold;");
         HBox.setHgrow(control, Priority.ALWAYS);
-        if (control instanceof javafx.scene.control.Control c) c.setMaxWidth(Double.MAX_VALUE);
+        if (control instanceof Control c) c.setMaxWidth(Double.MAX_VALUE);
         row.getChildren().addAll(lbl, control);
         return row;
     }
@@ -1077,7 +1078,7 @@ public class HomeController {
         calendarGrid.getChildren().clear();
 
         monthYearLabel.setText(
-                currentYearMonth.getMonth().getDisplayName(TextStyle.FULL, java.util.Locale.ENGLISH)
+                currentYearMonth.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH)
                         + " " + currentYearMonth.getYear());
 
         String[] days = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
