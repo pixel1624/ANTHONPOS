@@ -52,24 +52,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * ManagementController — handles all Management tabs including the Sales Report.
- *
- * SALES REPORT KEY CHANGES:
- * ─────────────────────────────────────────────────────────────────────────────
- * 1. Food/Event reservations separated in all metrics and tables.
- * 2. Sales Today/Week/Month includes Food Reservations.
- * 3. Total Orders counts only Completed Orders + Completed Food Reservations.
- * 4. Orders tab shows Orders + Food Reservations combined.
- * 5. Reservation tab shows Event Reservations only.
- * 6. New KPI row for Food Reservation metrics (pending/completed/cancelled/revenue).
- * 7. New KPI row for Event Reservation metrics.
- * 8. Combined/Pending/Cancelled cards updated per spec.
- * 9. Stop/Resume Refresh toggle button implemented with Timeline control.
- * 10. Fixed chart colors — consistent palette, never random.
- * 11. All revenue calculations use live SQL aggregation.
- * ─────────────────────────────────────────────────────────────────────────────
- */
 public class ManagementController {
 
     // ── Menu Management ───────────────────────────────────────────────────
@@ -112,13 +94,19 @@ public class ManagementController {
     @FXML private TableColumn<ResHistoryRow, String>  rhAddressCol;
     @FXML private TableColumn<ResHistoryRow, String>  rhPaymentCol;
     @FXML private TableColumn<ResHistoryRow, Double>  rhPriceCol;
+    @FXML private TableColumn<ResHistoryRow, Double>  rhAmountPaidCol;
+    @FXML private TableColumn<ResHistoryRow, Double>  rhBalanceCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhPaymentTypeCol;
     @FXML private TableColumn<ResHistoryRow, String>  rhStatusCol;
     @FXML private TableColumn<ResHistoryRow, String>  rhCompletedCol;
     @FXML private TableColumn<ResHistoryRow, String>  rhNotesCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhContactCol;
+    @FXML private TableColumn<ResHistoryRow, Void>    rhActionsCol;
 
     @FXML private TextField        rhSearchName;
     @FXML private DatePicker       rhDatePicker;
     @FXML private ComboBox<String> rhTypeFilter;
+    @FXML private ComboBox<String> rhStatusFilter;
 
     @FXML private VBox packageListBox;
 
@@ -135,7 +123,6 @@ public class ManagementController {
     @FXML private Button       btnRefresh;
     @FXML private Label        lblLastRefresh;
 
-    // ── Stop/Resume Refresh toggle ────────────────────────────────────────
     @FXML private ToggleButton btnToggleRefresh;
 
     // ── Sales Report — Dashboard KPI Labels ──────────────────────────────
@@ -233,15 +220,9 @@ public class ManagementController {
     private LocalDate currentStartDate = LocalDate.now();
     private LocalDate currentEndDate   = LocalDate.now();
 
-    /**
-     * The single auto-refresh Timeline. 30-second interval.
-     * Stopped/started by the Stop/Resume toggle button.
-     * No duplicate timers — only one Timeline instance ever exists.
-     */
     private Timeline autoRefreshTimeline;
     private boolean  refreshPaused = false;
 
-    // Cached data for export (null until first load)
     private SalesReportModel.DashboardSummary              cachedSummary;
     private List<SalesReportModel.OrderSalesRow>           cachedOrders;
     private List<SalesReportModel.ReservationSalesRow>     cachedResSales;
@@ -254,16 +235,48 @@ public class ManagementController {
     private List<SalesReportModel.ReservationStatusRow>    cachedFoodResStatus;
     private List<SalesReportModel.MonthlyTrendRow>         cachedMonthlyTrend;
 
-    // Observable Lists for TableViews
-    private final ObservableList<SalesReportModel.OrderSalesRow>        orderSalesList   = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.ReservationSalesRow>  resSalesList     = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.CombinedRevenueRow>   combinedList     = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.ProductPerformanceRow> productList     = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.PaymentMethodRow>     paymentList      = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.IngredientCostRow>    ingredientList   = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.PackagingCostRow>     packagingList    = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.ReservationStatusRow> resStatusList    = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.OrderSalesRow>        orderSalesList    = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.ReservationSalesRow>  resSalesList      = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.CombinedRevenueRow>   combinedList      = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.ProductPerformanceRow> productList      = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.PaymentMethodRow>     paymentList       = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.IngredientCostRow>    ingredientList    = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.PackagingCostRow>     packagingList     = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.ReservationStatusRow> resStatusList     = FXCollections.observableArrayList();
     private final ObservableList<SalesReportModel.ReservationStatusRow> foodResStatusList = FXCollections.observableArrayList();
+
+    // ── Rich color palettes ────────────────────────────────────────────────
+    // 20 distinct vibrant colors for bar chart (best sellers — one per food item)
+    private static final String[] BAR_COLORS = {
+            "#3b82f6", "#22c55e", "#f97316", "#a855f7", "#ef4444",
+            "#14b8a6", "#f59e0b", "#ec4899", "#06b6d4", "#84cc16",
+            "#8b5cf6", "#10b981", "#fb923c", "#e11d48", "#0ea5e9",
+            "#d946ef", "#65a30d", "#f43f5e", "#7c3aed", "#0891b2"
+    };
+
+    // Payment method colors — fixed semantic colors
+    private static final String[] PAYMENT_COLORS = {
+            "#14b8a6",  // Cash — teal
+            "#3b82f6",  // GCash — blue
+            "#a855f7",  // Card — purple
+            "#f59e0b",  // Others — amber
+            "#ef4444",  // 5th method — red
+            "#22c55e",  // 6th — green
+            "#f97316"   // 7th — orange
+    };
+
+    // Revenue source — 3 fixed colors
+    private static final String[] REVENUE_SOURCE_COLORS = {
+            "#3b82f6",  // Regular Orders — blue
+            "#22c55e",  // Food Reservations — green
+            "#f97316"   // Event Reservations — orange
+    };
+
+    // Reservation status — semantic colors
+    private static final String[] RES_STATUS_COLORS_MAP_ORDER =
+            new String[]{"Completed", "Pending", "Confirmed", "Cancelled"};
+    private static final String[] RES_STATUS_COLORS_MAP_COLOR =
+            new String[]{"#22c55e", "#f59e0b", "#3b82f6", "#ef4444"};
 
     private static final DateTimeFormatter FORMATTER   = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final DateTimeFormatter DISPLAY_FMT = DateTimeFormatter.ofPattern("MMM dd, yyyy");
@@ -280,13 +293,12 @@ public class ManagementController {
         setupDetailsTable();
         loadAllOrders();
         setupResHistoryTable();
-        loadResHistory(null, null, null);
+        loadResHistory(null, null, null, null);
         setupPackageManagement();
 
         ordersTable.getSelectionModel().selectedItemProperty().addListener(
                 (obs, oldVal, newVal) -> { if (newVal != null) loadOrderDetails(newVal); });
 
-        // Sales Report
         setupSalesReportTableColumns();
         setupSalesDateFilter();
         setupSalesAutoRefresh();
@@ -558,7 +570,7 @@ public class ManagementController {
 
     private void setupResHistoryTable() {
         resHistTable.setItems(resHistRows);
-        resHistTable.setPlaceholder(new Label("No reservation history found."));
+        resHistTable.setPlaceholder(new Label("No reservations found."));
 
         rhNameCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().name));
         rhTypeCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().type));
@@ -575,6 +587,7 @@ public class ManagementController {
         rhPackageCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().packageDisplay));
         rhGuestsCol.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().totalGuests).asObject());
         rhAddressCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().address));
+        rhContactCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().contact));
         rhPaymentCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().paymentMethod));
         rhPaymentCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
@@ -582,6 +595,16 @@ public class ManagementController {
                 if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
                 setText(v);
                 String color = "GCash".equalsIgnoreCase(v) ? "#06b6d4" : "#a78bfa";
+                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+            }
+        });
+        rhPaymentTypeCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().paymentType));
+        rhPaymentTypeCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(v);
+                String color = "Full".equalsIgnoreCase(v) ? "#22c55e" : "#f59e0b";
                 setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
             }
         });
@@ -594,13 +617,37 @@ public class ManagementController {
                 setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
             }
         });
+        rhAmountPaidCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().amountPaid).asObject());
+        rhAmountPaidCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); return; }
+                setText(v <= 0 ? "—" : String.format("₱%.2f", v));
+                setStyle("-fx-text-fill: #4a6cf7; -fx-font-weight: bold;");
+            }
+        });
+        rhBalanceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().balance).asObject());
+        rhBalanceCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); return; }
+                if (v <= 0) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(String.format("₱%.2f", v));
+                setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
+            }
+        });
         rhStatusCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().status));
         rhStatusCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
                 if (empty || v == null) { setText(null); setStyle(""); return; }
                 setText(v);
-                String color = "Completed".equals(v) ? "#22c55e" : "Cancelled".equals(v) ? "#ef4444" : "#f59e0b";
+                String color = switch (v) {
+                    case "Completed" -> "#22c55e";
+                    case "Cancelled" -> "#ef4444";
+                    case "Confirmed" -> "#4a6cf7";
+                    default          -> "#f59e0b";
+                };
                 setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
             }
         });
@@ -620,70 +667,136 @@ public class ManagementController {
                 setText(v); setStyle("-fx-text-fill: #e2e8f0;");
             }
         });
+        rhActionsCol.setCellFactory(col -> new TableCell<>() {
+            private final Button completeBtn = new Button("Complete");
+            private final Button cancelBtn   = new Button("Cancel");
+            private final Button deleteBtn   = new Button("Delete");
+            private final HBox   box         = new HBox(4, completeBtn, cancelBtn, deleteBtn);
+            {
+                box.setAlignment(Pos.CENTER);
+                completeBtn.setStyle("-fx-background-color:#22c55e;-fx-text-fill:white;-fx-font-size:10px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
+                cancelBtn.setStyle("-fx-background-color:#f59e0b;-fx-text-fill:white;-fx-font-size:10px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
+                deleteBtn.setStyle("-fx-background-color:#ef4444;-fx-text-fill:white;-fx-font-size:10px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
+                completeBtn.setOnAction(e -> {
+                    ResHistoryRow row = getTableView().getItems().get(getIndex());
+                    updateReservationStatus(row.id, "Completed");
+                });
+                cancelBtn.setOnAction(e -> {
+                    ResHistoryRow row = getTableView().getItems().get(getIndex());
+                    updateReservationStatus(row.id, "Cancelled");
+                });
+                deleteBtn.setOnAction(e -> {
+                    ResHistoryRow row = getTableView().getItems().get(getIndex());
+                    Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                            "Delete reservation for " + row.name + "?", ButtonType.YES, ButtonType.NO);
+                    confirm.showAndWait().ifPresent(r -> {
+                        if (r == ButtonType.YES) deleteReservation(row.id);
+                    });
+                });
+            }
+            @Override protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty ? null : box);
+            }
+        });
 
         if (rhTypeFilter != null) {
             rhTypeFilter.getItems().addAll("All", "Event", "Food");
             rhTypeFilter.setValue("All");
         }
+        if (rhStatusFilter != null) {
+            rhStatusFilter.getItems().addAll("All", "Pending", "Confirmed", "Completed", "Cancelled");
+            rhStatusFilter.setValue("All");
+        }
+    }
+
+    private void updateReservationStatus(int id, String status) {
+        String sql = "UPDATE reservation SET status_of_order = ?" +
+                (status.equals("Completed") ? ", completed_date = CURRENT_DATE" : "") +
+                " WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, status);
+            stmt.setInt(2, id);
+            stmt.executeUpdate();
+            String name         = rhSearchName != null ? rhSearchName.getText().trim() : null;
+            String date         = (rhDatePicker != null && rhDatePicker.getValue() != null) ? rhDatePicker.getValue().toString() : null;
+            String type         = (rhTypeFilter != null && !"All".equals(rhTypeFilter.getValue())) ? rhTypeFilter.getValue() : null;
+            String statusFilter = (rhStatusFilter != null && !"All".equals(rhStatusFilter.getValue())) ? rhStatusFilter.getValue() : null;
+            loadResHistory(name, date, type, statusFilter);
+        } catch (SQLException e) {
+            System.err.println("[updateReservationStatus] Error: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private void deleteReservation(int id) {
+        String sql = "DELETE FROM reservation WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, id);
+            stmt.executeUpdate();
+            String name         = rhSearchName != null ? rhSearchName.getText().trim() : null;
+            String date         = (rhDatePicker != null && rhDatePicker.getValue() != null) ? rhDatePicker.getValue().toString() : null;
+            String type         = (rhTypeFilter != null && !"All".equals(rhTypeFilter.getValue())) ? rhTypeFilter.getValue() : null;
+            String statusFilter = (rhStatusFilter != null && !"All".equals(rhStatusFilter.getValue())) ? rhStatusFilter.getValue() : null;
+            loadResHistory(name, date, type, statusFilter);
+        } catch (SQLException e) {
+            System.err.println("[deleteReservation] Error: " + e.getMessage());
+            e.printStackTrace();
+        }
     }
 
     @FXML private void handleResHistSearch() {
-        String name = rhSearchName != null ? rhSearchName.getText().trim() : null;
-        String date = (rhDatePicker != null && rhDatePicker.getValue() != null)
-                ? rhDatePicker.getValue().toString() : null;
-        String type = (rhTypeFilter != null && !"All".equals(rhTypeFilter.getValue()))
-                ? rhTypeFilter.getValue() : null;
-        loadResHistory(name, date, type);
+        String name   = rhSearchName != null ? rhSearchName.getText().trim() : null;
+        String date   = (rhDatePicker != null && rhDatePicker.getValue() != null) ? rhDatePicker.getValue().toString() : null;
+        String type   = (rhTypeFilter != null && !"All".equals(rhTypeFilter.getValue())) ? rhTypeFilter.getValue() : null;
+        String status = (rhStatusFilter != null && !"All".equals(rhStatusFilter.getValue())) ? rhStatusFilter.getValue() : null;
+        loadResHistory(name, date, type, status);
     }
 
     @FXML private void handleResHistClear() {
-        if (rhSearchName != null) rhSearchName.clear();
+        if (rhSearchName  != null) rhSearchName.clear();
         if (rhDatePicker  != null) rhDatePicker.setValue(null);
         if (rhTypeFilter  != null) rhTypeFilter.setValue("All");
-        loadResHistory(null, null, null);
+        if (rhStatusFilter != null) rhStatusFilter.setValue("All");
+        loadResHistory(null, null, null, null);
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-// RESERVATION HISTORY — now reads from reservation table only
-// Shows completed and cancelled reservations (they stay in reservation
-// table with status_of_order set, no longer moved to history table).
-// ══════════════════════════════════════════════════════════════════════
-
-    private void loadResHistory(String name, String date, String type) {
+    private void loadResHistory(String name, String date, String type, String status) {
         resHistRows.clear();
-
-        // Query reservation table filtering for completed/cancelled records
-        StringBuilder sql = new StringBuilder(
-                "SELECT * FROM reservation " +
-                        "WHERE (status_of_order = 'Completed' OR status_of_order = 'Cancelled')");
-
-        if (name != null && !name.isEmpty())
-            sql.append(" AND LOWER(name_of_client) LIKE LOWER(?)");
-        if (date != null && !date.isEmpty())
-            sql.append(" AND completed_date = ?");
-        if (type != null && !type.isEmpty())
-            sql.append(" AND LOWER(type_of_reservation) = LOWER(?)");
-
+        StringBuilder sql = new StringBuilder("SELECT * FROM reservation WHERE 1=1");
+        if (name   != null && !name.isEmpty())   sql.append(" AND LOWER(name_of_client) LIKE LOWER(?)");
+        if (date   != null && !date.isEmpty())   sql.append(" AND CAST(SUBSTRING(date, 1, 10) AS DATE) = ?");
+        if (type   != null && !type.isEmpty())   sql.append(" AND LOWER(type_of_reservation) = LOWER(?)");
+        if (status != null && !status.isEmpty()) sql.append(" AND LOWER(COALESCE(status_of_order, 'Pending')) = LOWER(?)");
         sql.append(" ORDER BY id DESC");
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql.toString())) {
             int idx = 1;
-            if (name != null && !name.isEmpty()) stmt.setString(idx++, "%" + name + "%");
-            if (date != null && !date.isEmpty()) stmt.setString(idx++, date);
-            if (type != null && !type.isEmpty()) stmt.setString(idx++, type);
+            if (name   != null && !name.isEmpty())   stmt.setString(idx++, "%" + name + "%");
+            if (date   != null && !date.isEmpty())   stmt.setString(idx++, date);
+            if (type   != null && !type.isEmpty())   stmt.setString(idx++, type);
+            if (status != null && !status.isEmpty()) stmt.setString(idx++, status);
 
             ResultSet rs = stmt.executeQuery();
             while (rs.next()) {
                 ResHistoryRow row = new ResHistoryRow();
+                row.id            = rs.getInt("id");
                 row.name          = nullToEmpty(rs.getString("name_of_client"));
+                row.contact       = nullToEmpty(rs.getString("contact_number"));
                 row.type          = nullToEmpty(rs.getString("type_of_reservation"));
                 row.date          = nullToEmpty(rs.getString("date"));
                 row.totalGuests   = rs.getInt("total_guests");
                 row.address       = nullToEmpty(rs.getString("address"));
                 row.status        = nullToEmpty(rs.getString("status_of_order"));
+                if (row.status.isBlank()) row.status = "Pending";
                 row.price         = rs.getDouble("price");
+                row.amountPaid    = rs.getDouble("amount_paid");
+                row.balance       = rs.getDouble("balance");
                 row.paymentMethod = nullToEmpty(rs.getString("payment_method"));
+                row.paymentType   = nullToEmpty(rs.getString("payment_type"));
                 row.notes         = nullToEmpty(rs.getString("notes"));
                 row.completedDate = nullToEmpty(rs.getString("completed_date"));
                 String pkgName = rs.getString("package_name");
@@ -798,26 +911,33 @@ public class ManagementController {
         cancelBtn.setStyle("-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af; -fx-font-size: 13px; -fx-background-radius: 8; -fx-border-color: #3d3d5e; -fx-border-width: 1; -fx-border-radius: 8; -fx-cursor: hand; -fx-padding: 8 20;");
         cancelBtn.setOnAction(e -> dialogStage.close());
         confirmBtn.setOnAction(e -> {
-            String pkgName = nameField.getText().trim(); String priceStr = priceField.getText().trim();
-            String dish = dishField.getText().trim(); String guestStr = guestsField.getText().trim(); String desc = descArea.getText().trim();
-            if (pkgName.isEmpty()) { errorLabel.setText("Package name is required."); return; }
+            String pkgName  = nameField.getText().trim();
+            String priceStr = priceField.getText().trim();
+            String dish     = dishField.getText().trim();
+            String guestStr = guestsField.getText().trim();
+            String desc     = descArea.getText().trim();
+            if (pkgName.isEmpty())  { errorLabel.setText("Package name is required."); return; }
             if (priceStr.isEmpty()) { errorLabel.setText("Price is required."); return; }
             if (guestStr.isEmpty()) { errorLabel.setText("Max guests is required."); return; }
             double price; int maxGuests;
             try { price = Double.parseDouble(priceStr); } catch (NumberFormatException ex) { errorLabel.setText("Please enter a valid price."); return; }
             try { maxGuests = Integer.parseInt(guestStr); } catch (NumberFormatException ex) { errorLabel.setText("Please enter a valid guest count."); return; }
-            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION); confirm.setTitle(isEdit ? "Save Changes" : "Add Package");
-            confirm.setHeaderText(null); confirm.setContentText(isEdit ? "Save changes to \"" + pkgName + "\"?" : "Add \"" + pkgName + "\" as a new package?");
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+            confirm.setTitle(isEdit ? "Save Changes" : "Add Package");
+            confirm.setHeaderText(null);
+            confirm.setContentText(isEdit ? "Save changes to \"" + pkgName + "\"?" : "Add \"" + pkgName + "\" as a new package?");
             confirm.showAndWait().ifPresent(result -> {
                 if (result == ButtonType.OK) {
-                    boolean success = isEdit ? PackageDAO.updatePackage(existing.id, pkgName, price, dish, desc, maxGuests)
+                    boolean success = isEdit
+                            ? PackageDAO.updatePackage(existing.id, pkgName, price, dish, desc, maxGuests)
                             : PackageDAO.addPackage(pkgName, price, dish, desc, maxGuests);
                     if (success) { dialogStage.close(); loadPackages(); }
                     else errorLabel.setText("Database error. Please try again.");
                 }
             });
         });
-        HBox btnRow = new HBox(10, confirmBtn, cancelBtn); btnRow.setAlignment(Pos.CENTER_RIGHT);
+        HBox btnRow = new HBox(10, confirmBtn, cancelBtn);
+        btnRow.setAlignment(Pos.CENTER_RIGHT);
         VBox layout = new VBox(10, title, nameLabel, nameField, priceLabel, priceField,
                 dishLabel, dishField, guestsLabel, guestsField, descLabel, descArea, errorLabel, btnRow);
         layout.setStyle("-fx-padding: 24; -fx-background-color: #1a1a2e;");
@@ -832,46 +952,39 @@ public class ManagementController {
     // ══════════════════════════════════════════════════════════════════════
 
     private void setupSalesReportTableColumns() {
-        // Orders tab (Orders + Food Reservations)
         colOrderDate.setCellValueFactory(d -> d.getValue().dateProperty());
         colOrderCount.setCellValueFactory(d -> d.getValue().orderCountProperty().asObject());
         colOrderRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
         colOrderRevenue.setCellFactory(col -> currencyCell());
-        // Optional breakdown columns — only bind if present in FXML
         if (colOrderRegularCount != null)
             colOrderRegularCount.setCellValueFactory(d -> d.getValue().regularOrderCountProperty().asObject());
         if (colOrderFoodResCount != null)
             colOrderFoodResCount.setCellValueFactory(d -> d.getValue().foodResCountProperty().asObject());
         orderSalesTable.setItems(orderSalesList);
 
-        // Reservation tab (Event reservations only)
         colResPackage.setCellValueFactory(d -> d.getValue().packageNameProperty());
         colResBookings.setCellValueFactory(d -> d.getValue().bookingsProperty().asObject());
         colResRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
         colResRevenue.setCellFactory(col -> currencyCell());
         resSalesTable.setItems(resSalesList);
 
-        // Combined Revenue
         colCombinedSource.setCellValueFactory(d -> d.getValue().sourceProperty());
         colCombinedRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
         colCombinedRevenue.setCellFactory(col -> currencyCell());
         combinedTable.setItems(combinedList);
 
-        // Product Performance
         colProductName.setCellValueFactory(d -> d.getValue().foodNameProperty());
         colProductQty.setCellValueFactory(d -> d.getValue().quantitySoldProperty().asObject());
         colProductRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
         colProductRevenue.setCellFactory(col -> currencyCell());
         productTable.setItems(productList);
 
-        // Payment Methods
         colPaymentMethod.setCellValueFactory(d -> d.getValue().paymentMethodProperty());
         colPaymentRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
         colPaymentRevenue.setCellFactory(col -> currencyCell());
         colPaymentCount.setCellValueFactory(d -> d.getValue().countProperty().asObject());
         paymentTable.setItems(paymentList);
 
-        // Ingredient Costs
         colIngredient.setCellValueFactory(d -> d.getValue().ingredientProperty());
         colIngQty.setCellValueFactory(d -> d.getValue().usedQuantityProperty().asObject());
         colIngQty.setCellFactory(col -> decimalCell());
@@ -880,7 +993,6 @@ public class ManagementController {
         colIngCost.setCellFactory(col -> currencyCell());
         ingredientTable.setItems(ingredientList);
 
-        // Packaging Costs
         colPackagingItem.setCellValueFactory(d -> d.getValue().packagingItemProperty());
         colPkgQty.setCellValueFactory(d -> d.getValue().usedQuantityProperty().asObject());
         colPkgQty.setCellFactory(col -> decimalCell());
@@ -889,13 +1001,11 @@ public class ManagementController {
         colPkgCost.setCellFactory(col -> currencyCell());
         packagingTable.setItems(packagingList);
 
-        // Event Reservation Status
         colResStatus.setCellValueFactory(d -> d.getValue().statusProperty());
         colResStatus.setCellFactory(col -> statusBadgeCell());
         colResStatusCount.setCellValueFactory(d -> d.getValue().countProperty().asObject());
         resStatusTable.setItems(resStatusList);
 
-        // Food Reservation Status (if table exists in FXML)
         if (foodResStatusTable != null && colFoodResStatus != null && colFoodResStatusCount != null) {
             colFoodResStatus.setCellValueFactory(d -> d.getValue().statusProperty());
             colFoodResStatus.setCellFactory(col -> statusBadgeCell());
@@ -945,7 +1055,7 @@ public class ManagementController {
     }
 
     @FXML private void handleApplyCustomRange() { applyDateRange(SalesReportModel.DateRangeType.CUSTOM); }
-    @FXML private void handleSalesRefresh() { loadAllSalesData(); }
+    @FXML private void handleSalesRefresh()     { loadAllSalesData(); }
 
     private void updateRangeLabel() {
         if (lblCurrentRange != null)
@@ -953,46 +1063,31 @@ public class ManagementController {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // SALES REPORT — Auto-Refresh with Stop/Resume
+    // SALES REPORT — Auto-Refresh
     // ══════════════════════════════════════════════════════════════════════
 
-    /**
-     * Creates a single Timeline at 30-second intervals.
-     * Never creates duplicate timers — safe to call once from initialize().
-     */
     private void setupSalesAutoRefresh() {
-        // Guard: only create if not already set
         if (autoRefreshTimeline != null) return;
         autoRefreshTimeline = new Timeline(
                 new KeyFrame(Duration.seconds(30), e -> {
-                    if (!refreshPaused) {
-                        loadAllSalesData();
-                    }
+                    if (!refreshPaused) loadAllSalesData();
                 })
         );
         autoRefreshTimeline.setCycleCount(Timeline.INDEFINITE);
         autoRefreshTimeline.play();
     }
 
-    /**
-     * Sets up the Stop/Resume ToggleButton.
-     * When selected (Stop) → pauses refresh, freezes dashboard.
-     * When deselected (Resume) → resumes refresh, loads latest data immediately.
-     */
     private void setupToggleRefreshButton() {
         if (btnToggleRefresh == null) return;
         btnToggleRefresh.setSelected(false);
         btnToggleRefresh.setText("⏸  Stop Refresh");
         btnToggleRefresh.setStyle(refreshRunningStyle());
-
         btnToggleRefresh.selectedProperty().addListener((obs, wasSelected, isSelected) -> {
             if (isSelected) {
-                // STOP: pause the refresh
                 refreshPaused = true;
                 btnToggleRefresh.setText("▶  Resume Refresh");
                 btnToggleRefresh.setStyle(refreshPausedStyle());
             } else {
-                // RESUME: unpause and load immediately
                 refreshPaused = false;
                 btnToggleRefresh.setText("⏸  Stop Refresh");
                 btnToggleRefresh.setStyle(refreshRunningStyle());
@@ -1014,7 +1109,6 @@ public class ManagementController {
                 "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;";
     }
 
-    /** Stops the auto-refresh timeline. Call when the Management tab is closed. */
     public void stopSalesAutoRefresh() {
         if (autoRefreshTimeline != null) autoRefreshTimeline.stop();
     }
@@ -1025,7 +1119,6 @@ public class ManagementController {
 
     private void loadAllSalesData() {
         showSalesLoading(true, "Loading reports...");
-
         salesService.loadAllReports(
                 currentStartDate, currentEndDate,
                 data -> {
@@ -1042,7 +1135,6 @@ public class ManagementController {
                     applyFoodResStatus(data.foodReservationStatus);
                     updateCharts(data);
 
-                    // Cache for export
                     cachedSummary       = data.summary;
                     cachedOrders        = data.orderSales;
                     cachedResSales      = data.reservationSales;
@@ -1072,34 +1164,22 @@ public class ManagementController {
 
     private void applyDashboard(SalesReportModel.DashboardSummary s) {
         if (s == null) return;
-
-        // Sales (Orders + Food Reservations)
         setLabel(kpiSalesToday,  fmtCurrency(s.getTotalSalesToday()));
         setLabel(kpiSalesWeek,   fmtCurrency(s.getTotalSalesWeek()));
         setLabel(kpiSalesMonth,  fmtCurrency(s.getTotalSalesMonth()));
-
-        // Orders = completed orders + completed food reservations
         setLabel(kpiTotalOrders,       String.valueOf(s.getTotalOrders()));
         setLabel(kpiTotalReservations, String.valueOf(s.getTotalReservations()));
         setLabel(kpiAvgOrder,          fmtCurrency(s.getAverageOrderValue()));
-
-        // Completed/Pending/Cancelled = orders + food reservations combined
         setLabel(kpiCompleted, String.valueOf(s.getCompletedOrders()));
         setLabel(kpiPending,   String.valueOf(s.getPendingOrders()));
         setLabel(kpiCancelled, String.valueOf(s.getCancelledOrders()));
-
-        // Revenue
-        setLabel(kpiFoodRevenue,  fmtCurrency(s.getFoodRevenue()));   // orders + food res
-        setLabel(kpiResRevenue,   fmtCurrency(s.getReservationRevenue())); // event only
+        setLabel(kpiFoodRevenue,  fmtCurrency(s.getFoodRevenue()));
+        setLabel(kpiResRevenue,   fmtCurrency(s.getReservationRevenue()));
         setLabel(kpiTotalRevenue, fmtCurrency(s.getTotalRevenue()));
-
-        // Food Reservation specific KPIs
         setLabel(kpiFoodResPending,   String.valueOf(s.getPendingFoodReservations()));
         setLabel(kpiFoodResCompleted, String.valueOf(s.getCompletedFoodReservations()));
         setLabel(kpiFoodResCancelled, String.valueOf(s.getCancelledFoodReservations()));
         setLabel(kpiFoodResRevenue,   fmtCurrency(s.getFoodReservationRevenue()));
-
-        // Event Reservation specific KPIs
         setLabel(kpiEventResPending,   String.valueOf(s.getPendingReservations()));
         setLabel(kpiEventResCompleted, String.valueOf(s.getCompletedReservations()));
         setLabel(kpiEventResCancelled, String.valueOf(s.getCancelledReservations()));
@@ -1124,17 +1204,9 @@ public class ManagementController {
         setLabel(lblResAvg,          fmtCurrency(count > 0 ? total / count : 0));
     }
 
-    private void applyCombinedRevenue(List<SalesReportModel.CombinedRevenueRow> rows) {
-        combinedList.setAll(rows);
-    }
-
-    private void applyProducts(List<SalesReportModel.ProductPerformanceRow> rows) {
-        productList.setAll(rows);
-    }
-
-    private void applyPayments(List<SalesReportModel.PaymentMethodRow> rows) {
-        paymentList.setAll(rows);
-    }
+    private void applyCombinedRevenue(List<SalesReportModel.CombinedRevenueRow> rows) { combinedList.setAll(rows); }
+    private void applyProducts(List<SalesReportModel.ProductPerformanceRow> rows)      { productList.setAll(rows); }
+    private void applyPayments(List<SalesReportModel.PaymentMethodRow> rows)           { paymentList.setAll(rows); }
 
     private void applyIngredients(List<SalesReportModel.IngredientCostRow> rows) {
         ingredientList.setAll(rows);
@@ -1168,30 +1240,13 @@ public class ManagementController {
         }
     }
 
-    private void applyResStatus(List<SalesReportModel.ReservationStatusRow> rows) {
-        resStatusList.setAll(rows);
-    }
-
+    private void applyResStatus(List<SalesReportModel.ReservationStatusRow> rows)     { resStatusList.setAll(rows); }
     private void applyFoodResStatus(List<SalesReportModel.ReservationStatusRow> rows) {
         if (rows != null) foodResStatusList.setAll(rows);
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // SALES REPORT — Charts (consistent fixed color palette)
-    //
-    // Fixed colors:
-    //   Regular Orders       = Blue   (#3b82f6)
-    //   Food Reservations    = Green  (#22c55e)
-    //   Event Reservations   = Orange (#f97316)
-    //   Total Revenue        = Purple (#a855f7)
-    //   Cash                 = Teal   (#14b8a6)
-    //   GCash                = Blue   (#3b82f6)
-    //   Completed            = Green  (#22c55e)
-    //   Pending              = Amber  (#f59e0b)
-    //   Cancelled            = Red    (#ef4444)
-    //
-    // Colors are applied via CSS on chart series/slices after data is set.
-    // This ensures colors NEVER change on refresh or restart.
+    // SALES REPORT — Charts  ★ FIXED COLOR METHODS ★
     // ══════════════════════════════════════════════════════════════════════
 
     private void updateCharts(SalesReportService.AllReportData data) {
@@ -1202,7 +1257,7 @@ public class ManagementController {
         updateRevenueSourcePieChart(data.summary);
     }
 
-    /** Monthly trend — 3 fixed-color series */
+    /** Monthly trend line chart — 3 series with fixed distinct colors */
     private void updateRevenueLineChart(List<SalesReportModel.MonthlyTrendRow> rows) {
         if (revenueLineChart == null || rows == null) return;
         revenueLineChart.getData().clear();
@@ -1219,106 +1274,196 @@ public class ManagementController {
 
         revenueLineChart.getData().addAll(ordersSeries, foodResSeries, eventResSeries);
 
-        // Apply fixed colors after adding to chart
+        // Apply colors after scene renders
         Platform.runLater(() -> {
-            applySeriesColor(revenueLineChart, 0, "#3b82f6");  // Blue — Orders
-            applySeriesColor(revenueLineChart, 1, "#22c55e");  // Green — Food Reservations
-            applySeriesColor(revenueLineChart, 2, "#f97316");  // Orange — Event Reservations
+            applyLineSeriesColor(revenueLineChart, 0, "#3b82f6");  // blue  — Orders
+            applyLineSeriesColor(revenueLineChart, 1, "#22c55e");  // green — Food Res
+            applyLineSeriesColor(revenueLineChart, 2, "#f97316");  // orange — Event Res
         });
     }
 
-    /** Payment method pie chart — fixed colors per method */
-    private void updatePaymentPieChart(List<SalesReportModel.PaymentMethodRow> rows) {
-        if (paymentPieChart == null || rows == null) return;
-        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
-        for (SalesReportModel.PaymentMethodRow row : rows)
-            slices.add(new PieChart.Data(row.getPaymentMethod() + " (" + fmtCurrency(row.getRevenue()) + ")", row.getRevenue()));
-        paymentPieChart.setData(slices);
-        // Fixed colors: Cash = Teal, GCash = Blue, others cycle
-        Platform.runLater(() -> {
-            String[] palette = {"#14b8a6", "#3b82f6", "#a855f7", "#f59e0b", "#ef4444"};
-            applyPieColors(paymentPieChart, palette);
-        });
-    }
-
-    /** Best seller bar chart — single fixed blue series */
+    /**
+     * Best Seller bar chart — each bar gets a UNIQUE color from BAR_COLORS palette.
+     * Works by styling individual data-point nodes after render.
+     */
     private void updateBestSellerBarChart(List<SalesReportModel.ProductPerformanceRow> rows) {
         if (bestSellerBarChart == null || rows == null) return;
         bestSellerBarChart.getData().clear();
+
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("Quantity Sold");
-        int limit = Math.min(10, rows.size());
-        for (int i = 0; i < limit; i++)
-            series.getData().add(new XYChart.Data<>(rows.get(i).getFoodName(), rows.get(i).getQuantitySold()));
-        bestSellerBarChart.getData().add(series);
-        Platform.runLater(() -> applySeriesColor(bestSellerBarChart, 0, "#3b82f6")); // Fixed blue
-    }
 
-    /** Event reservation status pie chart — fixed status colors */
-    private void updateResStatusPieChart(List<SalesReportModel.ReservationStatusRow> rows) {
-        if (resStatusPieChart == null || rows == null) return;
-        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
-        for (SalesReportModel.ReservationStatusRow row : rows)
-            slices.add(new PieChart.Data(row.getStatus() + " (" + row.getCount() + ")", row.getCount()));
-        resStatusPieChart.setData(slices);
+        int limit = Math.min(10, rows.size());
+        for (int i = 0; i < limit; i++) {
+            series.getData().add(new XYChart.Data<>(rows.get(i).getFoodName(), rows.get(i).getQuantitySold()));
+        }
+
+        bestSellerBarChart.getData().add(series);
+
+        // Color each bar node individually after JavaFX renders it
         Platform.runLater(() -> {
-            // Map slices to fixed status colors
-            for (int i = 0; i < slices.size(); i++) {
-                String status = rows.get(i).getStatus();
-                String color  = switch (status) {
-                    case "Completed" -> "#22c55e";
-                    case "Cancelled" -> "#ef4444";
-                    case "Confirmed" -> "#3b82f6";
-                    default          -> "#f59e0b";
-                };
-                if (slices.get(i).getNode() != null)
-                    slices.get(i).getNode().setStyle("-fx-pie-color: " + color + ";");
+            for (int i = 0; i < series.getData().size(); i++) {
+                XYChart.Data<String, Number> dataPoint = series.getData().get(i);
+                String color = BAR_COLORS[i % BAR_COLORS.length];
+                if (dataPoint.getNode() != null) {
+                    dataPoint.getNode().setStyle(
+                            "-fx-bar-fill: " + color + ";" +
+                                    "-fx-background-color: " + color + ";" +
+                                    "-fx-background-radius: 4 4 0 0;"
+                    );
+                }
+            }
+            // Also hide the series legend default color dot by making the series line transparent
+            if (series.getNode() != null) {
+                series.getNode().setStyle("-fx-stroke: transparent;");
             }
         });
     }
 
-    /** Revenue source pie — fixed: Blue=Orders, Green=Food Res, Orange=Event Res */
+    /**
+     * Payment method pie chart — each slice gets a fixed semantic color.
+     * Uses a retry mechanism because JavaFX may not have laid out nodes yet.
+     */
+    private void updatePaymentPieChart(List<SalesReportModel.PaymentMethodRow> rows) {
+        if (paymentPieChart == null || rows == null) return;
+
+        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
+        for (SalesReportModel.PaymentMethodRow row : rows) {
+            String label = row.getPaymentMethod() + "\n" + fmtCurrency(row.getRevenue());
+            slices.add(new PieChart.Data(label, row.getRevenue()));
+        }
+        paymentPieChart.setData(slices);
+        paymentPieChart.setLabelsVisible(true);
+
+        // Retry coloring up to 5 times with increasing delay to handle late node creation
+        applyPieColorsWithRetry(paymentPieChart, slices, PAYMENT_COLORS, 1, 5);
+    }
+
+    /**
+     * Revenue source pie chart — 3 fixed colors for Orders / Food Res / Event Res.
+     */
     private void updateRevenueSourcePieChart(SalesReportModel.DashboardSummary summary) {
         if (revenueSourcePieChart == null || summary == null) return;
+
         ObservableList<PieChart.Data> slices = FXCollections.observableArrayList(
-                new PieChart.Data("Regular Orders ("         + fmtCurrency(summary.getOrderRevenue()) + ")",       summary.getOrderRevenue()),
-                new PieChart.Data("Food Reservations ("      + fmtCurrency(summary.getFoodReservationRevenue()) + ")", summary.getFoodReservationRevenue()),
-                new PieChart.Data("Event Reservations ("     + fmtCurrency(summary.getReservationRevenue()) + ")", summary.getReservationRevenue())
+                new PieChart.Data("Regular Orders\n"       + fmtCurrency(summary.getOrderRevenue()),           summary.getOrderRevenue()),
+                new PieChart.Data("Food Reservations\n"    + fmtCurrency(summary.getFoodReservationRevenue()), summary.getFoodReservationRevenue()),
+                new PieChart.Data("Event Reservations\n"   + fmtCurrency(summary.getReservationRevenue()),     summary.getReservationRevenue())
         );
         revenueSourcePieChart.setData(slices);
+        revenueSourcePieChart.setLabelsVisible(true);
+
+        applyPieColorsWithRetry(revenueSourcePieChart, slices, REVENUE_SOURCE_COLORS, 1, 5);
+    }
+
+    /**
+     * Reservation status pie chart — semantic colors per status value.
+     */
+    private void updateResStatusPieChart(List<SalesReportModel.ReservationStatusRow> rows) {
+        if (resStatusPieChart == null || rows == null) return;
+
+        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
+        for (SalesReportModel.ReservationStatusRow row : rows) {
+            slices.add(new PieChart.Data(row.getStatus() + " (" + row.getCount() + ")", row.getCount()));
+        }
+        resStatusPieChart.setData(slices);
+        resStatusPieChart.setLabelsVisible(true);
+
+        // Build a color list matching the actual status order in the data
+        Platform.runLater(() -> colorResStatusPie(resStatusPieChart, slices, rows, 1, 5));
+    }
+
+    // ── Color Helper Methods ──────────────────────────────────────────────
+
+    /**
+     * Applies colors to a pie chart with retry logic.
+     * JavaFX creates slice nodes asynchronously; we retry a few times with
+     * short delays until all nodes exist.
+     */
+    private void applyPieColorsWithRetry(PieChart chart,
+                                         ObservableList<PieChart.Data> slices,
+                                         String[] palette,
+                                         int attempt,
+                                         int maxAttempts) {
         Platform.runLater(() -> {
-            String[] colors = {"#3b82f6", "#22c55e", "#f97316"}; // Blue, Green, Orange
-            applyPieColors(revenueSourcePieChart, colors);
+            boolean allNodesReady = true;
+            for (int i = 0; i < slices.size(); i++) {
+                if (slices.get(i).getNode() == null) {
+                    allNodesReady = false;
+                    break;
+                }
+                String color = palette[i % palette.length];
+                slices.get(i).getNode().setStyle("-fx-pie-color: " + color + ";");
+            }
+            // If nodes weren't ready yet, schedule another attempt
+            if (!allNodesReady && attempt < maxAttempts) {
+                new Timeline(new KeyFrame(Duration.millis(80 * attempt), e ->
+                        applyPieColorsWithRetry(chart, slices, palette, attempt + 1, maxAttempts)
+                )).play();
+            }
         });
     }
 
-    /** Apply a fixed hex color to a chart series line/bar. */
-    private void applySeriesColor(javafx.scene.chart.Chart chart, int seriesIndex, String hexColor) {
-        try {
-            if (chart instanceof XYChart<?, ?> xyChart) {
-                if (seriesIndex >= xyChart.getData().size()) return;
-                XYChart.Series<?, ?> series = (XYChart.Series<?, ?>) xyChart.getData().get(seriesIndex);
-                if (series.getNode() != null) {
-                    series.getNode().setStyle("-fx-stroke: " + hexColor + "; -fx-background-color: " + hexColor + ",white;");
-                }
-                for (XYChart.Data<?, ?> dataPoint : series.getData()) {
-                    if (dataPoint.getNode() != null)
-                        dataPoint.getNode().setStyle("-fx-background-color: " + hexColor + ",white; -fx-bar-fill: " + hexColor + ";");
-                }
-            }
-        } catch (Exception ignored) {
-            // Node may not exist yet if chart not rendered — safe to ignore
+    /**
+     * Colors reservation status pie slices using semantic status→color mapping.
+     */
+    private void colorResStatusPie(PieChart chart,
+                                   ObservableList<PieChart.Data> slices,
+                                   List<SalesReportModel.ReservationStatusRow> rows,
+                                   int attempt,
+                                   int maxAttempts) {
+        boolean allReady = true;
+        for (int i = 0; i < slices.size(); i++) {
+            if (slices.get(i).getNode() == null) { allReady = false; break; }
+            String status = rows.get(i).getStatus();
+            String color  = getStatusColor(status);
+            slices.get(i).getNode().setStyle("-fx-pie-color: " + color + ";");
+        }
+        if (!allReady && attempt < maxAttempts) {
+            new Timeline(new KeyFrame(Duration.millis(80 * attempt), e ->
+                    Platform.runLater(() -> colorResStatusPie(chart, slices, rows, attempt + 1, maxAttempts))
+            )).play();
         }
     }
 
-    /** Apply a fixed color palette to pie chart slices in order. */
-    private void applyPieColors(PieChart chart, String[] palette) {
-        ObservableList<PieChart.Data> slices = chart.getData();
-        for (int i = 0; i < slices.size(); i++) {
-            String color = palette[i % palette.length];
-            if (slices.get(i).getNode() != null)
-                slices.get(i).getNode().setStyle("-fx-pie-color: " + color + ";");
-        }
+    /** Returns a semantic color for a reservation/order status string. */
+    private String getStatusColor(String status) {
+        if (status == null) return "#f59e0b";
+        return switch (status.trim()) {
+            case "Completed" -> "#22c55e";
+            case "Cancelled" -> "#ef4444";
+            case "Confirmed" -> "#3b82f6";
+            case "Pending"   -> "#f59e0b";
+            default          -> "#a855f7";
+        };
+    }
+
+    /**
+     * Applies stroke + fill color to a LineChart series and all its data-point symbols.
+     */
+    private void applyLineSeriesColor(LineChart<String, Number> chart, int seriesIndex, String hexColor) {
+        try {
+            if (seriesIndex >= chart.getData().size()) return;
+            XYChart.Series<String, Number> series = chart.getData().get(seriesIndex);
+
+            // Color the line stroke
+            if (series.getNode() != null) {
+                series.getNode().setStyle(
+                        "-fx-stroke: " + hexColor + ";" +
+                                "-fx-stroke-width: 2.5px;"
+                );
+            }
+            // Color each data point symbol (the circle/square on the line)
+            for (XYChart.Data<String, Number> dp : series.getData()) {
+                if (dp.getNode() != null) {
+                    dp.getNode().setStyle(
+                            "-fx-background-color: " + hexColor + ", white;" +
+                                    "-fx-background-radius: 5px;" +
+                                    "-fx-padding: 5px;"
+                    );
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -1326,7 +1471,7 @@ public class ManagementController {
     // ══════════════════════════════════════════════════════════════════════
 
     @FXML private void handleExportCSV() {
-        if (cachedSummary == null) { showSalesError("No data loaded yet. Please wait for the report to load."); return; }
+        if (cachedSummary == null) { showSalesError("No data loaded yet."); return; }
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Save Sales Report (CSV)");
         chooser.setInitialFileName("SalesReport_" + currentStartDate + "_to_" + currentEndDate + ".csv");
@@ -1337,11 +1482,9 @@ public class ManagementController {
         showSalesLoading(true, "Generating CSV report...");
         Thread t = new Thread(() -> {
             try {
-                File saved = csvExporter.exportToCSV(
-                        cachedSummary, cachedOrders, cachedResSales, cachedProducts,
-                        cachedIngredients, cachedPackaging, cachedPayments,
-                        cachedGrossProfit, cachedMonthlyTrend,
-                        currentStartDate, currentEndDate, file);
+                File saved = csvExporter.exportToCSV(cachedSummary, cachedOrders, cachedResSales,
+                        cachedProducts, cachedIngredients, cachedPackaging, cachedPayments,
+                        cachedGrossProfit, cachedMonthlyTrend, currentStartDate, currentEndDate, file);
                 Platform.runLater(() -> {
                     showSalesLoading(false, "");
                     showSalesSuccess("CSV report saved to:\n" + saved.getAbsolutePath());
@@ -1356,7 +1499,7 @@ public class ManagementController {
     }
 
     @FXML private void handleExportHTML() {
-        if (cachedSummary == null) { showSalesError("No data loaded yet. Please wait for the report to load."); return; }
+        if (cachedSummary == null) { showSalesError("No data loaded yet."); return; }
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Save Sales Report (HTML/PDF)");
         chooser.setInitialFileName("SalesReport_" + currentStartDate + "_to_" + currentEndDate + ".html");
@@ -1367,9 +1510,8 @@ public class ManagementController {
         showSalesLoading(true, "Generating HTML report...");
         Thread t = new Thread(() -> {
             try {
-                File saved = pdfExporter.exportToHTML(
-                        cachedSummary, cachedOrders, cachedResSales, cachedProducts,
-                        cachedIngredients, cachedPackaging, cachedPayments,
+                File saved = pdfExporter.exportToHTML(cachedSummary, cachedOrders, cachedResSales,
+                        cachedProducts, cachedIngredients, cachedPackaging, cachedPayments,
                         cachedGrossProfit, cachedResStatus, cachedMonthlyTrend,
                         currentStartDate, currentEndDate, file);
                 Platform.runLater(() -> {
@@ -1386,7 +1528,7 @@ public class ManagementController {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // SALES REPORT — Helpers
+    // SALES REPORT — UI Helpers
     // ══════════════════════════════════════════════════════════════════════
 
     private void showSalesLoading(boolean show, String message) {
@@ -1400,23 +1542,20 @@ public class ManagementController {
             lblLastRefresh.setText("Last refreshed: " + LocalTime.now().format(TIME_FMT));
     }
 
-    private void setLabel(Label label, String text) {
-        if (label != null) label.setText(text);
-    }
-
-    private String fmtCurrency(double val) { return String.format("₱%,.2f", val); }
+    private void setLabel(Label label, String text) { if (label != null) label.setText(text); }
+    private String fmtCurrency(double val)           { return String.format("₱%,.2f", val); }
 
     private void showSalesError(String msg) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("Sales Report"); alert.setHeaderText("Error"); alert.setContentText(msg); alert.show();
+        Alert a = new Alert(Alert.AlertType.ERROR);
+        a.setTitle("Sales Report"); a.setHeaderText("Error"); a.setContentText(msg); a.show();
     }
 
     private void showSalesSuccess(String msg) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Export Successful"); alert.setHeaderText("Report Saved"); alert.setContentText(msg); alert.show();
+        Alert a = new Alert(Alert.AlertType.INFORMATION);
+        a.setTitle("Export Successful"); a.setHeaderText("Report Saved"); a.setContentText(msg); a.show();
     }
 
-    // ── Custom TableCell factories ────────────────────────────────────────
+    // ── TableCell factories ───────────────────────────────────────────────
 
     private <S> TableCell<S, Double> currencyCell() {
         return new TableCell<>() {
@@ -1456,15 +1595,15 @@ public class ManagementController {
         };
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // SHARED HELPERS
-    // ══════════════════════════════════════════════════════════════════════
+    // ── General Helpers ───────────────────────────────────────────────────
 
     private String nullToEmpty(String s) { return s == null ? "" : s; }
+
     private void setStatus(String message) { if (statusLabel != null) statusLabel.setText(message); }
+
     private void showWarning(String title, String message) {
-        Alert alert = new Alert(Alert.AlertType.WARNING);
-        alert.setTitle(title); alert.setHeaderText(null); alert.setContentText(message); alert.showAndWait();
+        Alert a = new Alert(Alert.AlertType.WARNING);
+        a.setTitle(title); a.setHeaderText(null); a.setContentText(message); a.showAndWait();
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -1472,9 +1611,10 @@ public class ManagementController {
     // ══════════════════════════════════════════════════════════════════════
 
     public static class ResHistoryRow {
-        public String name, type, date, packageDisplay, address,
-                status, paymentMethod, notes, completedDate;
+        public int    id;
+        public String name, contact, type, date, packageDisplay, address,
+                status, paymentMethod, paymentType, notes, completedDate;
         public int    totalGuests;
-        public double price;
+        public double price, amountPaid, balance;
     }
 }

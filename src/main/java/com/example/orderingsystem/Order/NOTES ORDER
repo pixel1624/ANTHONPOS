@@ -1,0 +1,2413 @@
+package com.example.orderingsystem.Management;
+
+import com.example.orderingsystem.AddFood.FoodPageController;
+import com.example.orderingsystem.Auth.UserManagementController;
+import com.example.orderingsystem.Cache.AppCache;
+import com.example.orderingsystem.Database.DatabaseConnection;
+import com.example.orderingsystem.MenuManagement.Category;
+import com.example.orderingsystem.MenuManagement.CategoryDAO;
+import com.example.orderingsystem.Order.Order;
+import com.example.orderingsystem.Order.OrderDAO;
+import com.example.orderingsystem.Order.OrderDetail;
+import com.example.orderingsystem.SalesReport.SalesReportDAO;
+import com.example.orderingsystem.SalesReport.SalesReportExcelExporter;
+import com.example.orderingsystem.SalesReport.SalesReportModel;
+import com.example.orderingsystem.SalesReport.SalesReportPDFExporter;
+import com.example.orderingsystem.SalesReport.SalesReportService;
+
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.geometry.Pos;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.chart.BarChart;
+import javafx.scene.chart.LineChart;
+import javafx.scene.chart.PieChart;
+import javafx.scene.chart.XYChart;
+import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import javafx.util.Duration;
+import com.example.orderingsystem.Reservation.PackageDAO;
+
+import java.io.File;
+import java.sql.*;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+
+public class ManagementController {
+
+    // ── Menu Management ───────────────────────────────────────────────────
+    @FXML private ListView<Category> categoryList;
+    @FXML private Label statusLabel;
+    private final ObservableList<Category> categories = FXCollections.observableArrayList();
+
+    // ── Order History ─────────────────────────────────────────────────────
+    @FXML private TableView<Order>            ordersTable;
+    @FXML private TableColumn<Order, Integer> orderIdCol;
+    @FXML private TableColumn<Order, String>  orderCustomerCol;
+    @FXML private TableColumn<Order, String>  orderDateCol;
+    @FXML private TableColumn<Order, Double>  orderTotalCol;
+    @FXML private TableColumn<Order, String>  orderNotesCol;
+    @FXML private TableColumn<Order, String>  orderStatusCol;
+    @FXML private TableColumn<Order, String>  orderPaymentCol;
+    @FXML private TableColumn<Order, String>  orderGcashCol;
+    @FXML private TableColumn<Order, Double>  orderReceivedCol;
+    @FXML private TableColumn<Order, Double>  orderChangeCol;
+    @FXML private TableColumn<Order, Void>    orderActionsCol;
+
+    @FXML private TableView<OrderDetail>            detailsTable;
+    @FXML private TableColumn<OrderDetail, String>  detailNameCol;
+    @FXML private TableColumn<OrderDetail, Integer> detailQtyCol;
+    @FXML private TableColumn<OrderDetail, Double>  detailPriceCol;
+    @FXML private TableColumn<OrderDetail, Double>  detailSubtotalCol;
+
+    @FXML private Label selectedOrderLabel;
+
+    private final ObservableList<Order>       orders  = FXCollections.observableArrayList();
+    private final ObservableList<OrderDetail> details = FXCollections.observableArrayList();
+
+    // ── Reservation History ───────────────────────────────────────────────
+    @FXML private TableView<ResHistoryRow>            resHistTable;
+    @FXML private TableColumn<ResHistoryRow, String>  rhNameCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhTypeCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhDateCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhPackageCol;
+    @FXML private TableColumn<ResHistoryRow, Integer> rhGuestsCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhAddressCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhPaymentCol;
+    @FXML private TableColumn<ResHistoryRow, Double>  rhPriceCol;
+    @FXML private TableColumn<ResHistoryRow, Double>  rhAmountPaidCol;
+    @FXML private TableColumn<ResHistoryRow, Double>  rhBalanceCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhPaymentTypeCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhStatusCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhCompletedCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhNotesCol;
+    @FXML private TableColumn<ResHistoryRow, String>  rhContactCol;
+    @FXML private TableColumn<ResHistoryRow, Void>    rhActionsCol;
+
+    @FXML private TextField        rhSearchName;
+    @FXML private DatePicker       rhDatePicker;
+    @FXML private ComboBox<String> rhTypeFilter;
+    @FXML private ComboBox<String> rhStatusFilter;
+
+    @FXML private VBox packageListBox;
+
+    @FXML private UserManagementController userManagementController;
+
+    private final ObservableList<ResHistoryRow> resHistRows = FXCollections.observableArrayList();
+
+    // ── Sales Report — Date Filter ────────────────────────────────────────
+    @FXML private ToggleButton btnToday, btnThisWeek, btnThisMonth, btnCustom;
+    @FXML private ToggleGroup  dateToggleGroup;
+    @FXML private DatePicker   startDatePicker, endDatePicker;
+    @FXML private HBox         customDateBox;
+    @FXML private Label        lblCurrentRange;
+    @FXML private Button       btnRefresh;
+    @FXML private Label        lblLastRefresh;
+
+    @FXML private ToggleButton btnToggleRefresh;
+
+    // ── Sales Report — Dashboard KPI Labels ──────────────────────────────
+    @FXML private Label kpiSalesToday, kpiSalesWeek, kpiSalesMonth;
+    @FXML private Label kpiTotalOrders, kpiTotalReservations, kpiAvgOrder;
+    @FXML private Label kpiPending, kpiCompleted, kpiCancelled;
+    @FXML private Label kpiFoodRevenue, kpiResRevenue, kpiTotalRevenue;
+
+    // ── Food Reservation KPIs ─────────────────────────────────────────────
+    @FXML private Label kpiFoodResPending, kpiFoodResCompleted, kpiFoodResCancelled;
+    @FXML private Label kpiFoodResRevenue;
+
+    // ── Event Reservation KPIs ────────────────────────────────────────────
+    @FXML private Label kpiEventResPending, kpiEventResCompleted, kpiEventResCancelled;
+    @FXML private Label kpiEventResRevenue;
+
+    // ── Sales Report — Order Sales Table ─────────────────────────────────
+    @FXML private TableView<SalesReportModel.OrderSalesRow> orderSalesTable;
+    @FXML private TableColumn<SalesReportModel.OrderSalesRow, String>  colOrderDate;
+    @FXML private TableColumn<SalesReportModel.OrderSalesRow, Integer> colOrderCount;
+    @FXML private TableColumn<SalesReportModel.OrderSalesRow, Double>  colOrderRevenue;
+    @FXML private TableColumn<SalesReportModel.OrderSalesRow, Integer> colOrderRegularCount;
+    @FXML private TableColumn<SalesReportModel.OrderSalesRow, Integer> colOrderFoodResCount;
+    @FXML private Label lblOrderTotalRevenue, lblOrderTotalCount, lblOrderAvg;
+
+    // ── Sales Report — Reservation Sales Table ────────────────────────────
+    @FXML private TableView<SalesReportModel.ReservationSalesRow> resSalesTable;
+    @FXML private TableColumn<SalesReportModel.ReservationSalesRow, String>  colResPackage;
+    @FXML private TableColumn<SalesReportModel.ReservationSalesRow, Integer> colResBookings;
+    @FXML private TableColumn<SalesReportModel.ReservationSalesRow, Double>  colResRevenue;
+    @FXML private Label lblResTotalRevenue, lblResEvents, lblResAvg;
+
+    // ── Combined Revenue Table ─────────────────────────────────────────────
+    @FXML private TableView<SalesReportModel.CombinedRevenueRow> combinedTable;
+    @FXML private TableColumn<SalesReportModel.CombinedRevenueRow, String> colCombinedSource;
+    @FXML private TableColumn<SalesReportModel.CombinedRevenueRow, Double> colCombinedRevenue;
+
+    // ── Product Table ─────────────────────────────────────────────────────
+    @FXML private TableView<SalesReportModel.ProductPerformanceRow> productTable;
+    @FXML private TableColumn<SalesReportModel.ProductPerformanceRow, String>  colProductName;
+    @FXML private TableColumn<SalesReportModel.ProductPerformanceRow, Integer> colProductQty;
+    @FXML private TableColumn<SalesReportModel.ProductPerformanceRow, Double>  colProductRevenue;
+
+    // ── Payment Table ─────────────────────────────────────────────────────
+    @FXML private TableView<SalesReportModel.PaymentMethodRow> paymentTable;
+    @FXML private TableColumn<SalesReportModel.PaymentMethodRow, String>  colPaymentMethod;
+    @FXML private TableColumn<SalesReportModel.PaymentMethodRow, Double>  colPaymentRevenue;
+    @FXML private TableColumn<SalesReportModel.PaymentMethodRow, Integer> colPaymentCount;
+
+    // ── Ingredient Cost Table ─────────────────────────────────────────────
+    @FXML private TableView<SalesReportModel.IngredientCostRow> ingredientTable;
+    @FXML private TableColumn<SalesReportModel.IngredientCostRow, String> colIngredient;
+    @FXML private TableColumn<SalesReportModel.IngredientCostRow, Double> colIngQty;
+    @FXML private TableColumn<SalesReportModel.IngredientCostRow, String> colIngUnit;
+    @FXML private TableColumn<SalesReportModel.IngredientCostRow, Double> colIngCost;
+    @FXML private Label lblIngTotalCost;
+
+    // ── Packaging Cost Table ──────────────────────────────────────────────
+    @FXML private TableView<SalesReportModel.PackagingCostRow> packagingTable;
+    @FXML private TableColumn<SalesReportModel.PackagingCostRow, String> colPackagingItem;
+    @FXML private TableColumn<SalesReportModel.PackagingCostRow, Double> colPkgQty;
+    @FXML private TableColumn<SalesReportModel.PackagingCostRow, String> colPkgUnit;
+    @FXML private TableColumn<SalesReportModel.PackagingCostRow, Double> colPkgCost;
+    @FXML private Label lblPkgTotalCost;
+
+    // ── Gross Profit ──────────────────────────────────────────────────────
+    @FXML private Label gpRevenue, gpIngCost, gpPkgCost, gpProfit, gpMargin;
+    @FXML private ProgressBar gpMarginBar;
+
+    // ── Reservation Status Tables ─────────────────────────────────────────
+    @FXML private TableView<SalesReportModel.ReservationStatusRow> resStatusTable;
+    @FXML private TableColumn<SalesReportModel.ReservationStatusRow, String>  colResStatus;
+    @FXML private TableColumn<SalesReportModel.ReservationStatusRow, Integer> colResStatusCount;
+
+    @FXML private TableView<SalesReportModel.ReservationStatusRow> foodResStatusTable;
+    @FXML private TableColumn<SalesReportModel.ReservationStatusRow, String>  colFoodResStatus;
+    @FXML private TableColumn<SalesReportModel.ReservationStatusRow, Integer> colFoodResStatusCount;
+
+    // ── Charts ────────────────────────────────────────────────────────────
+    @FXML private LineChart<String, Number>   revenueLineChart;
+    @FXML private PieChart                    paymentPieChart;
+    @FXML private BarChart<String, Number>    bestSellerBarChart;
+    @FXML private PieChart                    resStatusPieChart;
+    @FXML private PieChart                    revenueSourcePieChart;
+
+    // ── Loading Overlay ───────────────────────────────────────────────────
+    @FXML private StackPane loadingOverlay;
+    @FXML private Label     lblLoading;
+
+    // ── Internal State ────────────────────────────────────────────────────
+    private final SalesReportService       salesService = new SalesReportService();
+    private final SalesReportExcelExporter csvExporter  = new SalesReportExcelExporter();
+    private final SalesReportPDFExporter   pdfExporter  = new SalesReportPDFExporter();
+
+    private LocalDate currentStartDate = LocalDate.now();
+    private LocalDate currentEndDate   = LocalDate.now();
+
+    private Timeline autoRefreshTimeline;
+    private boolean  refreshPaused = false;
+
+    private SalesReportModel.DashboardSummary              cachedSummary;
+    private List<SalesReportModel.OrderSalesRow>           cachedOrders;
+    private List<SalesReportModel.ReservationSalesRow>     cachedResSales;
+    private List<SalesReportModel.ProductPerformanceRow>   cachedProducts;
+    private List<SalesReportModel.IngredientCostRow>       cachedIngredients;
+    private List<SalesReportModel.PackagingCostRow>        cachedPackaging;
+    private List<SalesReportModel.PaymentMethodRow>        cachedPayments;
+    private SalesReportModel.GrossProfit                   cachedGrossProfit;
+    private List<SalesReportModel.ReservationStatusRow>    cachedResStatus;
+    private List<SalesReportModel.ReservationStatusRow>    cachedFoodResStatus;
+    private List<SalesReportModel.MonthlyTrendRow>         cachedMonthlyTrend;
+
+    private final ObservableList<SalesReportModel.OrderSalesRow>        orderSalesList    = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.ReservationSalesRow>  resSalesList      = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.CombinedRevenueRow>   combinedList      = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.ProductPerformanceRow> productList      = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.PaymentMethodRow>     paymentList       = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.IngredientCostRow>    ingredientList    = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.PackagingCostRow>     packagingList     = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.ReservationStatusRow> resStatusList     = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.ReservationStatusRow> foodResStatusList = FXCollections.observableArrayList();
+
+    private static final DateTimeFormatter FORMATTER   = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final DateTimeFormatter DISPLAY_FMT = DateTimeFormatter.ofPattern("MMM dd, yyyy");
+    private static final DateTimeFormatter TIME_FMT    = DateTimeFormatter.ofPattern("HH:mm:ss");
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Initialize
+    // ══════════════════════════════════════════════════════════════════════
+
+    @FXML
+    public void initialize() {
+        setupMenuManagement();
+        setupOrdersTable();
+        setupDetailsTable();
+        loadAllOrders();
+        setupResHistoryTable();
+        loadResHistory(null, null, null, null);
+        setupPackageManagement();
+
+        ordersTable.getSelectionModel().selectedItemProperty().addListener(
+                (obs, oldVal, newVal) -> { if (newVal != null) loadOrderDetails(newVal); });
+
+        setupSalesReportTableColumns();
+        setupSalesDateFilter();
+        setupSalesAutoRefresh();
+        setupToggleRefreshButton();
+        applyDateRange(SalesReportModel.DateRangeType.TODAY);
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // MENU MANAGEMENT
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void setupMenuManagement() {
+        categoryList.setItems(categories);
+        loadCategories();
+        categoryList.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2) {
+                Category selected = categoryList.getSelectionModel().getSelectedItem();
+                if (selected != null) openFoodPage(selected);
+            }
+        });
+    }
+
+    private void loadCategories() {
+        categories.clear();
+        categories.addAll(CategoryDAO.getAllCategories());
+        setStatus(categories.size() + " categor" +
+                (categories.size() == 1 ? "y" : "ies") + " loaded.");
+    }
+
+    @FXML private void handleAddCategory() {
+        TextInputDialog dialog = new TextInputDialog();
+        dialog.setTitle("Add Category");
+        dialog.setHeaderText("Create a new menu category");
+        dialog.setContentText("Category name:");
+        dialog.showAndWait().ifPresent(name -> {
+            name = name.trim();
+            if (!name.isEmpty()) {
+                CategoryDAO.addCategory(name);
+                loadCategories();
+                AppCache.getInstance().refreshCategories();
+                setStatus("Category \"" + name + "\" added.");
+            }
+        });
+    }
+
+    @FXML private void handleRenameCategory() {
+        Category selected = categoryList.getSelectionModel().getSelectedItem();
+        if (selected == null) { showWarning("No Selection", "Please select a category to rename."); return; }
+        TextInputDialog dialog = new TextInputDialog(selected.getName());
+        dialog.setTitle("Rename Category");
+        dialog.setHeaderText("Rename \"" + selected.getName() + "\"");
+        dialog.setContentText("New name:");
+        dialog.showAndWait().ifPresent(newName -> {
+            newName = newName.trim();
+            if (!newName.isEmpty() && !newName.equals(selected.getName())) {
+                CategoryDAO.renameCategory(selected.getId(), newName);
+                loadCategories();
+                AppCache.getInstance().refreshCategories();
+                setStatus("Category renamed to \"" + newName + "\".");
+            }
+        });
+    }
+
+    @FXML private void handleDeleteCategory() {
+        Category selected = categoryList.getSelectionModel().getSelectedItem();
+        if (selected == null) { showWarning("No Selection", "Please select a category to delete."); return; }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Delete Category");
+        confirm.setHeaderText("Delete \"" + selected.getName() + "\"?");
+        confirm.setContentText("This will permanently delete the category AND all food items inside it.\nThis action cannot be undone.");
+        Optional<ButtonType> result = confirm.showAndWait();
+        if (result.isPresent() && result.get() == ButtonType.OK) {
+            CategoryDAO.deleteCategory(selected.getId());
+            loadCategories();
+            AppCache.getInstance().refreshCategories();
+            setStatus("Category \"" + selected.getName() + "\" and its foods deleted.");
+        }
+    }
+
+    private void openFoodPage(Category category) {
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource("/com/example/orderingsystem/AddFood/FoodPage.fxml"));
+            Parent root = loader.load();
+            Stage stage = new Stage();
+            Scene scene = new Scene(root);
+            scene.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ESCAPE) stage.close(); });
+            stage.setScene(scene);
+            stage.setTitle("Foods — " + category.getName());
+            FoodPageController controller = loader.getController();
+            controller.setCategory(category);
+            stage.show();
+        } catch (Exception e) {
+            e.printStackTrace();
+            new Alert(Alert.AlertType.ERROR, "Cannot open Food Page.").show();
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // ORDER HISTORY
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void setupOrdersTable() {
+        ordersTable.setItems(orders);
+        ordersTable.setPlaceholder(new Label("No orders found."));
+
+        orderIdCol.setCellValueFactory(data -> new SimpleIntegerProperty(data.getValue().getId()).asObject());
+        orderCustomerCol.setCellValueFactory(data -> new SimpleStringProperty(nullToEmpty(data.getValue().getCustomerName())));
+        orderDateCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getOrderDate().format(FORMATTER)));
+        orderTotalCol.setCellValueFactory(data -> new SimpleDoubleProperty(data.getValue().getTotalAmount()).asObject());
+        orderTotalCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                setText(empty || v == null ? null : String.format("₱%.2f", v));
+                setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
+            }
+        });
+        orderNotesCol.setCellValueFactory(data -> new SimpleStringProperty(nullToEmpty(data.getValue().getNotes())));
+        orderNotesCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(v); setStyle("-fx-text-fill: #e2e8f0;");
+            }
+        });
+        orderStatusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatus()));
+        orderStatusCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String status, boolean empty) {
+                super.updateItem(status, empty);
+                if (empty || status == null) { setText(null); setStyle(""); return; }
+                setText(status);
+                switch (status) {
+                    case "Completed" -> setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
+                    case "Cancelled" -> setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold;");
+                    default          -> setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
+                }
+            }
+        });
+        orderPaymentCol.setCellValueFactory(data -> new SimpleStringProperty(nullToEmpty(data.getValue().getPaymentMethod())));
+        orderPaymentCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(v);
+                String color = "GCash".equalsIgnoreCase(v) ? "#0077ff" : "#16a34a";
+                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+            }
+        });
+        orderGcashCol.setCellValueFactory(data -> new SimpleStringProperty(nullToEmpty(data.getValue().getGcashReference())));
+        orderGcashCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(v); setStyle("-fx-text-fill: #0077ff;");
+            }
+        });
+        orderReceivedCol.setCellValueFactory(data -> new SimpleDoubleProperty(data.getValue().getAmountReceived()).asObject());
+        orderReceivedCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v == 0) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(String.format("₱%.2f", v)); setStyle("-fx-text-fill: #e2e8f0;");
+            }
+        });
+        orderChangeCol.setCellValueFactory(data -> new SimpleDoubleProperty(data.getValue().getChangeAmount()).asObject());
+        orderChangeCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v == 0) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(String.format("₱%.2f", v)); setStyle("-fx-text-fill: #f59e0b;");
+            }
+        });
+        orderActionsCol.setCellFactory(col -> new TableCell<>() {
+            private final Button completeBtn = new Button("Complete");
+            private final Button cancelBtn   = new Button("Cancel");
+            private final Button deleteBtn   = new Button("Delete");
+            private final HBox   box         = new HBox(5, completeBtn, cancelBtn, deleteBtn);
+            {
+                box.setAlignment(Pos.CENTER);
+                completeBtn.setStyle("-fx-background-color:#22c55e;-fx-text-fill:white;-fx-font-size:11px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:5 8;");
+                cancelBtn.setStyle("-fx-background-color:#f59e0b;-fx-text-fill:white;-fx-font-size:11px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:5 8;");
+                deleteBtn.setStyle("-fx-background-color:#ef4444;-fx-text-fill:white;-fx-font-size:11px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:5 8;");
+                completeBtn.setOnAction(e -> {
+                    Order order = getTableView().getItems().get(getIndex());
+                    if ("Completed".equals(order.getStatus())) return;
+                    OrderDAO.updateOrderStatus(order.getId(), "Completed");
+                    OrderDAO.deductInventoryByOrderId(order.getId());
+                    List<String> lowStock = OrderDAO.getLowStockWarningsByOrderId(order.getId());
+                    order.setStatus("Completed");
+                    getTableView().refresh();
+                    if (!lowStock.isEmpty()) {
+                        StringBuilder warn = new StringBuilder("The following ingredients are running low:\n\n");
+                        for (String name : lowStock) warn.append("  - ").append(name).append("\n");
+                        Alert a = new Alert(Alert.AlertType.WARNING);
+                        a.setTitle("Low Stock Warning");
+                        a.setHeaderText("Stock alert for " + lowStock.size() + " ingredient(s)");
+                        a.setContentText(warn.toString());
+                        a.getDialogPane().setMinWidth(420);
+                        a.show();
+                    }
+                });
+                cancelBtn.setOnAction(e -> {
+                    Order order = getTableView().getItems().get(getIndex());
+                    OrderDAO.updateOrderStatus(order.getId(), "Cancelled");
+                    order.setStatus("Cancelled");
+                    getTableView().refresh();
+                });
+                deleteBtn.setOnAction(e -> {
+                    Order order = getTableView().getItems().get(getIndex());
+                    Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                            "Delete Order #" + order.getId() + "?", ButtonType.YES, ButtonType.NO);
+                    confirm.showAndWait().ifPresent(r -> {
+                        if (r == ButtonType.YES) {
+                            OrderDAO.deleteOrder(order.getId());
+                            orders.remove(order);
+                            details.clear();
+                            selectedOrderLabel.setText("Select an order above to view its items");
+                        }
+                    });
+                });
+            }
+            @Override protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty ? null : box);
+            }
+        });
+    }
+
+    private void setupDetailsTable() {
+        detailsTable.setItems(details);
+        detailsTable.setPlaceholder(new Label("Select an order to view its items."));
+        detailNameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getFoodName()));
+        detailQtyCol.setCellValueFactory(data -> new SimpleIntegerProperty(data.getValue().getQuantity()).asObject());
+        detailPriceCol.setCellValueFactory(data -> new SimpleDoubleProperty(data.getValue().getPrice()).asObject());
+        detailPriceCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                setText(empty || v == null ? null : String.format("₱%.2f", v));
+            }
+        });
+        detailSubtotalCol.setCellValueFactory(data -> new SimpleDoubleProperty(data.getValue().getSubtotal()).asObject());
+        detailSubtotalCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                setText(empty || v == null ? null : String.format("₱%.2f", v));
+            }
+        });
+    }
+
+    private void loadAllOrders() { orders.setAll(OrderDAO.getAllOrders()); }
+
+    private void loadOrderDetails(Order order) {
+        selectedOrderLabel.setText(
+                "Order #" + order.getId() + "  -  " + nullToEmpty(order.getCustomerName()) +
+                        "  -  " + order.getOrderDate().format(FORMATTER) +
+                        "  -  ₱" + String.format("%.2f", order.getTotalAmount()));
+        details.setAll(OrderDAO.getOrderDetails(order.getId()));
+    }
+
+    @FXML private void handleRefresh() {
+        loadAllOrders();
+        details.clear();
+        selectedOrderLabel.setText("Select an order above to view its items");
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // RESERVATION HISTORY — Shows ALL reservations with all info + actions
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void setupResHistoryTable() {
+        resHistTable.setItems(resHistRows);
+        resHistTable.setPlaceholder(new Label("No reservations found."));
+
+        rhNameCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().name));
+
+        rhTypeCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().type));
+        rhTypeCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); setStyle(""); return; }
+                setText(v);
+                String color = "Event".equalsIgnoreCase(v) ? "#a78bfa" : "#34d399";
+                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+            }
+        });
+
+        rhDateCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().date));
+        rhPackageCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().packageDisplay));
+        rhGuestsCol.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().totalGuests).asObject());
+        rhAddressCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().address));
+        rhContactCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().contact));
+
+        rhPaymentCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().paymentMethod));
+        rhPaymentCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(v);
+                String color = "GCash".equalsIgnoreCase(v) ? "#06b6d4" : "#a78bfa";
+                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+            }
+        });
+
+        rhPaymentTypeCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().paymentType));
+        rhPaymentTypeCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(v);
+                String color = "Full".equalsIgnoreCase(v) ? "#22c55e" : "#f59e0b";
+                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+            }
+        });
+
+        rhPriceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().price).asObject());
+        rhPriceCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); return; }
+                setText(v <= 0 ? "—" : String.format("₱%.2f", v));
+                setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
+            }
+        });
+
+        rhAmountPaidCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().amountPaid).asObject());
+        rhAmountPaidCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); return; }
+                setText(v <= 0 ? "—" : String.format("₱%.2f", v));
+                setStyle("-fx-text-fill: #4a6cf7; -fx-font-weight: bold;");
+            }
+        });
+
+        rhBalanceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().balance).asObject());
+        rhBalanceCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); return; }
+                if (v <= 0) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(String.format("₱%.2f", v));
+                setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
+            }
+        });
+
+        rhStatusCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().status));
+        rhStatusCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); setStyle(""); return; }
+                setText(v);
+                String color = switch (v) {
+                    case "Completed" -> "#22c55e";
+                    case "Cancelled" -> "#ef4444";
+                    case "Confirmed" -> "#4a6cf7";
+                    default          -> "#f59e0b";
+                };
+                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+            }
+        });
+
+        rhCompletedCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().completedDate));
+        rhCompletedCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(v); setStyle("-fx-text-fill: #22c55e;");
+            }
+        });
+
+        rhNotesCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().notes));
+        rhNotesCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                setText(v); setStyle("-fx-text-fill: #e2e8f0;");
+            }
+        });
+
+        // Actions column — Complete / Cancel / Delete
+        rhActionsCol.setCellFactory(col -> new TableCell<>() {
+            private final Button completeBtn = new Button("Complete");
+            private final Button cancelBtn   = new Button("Cancel");
+            private final Button deleteBtn   = new Button("Delete");
+            private final HBox   box         = new HBox(4, completeBtn, cancelBtn, deleteBtn);
+            {
+                box.setAlignment(Pos.CENTER);
+                completeBtn.setStyle("-fx-background-color:#22c55e;-fx-text-fill:white;-fx-font-size:10px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
+                cancelBtn.setStyle("-fx-background-color:#f59e0b;-fx-text-fill:white;-fx-font-size:10px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
+                deleteBtn.setStyle("-fx-background-color:#ef4444;-fx-text-fill:white;-fx-font-size:10px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
+
+                completeBtn.setOnAction(e -> {
+                    ResHistoryRow row = getTableView().getItems().get(getIndex());
+                    updateReservationStatus(row.id, "Completed");
+                });
+                cancelBtn.setOnAction(e -> {
+                    ResHistoryRow row = getTableView().getItems().get(getIndex());
+                    updateReservationStatus(row.id, "Cancelled");
+                });
+                deleteBtn.setOnAction(e -> {
+                    ResHistoryRow row = getTableView().getItems().get(getIndex());
+                    Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                            "Delete reservation for " + row.name + "?", ButtonType.YES, ButtonType.NO);
+                    confirm.showAndWait().ifPresent(r -> {
+                        if (r == ButtonType.YES) {
+                            deleteReservation(row.id);
+                        }
+                    });
+                });
+            }
+            @Override protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty ? null : box);
+            }
+        });
+
+        if (rhTypeFilter != null) {
+            rhTypeFilter.getItems().addAll("All", "Event", "Food");
+            rhTypeFilter.setValue("All");
+        }
+        if (rhStatusFilter != null) {
+            rhStatusFilter.getItems().addAll("All", "Pending", "Confirmed", "Completed", "Cancelled");
+            rhStatusFilter.setValue("All");
+        }
+    }
+
+    private void updateReservationStatus(int id, String status) {
+        String sql = "UPDATE reservation SET status_of_order = ?" +
+                (status.equals("Completed") ? ", completed_date = CURRENT_DATE" : "") +
+                " WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, status);
+            stmt.setInt(2, id);
+            stmt.executeUpdate();
+            // Refresh the table
+            String name = rhSearchName != null ? rhSearchName.getText().trim() : null;
+            String date = (rhDatePicker != null && rhDatePicker.getValue() != null)
+                    ? rhDatePicker.getValue().toString() : null;
+            String type = (rhTypeFilter != null && !"All".equals(rhTypeFilter.getValue()))
+                    ? rhTypeFilter.getValue() : null;
+            String statusFilter = (rhStatusFilter != null && !"All".equals(rhStatusFilter.getValue()))
+                    ? rhStatusFilter.getValue() : null;
+            loadResHistory(name, date, type, statusFilter);
+        } catch (SQLException e) {
+            System.err.println("[updateReservationStatus] Error: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private void deleteReservation(int id) {
+        String sql = "DELETE FROM reservation WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, id);
+            stmt.executeUpdate();
+            String name = rhSearchName != null ? rhSearchName.getText().trim() : null;
+            String date = (rhDatePicker != null && rhDatePicker.getValue() != null)
+                    ? rhDatePicker.getValue().toString() : null;
+            String type = (rhTypeFilter != null && !"All".equals(rhTypeFilter.getValue()))
+                    ? rhTypeFilter.getValue() : null;
+            String statusFilter = (rhStatusFilter != null && !"All".equals(rhStatusFilter.getValue()))
+                    ? rhStatusFilter.getValue() : null;
+            loadResHistory(name, date, type, statusFilter);
+        } catch (SQLException e) {
+            System.err.println("[deleteReservation] Error: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    @FXML private void handleResHistSearch() {
+        String name = rhSearchName != null ? rhSearchName.getText().trim() : null;
+        String date = (rhDatePicker != null && rhDatePicker.getValue() != null)
+                ? rhDatePicker.getValue().toString() : null;
+        String type = (rhTypeFilter != null && !"All".equals(rhTypeFilter.getValue()))
+                ? rhTypeFilter.getValue() : null;
+        String status = (rhStatusFilter != null && !"All".equals(rhStatusFilter.getValue()))
+                ? rhStatusFilter.getValue() : null;
+        loadResHistory(name, date, type, status);
+    }
+
+    @FXML private void handleResHistClear() {
+        if (rhSearchName  != null) rhSearchName.clear();
+        if (rhDatePicker  != null) rhDatePicker.setValue(null);
+        if (rhTypeFilter  != null) rhTypeFilter.setValue("All");
+        if (rhStatusFilter != null) rhStatusFilter.setValue("All");
+        loadResHistory(null, null, null, null);
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // RESERVATION HISTORY — Loads ALL reservations (all statuses)
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void loadResHistory(String name, String date, String type, String status) {
+        resHistRows.clear();
+
+        // Show ALL reservations — no status filter by default
+        StringBuilder sql = new StringBuilder("SELECT * FROM reservation WHERE 1=1");
+
+        if (name != null && !name.isEmpty())
+            sql.append(" AND LOWER(name_of_client) LIKE LOWER(?)");
+        if (date != null && !date.isEmpty())
+            sql.append(" AND CAST(SUBSTRING(date, 1, 10) AS DATE) = ?");
+        if (type != null && !type.isEmpty())
+            sql.append(" AND LOWER(type_of_reservation) = LOWER(?)");
+        if (status != null && !status.isEmpty())
+            sql.append(" AND LOWER(COALESCE(status_of_order, 'Pending')) = LOWER(?)");
+
+        sql.append(" ORDER BY id DESC");
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql.toString())) {
+            int idx = 1;
+            if (name != null && !name.isEmpty())   stmt.setString(idx++, "%" + name + "%");
+            if (date != null && !date.isEmpty())   stmt.setString(idx++, date);
+            if (type != null && !type.isEmpty())   stmt.setString(idx++, type);
+            if (status != null && !status.isEmpty()) stmt.setString(idx++, status);
+
+            ResultSet rs = stmt.executeQuery();
+            while (rs.next()) {
+                ResHistoryRow row = new ResHistoryRow();
+                row.id            = rs.getInt("id");
+                row.name          = nullToEmpty(rs.getString("name_of_client"));
+                row.contact       = nullToEmpty(rs.getString("contact_number"));
+                row.type          = nullToEmpty(rs.getString("type_of_reservation"));
+                row.date          = nullToEmpty(rs.getString("date"));
+                row.totalGuests   = rs.getInt("total_guests");
+                row.address       = nullToEmpty(rs.getString("address"));
+                row.status        = nullToEmpty(rs.getString("status_of_order"));
+                if (row.status.isBlank()) row.status = "Pending";
+                row.price         = rs.getDouble("price");
+                row.amountPaid    = rs.getDouble("amount_paid");
+                row.balance       = rs.getDouble("balance");
+                row.paymentMethod = nullToEmpty(rs.getString("payment_method"));
+                row.paymentType   = nullToEmpty(rs.getString("payment_type"));
+                row.notes         = nullToEmpty(rs.getString("notes"));
+                row.completedDate = nullToEmpty(rs.getString("completed_date"));
+                String pkgName = rs.getString("package_name");
+                int    pkgNum  = rs.getInt("order_package");
+                row.packageDisplay = (pkgName != null && !pkgName.isBlank())
+                        ? pkgName : (pkgNum > 0 ? "Package " + pkgNum : "—");
+                resHistRows.add(row);
+            }
+        } catch (SQLException e) {
+            System.err.println("[loadResHistory] SQL ERROR: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // RESERVATION PACKAGES
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void setupPackageManagement() { loadPackages(); }
+
+    private void loadPackages() {
+        packageListBox.getChildren().clear();
+        List<PackageDAO.Package> packages = PackageDAO.getAllPackages();
+        if (packages.isEmpty()) {
+            Label empty = new Label("No packages found.");
+            empty.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 13px;");
+            packageListBox.getChildren().add(empty);
+            return;
+        }
+        for (PackageDAO.Package pkg : packages) {
+            VBox card = new VBox(6);
+            card.setStyle("-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 1;" +
+                    "-fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 14 16;");
+            HBox headerRow = new HBox();
+            headerRow.setAlignment(Pos.CENTER_LEFT);
+            Label nameLabel = new Label(pkg.packageName);
+            nameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
+            javafx.scene.layout.HBox.setHgrow(nameLabel, javafx.scene.layout.Priority.ALWAYS);
+            Label priceLabel = new Label("₱" + String.format("%,.2f", pkg.price));
+            priceLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
+            headerRow.getChildren().addAll(nameLabel, priceLabel);
+            Label infoLabel = new Label("🍽 " + (pkg.dishCount == null ? "—" : pkg.dishCount) +
+                    "   👥 Up to " + pkg.maxGuests + " guests");
+            infoLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+            Label descLabel = new Label(pkg.description == null ? "" : pkg.description);
+            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
+            descLabel.setWrapText(true);
+            HBox btnRow = new HBox(8);
+            btnRow.setAlignment(Pos.CENTER_RIGHT);
+            btnRow.setPadding(new javafx.geometry.Insets(6, 0, 0, 0));
+            Button editBtn = new Button("Edit");
+            editBtn.setStyle("-fx-background-color: #2d2d4e; -fx-text-fill: #f59e0b; -fx-font-size: 12px;" +
+                    "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: #f59e0b;" +
+                    "-fx-border-width: 1; -fx-border-radius: 7; -fx-cursor: hand; -fx-padding: 6 14;");
+            editBtn.setOnAction(e -> handleEditPackage(pkg));
+            Button deleteBtn = new Button("Delete");
+            deleteBtn.setStyle("-fx-background-color: #2d2d4e; -fx-text-fill: #ef4444; -fx-font-size: 12px;" +
+                    "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: #ef4444;" +
+                    "-fx-border-width: 1; -fx-border-radius: 7; -fx-cursor: hand; -fx-padding: 6 14;");
+            deleteBtn.setOnAction(e -> handleDeletePackage(pkg));
+            btnRow.getChildren().addAll(editBtn, deleteBtn);
+            card.getChildren().addAll(headerRow, infoLabel, descLabel, btnRow);
+            packageListBox.getChildren().add(card);
+        }
+    }
+
+    @FXML private void handleAddPackage() { showPackageDialog(null); }
+    private void handleEditPackage(PackageDAO.Package pkg) { showPackageDialog(pkg); }
+    private void handleDeletePackage(PackageDAO.Package pkg) {
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Delete Package");
+        confirm.setHeaderText("Delete \"" + pkg.packageName + "\"?");
+        confirm.setContentText("Are you sure you want to delete this package?\nThis action cannot be undone.");
+        confirm.showAndWait().ifPresent(result -> {
+            if (result == ButtonType.OK) {
+                boolean success = PackageDAO.deletePackage(pkg.id);
+                if (success) loadPackages();
+                else new Alert(Alert.AlertType.ERROR, "Failed to delete package.").show();
+            }
+        });
+    }
+
+    private void showPackageDialog(PackageDAO.Package existing) {
+        boolean isEdit = existing != null;
+        Stage dialogStage = new Stage();
+        dialogStage.initModality(Modality.APPLICATION_MODAL);
+        dialogStage.setTitle(isEdit ? "Edit Package" : "Add Package");
+        dialogStage.setResizable(false);
+        Label title = new Label(isEdit ? "Edit Package" : "Add New Package");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
+        Label nameLabel = new Label("Package Name"); nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField nameField = new TextField(isEdit ? existing.packageName : ""); nameField.setPromptText("e.g. Package 7..."); nameField.setPrefHeight(40);
+        nameField.setStyle("-fx-font-size: 13px; -fx-background-color: #0f0f1a; -fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;");
+        Label priceLabel = new Label("Price (₱)"); priceLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField priceField = new TextField(isEdit ? String.valueOf((int) existing.price) : ""); priceField.setPromptText("e.g. 30000"); priceField.setPrefHeight(40);
+        priceField.setStyle("-fx-font-size: 13px; -fx-background-color: #0f0f1a; -fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;");
+        priceField.textProperty().addListener((obs, oldVal, newVal) -> { if (!newVal.matches("[0-9]*\\.?[0-9]*")) priceField.setText(oldVal); });
+        Label dishLabel = new Label("Dish Count"); dishLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField dishField = new TextField(isEdit ? (existing.dishCount == null ? "" : existing.dishCount) : ""); dishField.setPromptText("e.g. 14 dishes"); dishField.setPrefHeight(40);
+        dishField.setStyle("-fx-font-size: 13px; -fx-background-color: #0f0f1a; -fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;");
+        Label guestsLabel = new Label("Max Guests"); guestsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField guestsField = new TextField(isEdit ? String.valueOf(existing.maxGuests) : ""); guestsField.setPromptText("e.g. 300"); guestsField.setPrefHeight(40);
+        guestsField.setStyle("-fx-font-size: 13px; -fx-background-color: #0f0f1a; -fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;");
+        guestsField.textProperty().addListener((obs, oldVal, newVal) -> { if (!newVal.matches("[0-9]*")) guestsField.setText(oldVal); });
+        Label descLabel = new Label("Description / Inclusions"); descLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextArea descArea = new TextArea(isEdit ? (existing.description == null ? "" : existing.description) : ""); descArea.setPromptText("e.g. Good for up to 300 guests\n• 3 Soups..."); descArea.setPrefHeight(130); descArea.setWrapText(true);
+        descArea.setStyle("-fx-font-size: 13px; -fx-control-inner-background: #0f0f1a; -fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;");
+        Label errorLabel = new Label(""); errorLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #ef4444; -fx-font-weight: bold;");
+        Button confirmBtn = new Button(isEdit ? "Save Changes" : "Add Package"); confirmBtn.setPrefHeight(42);
+        confirmBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 20;");
+        Button cancelBtn = new Button("Cancel"); cancelBtn.setPrefHeight(42);
+        cancelBtn.setStyle("-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af; -fx-font-size: 13px; -fx-background-radius: 8; -fx-border-color: #3d3d5e; -fx-border-width: 1; -fx-border-radius: 8; -fx-cursor: hand; -fx-padding: 8 20;");
+        cancelBtn.setOnAction(e -> dialogStage.close());
+        confirmBtn.setOnAction(e -> {
+            String pkgName = nameField.getText().trim(); String priceStr = priceField.getText().trim();
+            String dish = dishField.getText().trim(); String guestStr = guestsField.getText().trim(); String desc = descArea.getText().trim();
+            if (pkgName.isEmpty()) { errorLabel.setText("Package name is required."); return; }
+            if (priceStr.isEmpty()) { errorLabel.setText("Price is required."); return; }
+            if (guestStr.isEmpty()) { errorLabel.setText("Max guests is required."); return; }
+            double price; int maxGuests;
+            try { price = Double.parseDouble(priceStr); } catch (NumberFormatException ex) { errorLabel.setText("Please enter a valid price."); return; }
+            try { maxGuests = Integer.parseInt(guestStr); } catch (NumberFormatException ex) { errorLabel.setText("Please enter a valid guest count."); return; }
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION); confirm.setTitle(isEdit ? "Save Changes" : "Add Package");
+            confirm.setHeaderText(null); confirm.setContentText(isEdit ? "Save changes to \"" + pkgName + "\"?" : "Add \"" + pkgName + "\" as a new package?");
+            confirm.showAndWait().ifPresent(result -> {
+                if (result == ButtonType.OK) {
+                    boolean success = isEdit ? PackageDAO.updatePackage(existing.id, pkgName, price, dish, desc, maxGuests)
+                            : PackageDAO.addPackage(pkgName, price, dish, desc, maxGuests);
+                    if (success) { dialogStage.close(); loadPackages(); }
+                    else errorLabel.setText("Database error. Please try again.");
+                }
+            });
+        });
+        HBox btnRow = new HBox(10, confirmBtn, cancelBtn); btnRow.setAlignment(Pos.CENTER_RIGHT);
+        VBox layout = new VBox(10, title, nameLabel, nameField, priceLabel, priceField,
+                dishLabel, dishField, guestsLabel, guestsField, descLabel, descArea, errorLabel, btnRow);
+        layout.setStyle("-fx-padding: 24; -fx-background-color: #1a1a2e;");
+        Scene dialogScene = new Scene(layout, 480, 580);
+        dialogScene.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ESCAPE) dialogStage.close(); });
+        dialogStage.setScene(dialogScene);
+        dialogStage.showAndWait();
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // SALES REPORT — Table Column Setup
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void setupSalesReportTableColumns() {
+        colOrderDate.setCellValueFactory(d -> d.getValue().dateProperty());
+        colOrderCount.setCellValueFactory(d -> d.getValue().orderCountProperty().asObject());
+        colOrderRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
+        colOrderRevenue.setCellFactory(col -> currencyCell());
+        if (colOrderRegularCount != null)
+            colOrderRegularCount.setCellValueFactory(d -> d.getValue().regularOrderCountProperty().asObject());
+        if (colOrderFoodResCount != null)
+            colOrderFoodResCount.setCellValueFactory(d -> d.getValue().foodResCountProperty().asObject());
+        orderSalesTable.setItems(orderSalesList);
+
+        colResPackage.setCellValueFactory(d -> d.getValue().packageNameProperty());
+        colResBookings.setCellValueFactory(d -> d.getValue().bookingsProperty().asObject());
+        colResRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
+        colResRevenue.setCellFactory(col -> currencyCell());
+        resSalesTable.setItems(resSalesList);
+
+        colCombinedSource.setCellValueFactory(d -> d.getValue().sourceProperty());
+        colCombinedRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
+        colCombinedRevenue.setCellFactory(col -> currencyCell());
+        combinedTable.setItems(combinedList);
+
+        colProductName.setCellValueFactory(d -> d.getValue().foodNameProperty());
+        colProductQty.setCellValueFactory(d -> d.getValue().quantitySoldProperty().asObject());
+        colProductRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
+        colProductRevenue.setCellFactory(col -> currencyCell());
+        productTable.setItems(productList);
+
+        colPaymentMethod.setCellValueFactory(d -> d.getValue().paymentMethodProperty());
+        colPaymentRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
+        colPaymentRevenue.setCellFactory(col -> currencyCell());
+        colPaymentCount.setCellValueFactory(d -> d.getValue().countProperty().asObject());
+        paymentTable.setItems(paymentList);
+
+        colIngredient.setCellValueFactory(d -> d.getValue().ingredientProperty());
+        colIngQty.setCellValueFactory(d -> d.getValue().usedQuantityProperty().asObject());
+        colIngQty.setCellFactory(col -> decimalCell());
+        colIngUnit.setCellValueFactory(d -> d.getValue().unitProperty());
+        colIngCost.setCellValueFactory(d -> d.getValue().costProperty().asObject());
+        colIngCost.setCellFactory(col -> currencyCell());
+        ingredientTable.setItems(ingredientList);
+
+        colPackagingItem.setCellValueFactory(d -> d.getValue().packagingItemProperty());
+        colPkgQty.setCellValueFactory(d -> d.getValue().usedQuantityProperty().asObject());
+        colPkgQty.setCellFactory(col -> decimalCell());
+        colPkgUnit.setCellValueFactory(d -> d.getValue().unitProperty());
+        colPkgCost.setCellValueFactory(d -> d.getValue().costProperty().asObject());
+        colPkgCost.setCellFactory(col -> currencyCell());
+        packagingTable.setItems(packagingList);
+
+        colResStatus.setCellValueFactory(d -> d.getValue().statusProperty());
+        colResStatus.setCellFactory(col -> statusBadgeCell());
+        colResStatusCount.setCellValueFactory(d -> d.getValue().countProperty().asObject());
+        resStatusTable.setItems(resStatusList);
+
+        if (foodResStatusTable != null && colFoodResStatus != null && colFoodResStatusCount != null) {
+            colFoodResStatus.setCellValueFactory(d -> d.getValue().statusProperty());
+            colFoodResStatus.setCellFactory(col -> statusBadgeCell());
+            colFoodResStatusCount.setCellValueFactory(d -> d.getValue().countProperty().asObject());
+            foodResStatusTable.setItems(foodResStatusList);
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // SALES REPORT — Date Filter
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void setupSalesDateFilter() {
+        if (customDateBox != null) { customDateBox.setVisible(false); customDateBox.setManaged(false); }
+        if (startDatePicker != null) startDatePicker.setValue(LocalDate.now().minusMonths(1));
+        if (endDatePicker   != null) endDatePicker.setValue(LocalDate.now());
+        if (dateToggleGroup != null) {
+            dateToggleGroup.selectedToggleProperty().addListener((obs, oldT, newT) -> {
+                if (newT == null) return;
+                if (customDateBox != null) {
+                    boolean isCustom = newT == btnCustom;
+                    customDateBox.setVisible(isCustom);
+                    customDateBox.setManaged(isCustom);
+                }
+                if      (newT == btnToday)     applyDateRange(SalesReportModel.DateRangeType.TODAY);
+                else if (newT == btnThisWeek)  applyDateRange(SalesReportModel.DateRangeType.THIS_WEEK);
+                else if (newT == btnThisMonth) applyDateRange(SalesReportModel.DateRangeType.THIS_MONTH);
+            });
+        }
+    }
+
+    private void applyDateRange(SalesReportModel.DateRangeType type) {
+        LocalDate today = LocalDate.now();
+        switch (type) {
+            case TODAY      -> { currentStartDate = today; currentEndDate = today; }
+            case THIS_WEEK  -> { currentStartDate = today.with(DayOfWeek.MONDAY); currentEndDate = today; }
+            case THIS_MONTH -> { currentStartDate = today.withDayOfMonth(1); currentEndDate = today; }
+            case CUSTOM -> {
+                if (startDatePicker != null && startDatePicker.getValue() != null)
+                    currentStartDate = startDatePicker.getValue();
+                if (endDatePicker   != null && endDatePicker.getValue()   != null)
+                    currentEndDate   = endDatePicker.getValue();
+            }
+        }
+        updateRangeLabel();
+        loadAllSalesData();
+    }
+
+    @FXML private void handleApplyCustomRange() { applyDateRange(SalesReportModel.DateRangeType.CUSTOM); }
+    @FXML private void handleSalesRefresh() { loadAllSalesData(); }
+
+    private void updateRangeLabel() {
+        if (lblCurrentRange != null)
+            lblCurrentRange.setText(currentStartDate.format(DISPLAY_FMT) + "  →  " + currentEndDate.format(DISPLAY_FMT));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // SALES REPORT — Auto-Refresh
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void setupSalesAutoRefresh() {
+        if (autoRefreshTimeline != null) return;
+        autoRefreshTimeline = new Timeline(
+                new KeyFrame(Duration.seconds(30), e -> {
+                    if (!refreshPaused) loadAllSalesData();
+                })
+        );
+        autoRefreshTimeline.setCycleCount(Timeline.INDEFINITE);
+        autoRefreshTimeline.play();
+    }
+
+    private void setupToggleRefreshButton() {
+        if (btnToggleRefresh == null) return;
+        btnToggleRefresh.setSelected(false);
+        btnToggleRefresh.setText("⏸  Stop Refresh");
+        btnToggleRefresh.setStyle(refreshRunningStyle());
+        btnToggleRefresh.selectedProperty().addListener((obs, wasSelected, isSelected) -> {
+            if (isSelected) {
+                refreshPaused = true;
+                btnToggleRefresh.setText("▶  Resume Refresh");
+                btnToggleRefresh.setStyle(refreshPausedStyle());
+            } else {
+                refreshPaused = false;
+                btnToggleRefresh.setText("⏸  Stop Refresh");
+                btnToggleRefresh.setStyle(refreshRunningStyle());
+                loadAllSalesData();
+            }
+        });
+    }
+
+    private String refreshRunningStyle() {
+        return "-fx-background-color: #374151; -fx-text-fill: #9ca3af;" +
+                "-fx-font-size: 12px; -fx-font-weight: bold;" +
+                "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;" +
+                "-fx-border-color: #4b5563; -fx-border-width: 1; -fx-border-radius: 8;";
+    }
+
+    private String refreshPausedStyle() {
+        return "-fx-background-color: #7c3aed; -fx-text-fill: white;" +
+                "-fx-font-size: 12px; -fx-font-weight: bold;" +
+                "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;";
+    }
+
+    public void stopSalesAutoRefresh() {
+        if (autoRefreshTimeline != null) autoRefreshTimeline.stop();
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // SALES REPORT — Data Loading
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void loadAllSalesData() {
+        showSalesLoading(true, "Loading reports...");
+        salesService.loadAllReports(
+                currentStartDate, currentEndDate,
+                data -> {
+                    applyDashboard(data.summary);
+                    applyOrderSales(data.orderSales);
+                    applyResSales(data.reservationSales);
+                    applyCombinedRevenue(data.combinedRevenue);
+                    applyProducts(data.productPerformance);
+                    applyPayments(data.paymentMethods);
+                    applyIngredients(data.ingredientCosts);
+                    applyPackagingSales(data.packagingCosts);
+                    applyGrossProfit(data.grossProfit);
+                    applyResStatus(data.reservationStatus);
+                    applyFoodResStatus(data.foodReservationStatus);
+                    updateCharts(data);
+
+                    cachedSummary       = data.summary;
+                    cachedOrders        = data.orderSales;
+                    cachedResSales      = data.reservationSales;
+                    cachedProducts      = data.productPerformance;
+                    cachedIngredients   = data.ingredientCosts;
+                    cachedPackaging     = data.packagingCosts;
+                    cachedPayments      = data.paymentMethods;
+                    cachedGrossProfit   = data.grossProfit;
+                    cachedResStatus     = data.reservationStatus;
+                    cachedFoodResStatus = data.foodReservationStatus;
+                    cachedMonthlyTrend  = data.monthlyTrend;
+
+                    showSalesLoading(false, "");
+                    updateLastRefreshTime();
+                },
+                ex -> {
+                    showSalesLoading(false, "");
+                    showSalesError("Failed to load report data: " + ex.getMessage());
+                    ex.printStackTrace();
+                }
+        );
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // SALES REPORT — Apply Data to UI
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void applyDashboard(SalesReportModel.DashboardSummary s) {
+        if (s == null) return;
+        setLabel(kpiSalesToday,  fmtCurrency(s.getTotalSalesToday()));
+        setLabel(kpiSalesWeek,   fmtCurrency(s.getTotalSalesWeek()));
+        setLabel(kpiSalesMonth,  fmtCurrency(s.getTotalSalesMonth()));
+        setLabel(kpiTotalOrders,       String.valueOf(s.getTotalOrders()));
+        setLabel(kpiTotalReservations, String.valueOf(s.getTotalReservations()));
+        setLabel(kpiAvgOrder,          fmtCurrency(s.getAverageOrderValue()));
+        setLabel(kpiCompleted, String.valueOf(s.getCompletedOrders()));
+        setLabel(kpiPending,   String.valueOf(s.getPendingOrders()));
+        setLabel(kpiCancelled, String.valueOf(s.getCancelledOrders()));
+        setLabel(kpiFoodRevenue,  fmtCurrency(s.getFoodRevenue()));
+        setLabel(kpiResRevenue,   fmtCurrency(s.getReservationRevenue()));
+        setLabel(kpiTotalRevenue, fmtCurrency(s.getTotalRevenue()));
+        setLabel(kpiFoodResPending,   String.valueOf(s.getPendingFoodReservations()));
+        setLabel(kpiFoodResCompleted, String.valueOf(s.getCompletedFoodReservations()));
+        setLabel(kpiFoodResCancelled, String.valueOf(s.getCancelledFoodReservations()));
+        setLabel(kpiFoodResRevenue,   fmtCurrency(s.getFoodReservationRevenue()));
+        setLabel(kpiEventResPending,   String.valueOf(s.getPendingReservations()));
+        setLabel(kpiEventResCompleted, String.valueOf(s.getCompletedReservations()));
+        setLabel(kpiEventResCancelled, String.valueOf(s.getCancelledReservations()));
+        setLabel(kpiEventResRevenue,   fmtCurrency(s.getReservationRevenue()));
+    }
+
+    private void applyOrderSales(List<SalesReportModel.OrderSalesRow> rows) {
+        orderSalesList.setAll(rows);
+        double total = rows.stream().mapToDouble(SalesReportModel.OrderSalesRow::getRevenue).sum();
+        int    count = rows.stream().mapToInt(SalesReportModel.OrderSalesRow::getOrderCount).sum();
+        setLabel(lblOrderTotalRevenue, fmtCurrency(total));
+        setLabel(lblOrderTotalCount,   String.valueOf(count));
+        setLabel(lblOrderAvg,          fmtCurrency(count > 0 ? total / count : 0));
+    }
+
+    private void applyResSales(List<SalesReportModel.ReservationSalesRow> rows) {
+        resSalesList.setAll(rows);
+        double total = rows.stream().mapToDouble(SalesReportModel.ReservationSalesRow::getRevenue).sum();
+        int    count = rows.stream().mapToInt(SalesReportModel.ReservationSalesRow::getBookings).sum();
+        setLabel(lblResTotalRevenue, fmtCurrency(total));
+        setLabel(lblResEvents,       String.valueOf(count));
+        setLabel(lblResAvg,          fmtCurrency(count > 0 ? total / count : 0));
+    }
+
+    private void applyCombinedRevenue(List<SalesReportModel.CombinedRevenueRow> rows) { combinedList.setAll(rows); }
+    private void applyProducts(List<SalesReportModel.ProductPerformanceRow> rows) { productList.setAll(rows); }
+    private void applyPayments(List<SalesReportModel.PaymentMethodRow> rows) { paymentList.setAll(rows); }
+
+    private void applyIngredients(List<SalesReportModel.IngredientCostRow> rows) {
+        ingredientList.setAll(rows);
+        double total = rows.stream().mapToDouble(SalesReportModel.IngredientCostRow::getCost).sum();
+        setLabel(lblIngTotalCost, "Total Ingredient Cost: " + fmtCurrency(total));
+    }
+
+    private void applyPackagingSales(List<SalesReportModel.PackagingCostRow> rows) {
+        packagingList.setAll(rows);
+        double total = rows.stream().mapToDouble(SalesReportModel.PackagingCostRow::getCost).sum();
+        setLabel(lblPkgTotalCost, "Total Packaging Cost: " + fmtCurrency(total));
+    }
+
+    private void applyGrossProfit(SalesReportModel.GrossProfit gp) {
+        if (gp == null) return;
+        setLabel(gpRevenue, fmtCurrency(gp.getRevenue()));
+        setLabel(gpIngCost, fmtCurrency(gp.getIngredientCost()));
+        setLabel(gpPkgCost, fmtCurrency(gp.getPackagingCost()));
+        setLabel(gpProfit,  fmtCurrency(gp.getGrossProfit()));
+        setLabel(gpMargin,  String.format("%.1f%%", gp.getGrossMarginPercent()));
+        if (gpMarginBar != null) {
+            double progress = Math.min(1.0, Math.max(0.0, gp.getGrossMarginPercent() / 100.0));
+            gpMarginBar.setProgress(progress);
+            String color = progress >= 0.5 ? "#22c55e" : progress >= 0.3 ? "#f59e0b" : "#ef4444";
+            gpMarginBar.setStyle("-fx-accent: " + color + ";");
+        }
+        if (gpProfit != null) {
+            gpProfit.setStyle(gp.getGrossProfit() >= 0
+                    ? "-fx-text-fill: #22c55e; -fx-font-weight: bold; -fx-font-size: 24px;"
+                    : "-fx-text-fill: #ef4444; -fx-font-weight: bold; -fx-font-size: 24px;");
+        }
+    }
+
+    private void applyResStatus(List<SalesReportModel.ReservationStatusRow> rows) { resStatusList.setAll(rows); }
+    private void applyFoodResStatus(List<SalesReportModel.ReservationStatusRow> rows) {
+        if (rows != null) foodResStatusList.setAll(rows);
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // SALES REPORT — Charts
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void updateCharts(SalesReportService.AllReportData data) {
+        updateRevenueLineChart(data.monthlyTrend);
+        updatePaymentPieChart(data.paymentMethods);
+        updateBestSellerBarChart(data.productPerformance);
+        updateResStatusPieChart(data.reservationStatus);
+        updateRevenueSourcePieChart(data.summary);
+    }
+
+    private void updateRevenueLineChart(List<SalesReportModel.MonthlyTrendRow> rows) {
+        if (revenueLineChart == null || rows == null) return;
+        revenueLineChart.getData().clear();
+        XYChart.Series<String, Number> ordersSeries   = new XYChart.Series<>(); ordersSeries.setName("Regular Orders");
+        XYChart.Series<String, Number> foodResSeries  = new XYChart.Series<>(); foodResSeries.setName("Food Reservations");
+        XYChart.Series<String, Number> eventResSeries = new XYChart.Series<>(); eventResSeries.setName("Event Reservations");
+        for (SalesReportModel.MonthlyTrendRow row : rows) {
+            ordersSeries.getData().add(new XYChart.Data<>(row.getMonth(), row.getOrderRevenue()));
+            foodResSeries.getData().add(new XYChart.Data<>(row.getMonth(), row.getFoodReservationRevenue()));
+            eventResSeries.getData().add(new XYChart.Data<>(row.getMonth(), row.getEventReservationRevenue()));
+        }
+        revenueLineChart.getData().addAll(ordersSeries, foodResSeries, eventResSeries);
+        Platform.runLater(() -> {
+            applySeriesColor(revenueLineChart, 0, "#3b82f6");
+            applySeriesColor(revenueLineChart, 1, "#22c55e");
+            applySeriesColor(revenueLineChart, 2, "#f97316");
+        });
+    }
+
+    private void updatePaymentPieChart(List<SalesReportModel.PaymentMethodRow> rows) {
+        if (paymentPieChart == null || rows == null) return;
+        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
+        for (SalesReportModel.PaymentMethodRow row : rows)
+            slices.add(new PieChart.Data(row.getPaymentMethod() + " (" + fmtCurrency(row.getRevenue()) + ")", row.getRevenue()));
+        paymentPieChart.setData(slices);
+        Platform.runLater(() -> {
+            String[] palette = {"#14b8a6", "#3b82f6", "#a855f7", "#f59e0b", "#ef4444"};
+            applyPieColors(paymentPieChart, palette);
+        });
+    }
+
+    private void updateBestSellerBarChart(List<SalesReportModel.ProductPerformanceRow> rows) {
+        if (bestSellerBarChart == null || rows == null) return;
+        bestSellerBarChart.getData().clear();
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName("Quantity Sold");
+        int limit = Math.min(10, rows.size());
+        for (int i = 0; i < limit; i++)
+            series.getData().add(new XYChart.Data<>(rows.get(i).getFoodName(), rows.get(i).getQuantitySold()));
+        bestSellerBarChart.getData().add(series);
+        Platform.runLater(() -> applySeriesColor(bestSellerBarChart, 0, "#3b82f6"));
+    }
+
+    private void updateResStatusPieChart(List<SalesReportModel.ReservationStatusRow> rows) {
+        if (resStatusPieChart == null || rows == null) return;
+        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
+        for (SalesReportModel.ReservationStatusRow row : rows)
+            slices.add(new PieChart.Data(row.getStatus() + " (" + row.getCount() + ")", row.getCount()));
+        resStatusPieChart.setData(slices);
+        Platform.runLater(() -> {
+            for (int i = 0; i < slices.size(); i++) {
+                String status = rows.get(i).getStatus();
+                String color  = switch (status) {
+                    case "Completed" -> "#22c55e";
+                    case "Cancelled" -> "#ef4444";
+                    case "Confirmed" -> "#3b82f6";
+                    default          -> "#f59e0b";
+                };
+                if (slices.get(i).getNode() != null)
+                    slices.get(i).getNode().setStyle("-fx-pie-color: " + color + ";");
+            }
+        });
+    }
+
+    private void updateRevenueSourcePieChart(SalesReportModel.DashboardSummary summary) {
+        if (revenueSourcePieChart == null || summary == null) return;
+        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList(
+                new PieChart.Data("Regular Orders (" + fmtCurrency(summary.getOrderRevenue()) + ")", summary.getOrderRevenue()),
+                new PieChart.Data("Food Reservations (" + fmtCurrency(summary.getFoodReservationRevenue()) + ")", summary.getFoodReservationRevenue()),
+                new PieChart.Data("Event Reservations (" + fmtCurrency(summary.getReservationRevenue()) + ")", summary.getReservationRevenue())
+        );
+        revenueSourcePieChart.setData(slices);
+        Platform.runLater(() -> {
+            String[] colors = {"#3b82f6", "#22c55e", "#f97316"};
+            applyPieColors(revenueSourcePieChart, colors);
+        });
+    }
+
+    private void applySeriesColor(javafx.scene.chart.Chart chart, int seriesIndex, String hexColor) {
+        try {
+            if (chart instanceof XYChart<?, ?> xyChart) {
+                if (seriesIndex >= xyChart.getData().size()) return;
+                XYChart.Series<?, ?> series = (XYChart.Series<?, ?>) xyChart.getData().get(seriesIndex);
+                if (series.getNode() != null)
+                    series.getNode().setStyle("-fx-stroke: " + hexColor + "; -fx-background-color: " + hexColor + ",white;");
+                for (XYChart.Data<?, ?> dataPoint : series.getData()) {
+                    if (dataPoint.getNode() != null)
+                        dataPoint.getNode().setStyle("-fx-background-color: " + hexColor + ",white; -fx-bar-fill: " + hexColor + ";");
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void applyPieColors(PieChart chart, String[] palette) {
+        ObservableList<PieChart.Data> slices = chart.getData();
+        for (int i = 0; i < slices.size(); i++) {
+            String color = palette[i % palette.length];
+            if (slices.get(i).getNode() != null)
+                slices.get(i).getNode().setStyle("-fx-pie-color: " + color + ";");
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // SALES REPORT — Export
+    // ══════════════════════════════════════════════════════════════════════
+
+    @FXML private void handleExportCSV() {
+        if (cachedSummary == null) { showSalesError("No data loaded yet."); return; }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Sales Report (CSV)");
+        chooser.setInitialFileName("SalesReport_" + currentStartDate + "_to_" + currentEndDate + ".csv");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV Files (*.csv)", "*.csv"));
+        chooser.setInitialDirectory(new File(System.getProperty("user.home")));
+        File file = chooser.showSaveDialog(null);
+        if (file == null) return;
+        showSalesLoading(true, "Generating CSV report...");
+        Thread t = new Thread(() -> {
+            try {
+                File saved = csvExporter.exportToCSV(cachedSummary, cachedOrders, cachedResSales,
+                        cachedProducts, cachedIngredients, cachedPackaging, cachedPayments,
+                        cachedGrossProfit, cachedMonthlyTrend, currentStartDate, currentEndDate, file);
+                Platform.runLater(() -> {
+                    showSalesLoading(false, "");
+                    showSalesSuccess("CSV report saved to:\n" + saved.getAbsolutePath());
+                    try { java.awt.Desktop.getDesktop().open(saved); } catch (Exception ignored) {}
+                });
+            } catch (Exception ex) {
+                Platform.runLater(() -> { showSalesLoading(false, ""); showSalesError("CSV export failed: " + ex.getMessage()); });
+            }
+        }, "SalesReport-ExportCSV");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    @FXML private void handleExportHTML() {
+        if (cachedSummary == null) { showSalesError("No data loaded yet."); return; }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Sales Report (HTML/PDF)");
+        chooser.setInitialFileName("SalesReport_" + currentStartDate + "_to_" + currentEndDate + ".html");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("HTML Report (*.html)", "*.html"));
+        chooser.setInitialDirectory(new File(System.getProperty("user.home")));
+        File file = chooser.showSaveDialog(null);
+        if (file == null) return;
+        showSalesLoading(true, "Generating HTML report...");
+        Thread t = new Thread(() -> {
+            try {
+                File saved = pdfExporter.exportToHTML(cachedSummary, cachedOrders, cachedResSales,
+                        cachedProducts, cachedIngredients, cachedPackaging, cachedPayments,
+                        cachedGrossProfit, cachedResStatus, cachedMonthlyTrend,
+                        currentStartDate, currentEndDate, file);
+                Platform.runLater(() -> {
+                    showSalesLoading(false, "");
+                    showSalesSuccess("HTML report saved!\n\nOpen in browser → Ctrl+P → Save as PDF\n\nFile: " + saved.getAbsolutePath());
+                    try { java.awt.Desktop.getDesktop().open(saved); } catch (Exception ignored) {}
+                });
+            } catch (Exception ex) {
+                Platform.runLater(() -> { showSalesLoading(false, ""); showSalesError("HTML export failed: " + ex.getMessage()); });
+            }
+        }, "SalesReport-ExportHTML");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // SALES REPORT — Helpers
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void showSalesLoading(boolean show, String message) {
+        if (loadingOverlay != null) { loadingOverlay.setVisible(show); loadingOverlay.setManaged(show); }
+        if (lblLoading != null && message != null && !message.isEmpty()) lblLoading.setText(message);
+        if (btnRefresh != null) btnRefresh.setDisable(show);
+    }
+
+    private void updateLastRefreshTime() {
+        if (lblLastRefresh != null)
+            lblLastRefresh.setText("Last refreshed: " + LocalTime.now().format(TIME_FMT));
+    }
+
+    private void setLabel(Label label, String text) { if (label != null) label.setText(text); }
+    private String fmtCurrency(double val) { return String.format("₱%,.2f", val); }
+
+    private void showSalesError(String msg) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Sales Report"); alert.setHeaderText("Error"); alert.setContentText(msg); alert.show();
+    }
+
+    private void showSalesSuccess(String msg) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Export Successful"); alert.setHeaderText("Report Saved"); alert.setContentText(msg); alert.show();
+    }
+
+    private <S> TableCell<S, Double> currencyCell() {
+        return new TableCell<>() {
+            @Override protected void updateItem(Double val, boolean empty) {
+                super.updateItem(val, empty);
+                if (empty || val == null) { setText(null); setStyle(""); return; }
+                setText(String.format("₱%,.2f", val));
+                setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold; -fx-alignment: CENTER-RIGHT;");
+            }
+        };
+    }
+
+    private <S> TableCell<S, Double> decimalCell() {
+        return new TableCell<>() {
+            @Override protected void updateItem(Double val, boolean empty) {
+                super.updateItem(val, empty);
+                if (empty || val == null) { setText(null); return; }
+                setText(String.format("%.2f", val));
+                setStyle("-fx-alignment: CENTER-RIGHT;");
+            }
+        };
+    }
+
+    private <S> TableCell<S, String> statusBadgeCell() {
+        return new TableCell<>() {
+            @Override protected void updateItem(String val, boolean empty) {
+                super.updateItem(val, empty);
+                if (empty || val == null) { setText(null); setStyle(""); return; }
+                setText(val);
+                switch (val) {
+                    case "Completed" -> setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
+                    case "Cancelled" -> setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold;");
+                    case "Confirmed" -> setStyle("-fx-text-fill: #4a6cf7; -fx-font-weight: bold;");
+                    default          -> setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
+                }
+            }
+        };
+    }
+
+    private String nullToEmpty(String s) { return s == null ? "" : s; }
+    private void setStatus(String message) { if (statusLabel != null) statusLabel.setText(message); }
+    private void showWarning(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        alert.setTitle(title); alert.setHeaderText(null); alert.setContentText(message); alert.showAndWait();
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // INNER CLASSES
+    // ══════════════════════════════════════════════════════════════════════
+
+    public static class ResHistoryRow {
+        public int    id;
+        public String name, contact, type, date, packageDisplay, address,
+                status, paymentMethod, paymentType, notes, completedDate;
+        public int    totalGuests;
+        public double price, amountPaid, balance;
+    }
+}<?xml version="1.0" encoding="UTF-8"?>
+
+ <?import javafx.scene.control.*?>
+ <?import javafx.scene.layout.*?>
+ <?import javafx.scene.chart.*?>
+ <?import javafx.geometry.Insets?>
+
+ <BorderPane xmlns="http://javafx.com/javafx/17.0.12"
+             xmlns:fx="http://javafx.com/fxml/1"
+             fx:controller="com.example.orderingsystem.Management.ManagementController"
+             style="-fx-background-color: #0f0f1a;">
+
+     <fx:define>
+         <ToggleGroup fx:id="dateToggleGroup"/>
+     </fx:define>
+
+     <!-- TOP BAR -->
+     <top>
+         <HBox alignment="CENTER_LEFT" spacing="12"
+               style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
+             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+             <Label text="⚙" style="-fx-font-size: 22px; -fx-text-fill: #4a6cf7;"/>
+             <Label text="Management Console"
+                    style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+             <Region HBox.hgrow="ALWAYS"/>
+             <Label text="ADMIN PANEL"
+                    style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;
+                           -fx-background-color: rgba(74,108,247,0.15); -fx-background-radius: 4;
+                           -fx-border-color: #4a6cf7; -fx-border-radius: 4;
+                           -fx-border-width: 1; -fx-padding: 4 10;"/>
+         </HBox>
+     </top>
+
+     <center>
+         <TabPane tabClosingPolicy="UNAVAILABLE"
+                  style="-fx-background-color: #0f0f1a; -fx-tab-min-width: 160px; -fx-tab-max-width: 200px;">
+
+             <!-- ══ TAB 1: MENU MANAGEMENT ══ -->
+             <Tab text="📋  Menu Management">
+                 <BorderPane style="-fx-background-color: #0f0f1a;">
+                     <top>
+                         <VBox style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
+                             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+                             <Label text="Menu Categories"
+                                    style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                             <Label text="Double-click a category to manage its food items"
+                                    style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 10 0;"/>
+                             <HBox spacing="10" alignment="CENTER_LEFT">
+                                 <Button text="＋  Add Category" onAction="#handleAddCategory"
+                                         style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                                -fx-font-size: 13px; -fx-font-weight: bold;
+                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
+                                 <Button text="✏  Rename" onAction="#handleRenameCategory"
+                                         style="-fx-background-color: #2d2d4e; -fx-text-fill: #f59e0b;
+                                                -fx-font-size: 13px; -fx-font-weight: bold;
+                                                -fx-background-radius: 8; -fx-border-color: #f59e0b;
+                                                -fx-border-width: 1; -fx-border-radius: 8;
+                                                -fx-cursor: hand; -fx-padding: 9 18;"/>
+                                 <Button text="🗑  Delete" onAction="#handleDeleteCategory"
+                                         style="-fx-background-color: #2d2d4e; -fx-text-fill: #ef4444;
+                                                -fx-font-size: 13px; -fx-font-weight: bold;
+                                                -fx-background-radius: 8; -fx-border-color: #ef4444;
+                                                -fx-border-width: 1; -fx-border-radius: 8;
+                                                -fx-cursor: hand; -fx-padding: 9 18;"/>
+                                 <Region HBox.hgrow="ALWAYS"/>
+                                 <Label fx:id="statusLabel"
+                                        style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
+                             </HBox>
+                         </VBox>
+                     </top>
+                     <center>
+                         <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20;">
+                             <ListView fx:id="categoryList" VBox.vgrow="ALWAYS"
+                                       style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                              -fx-border-radius: 10; -fx-background-radius: 10;
+                                              -fx-font-size: 14px; -fx-text-fill: #ffffff; -fx-padding: 8;"/>
+                         </VBox>
+                     </center>
+                 </BorderPane>
+             </Tab>
+
+             <!-- ══ TAB 2: ORDER HISTORY ══ -->
+             <Tab text="📦  Order History">
+                 <BorderPane style="-fx-background-color: #0f0f1a;">
+                     <top>
+                         <VBox style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
+                             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+                             <Label text="Transaction History"
+                                    style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                             <Label text="Full records including payment method, GCash reference, received amount, and change"
+                                    style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 10 0;"/>
+                             <HBox spacing="10" alignment="CENTER_LEFT">
+                                 <Button text="↻  Refresh" onAction="#handleRefresh"
+                                         style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                                -fx-font-size: 13px; -fx-font-weight: bold;
+                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
+                             </HBox>
+                         </VBox>
+                     </top>
+                     <center>
+                         <VBox spacing="0" style="-fx-background-color: #0f0f1a;">
+                             <VBox spacing="6" VBox.vgrow="ALWAYS"
+                                   style="-fx-background-color: #0f0f1a; -fx-padding: 16 20 10 20;">
+                                 <Label text="All Orders"
+                                        style="-fx-font-size: 13px; -fx-font-weight: bold;
+                                               -fx-text-fill: #9ca3af; -fx-padding: 0 0 4 0;"/>
+                                 <TableView fx:id="ordersTable" VBox.vgrow="ALWAYS"
+                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                     <columns>
+                                         <TableColumn fx:id="orderIdCol"       text="#"          prefWidth="45"/>
+                                         <TableColumn fx:id="orderCustomerCol" text="Customer"   prefWidth="120"/>
+                                         <TableColumn fx:id="orderDateCol"     text="Date"       prefWidth="130"/>
+                                         <TableColumn fx:id="orderTotalCol"    text="Total"      prefWidth="85"/>
+                                         <TableColumn fx:id="orderNotesCol"    text="Notes"      prefWidth="120"/>
+                                         <TableColumn fx:id="orderStatusCol"   text="Status"     prefWidth="80"/>
+                                         <TableColumn fx:id="orderPaymentCol"  text="Payment"    prefWidth="75"/>
+                                         <TableColumn fx:id="orderGcashCol"    text="GCash Ref"  prefWidth="100"/>
+                                         <TableColumn fx:id="orderReceivedCol" text="Received"   prefWidth="80"/>
+                                         <TableColumn fx:id="orderChangeCol"   text="Change"     prefWidth="75"/>
+                                         <TableColumn fx:id="orderActionsCol"  text="Actions"    prefWidth="200"/>
+                                     </columns>
+                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                 </TableView>
+                             </VBox>
+                             <Separator style="-fx-background-color: #2d2d4e;"/>
+                             <VBox spacing="6" VBox.vgrow="ALWAYS"
+                                   style="-fx-background-color: #0f0f1a; -fx-padding: 10 20 16 20;">
+                                 <Label fx:id="selectedOrderLabel"
+                                        text="Select an order above to view its items"
+                                        style="-fx-font-size: 13px; -fx-font-weight: bold;
+                                               -fx-text-fill: #4a6cf7; -fx-padding: 0 0 4 0;"/>
+                                 <TableView fx:id="detailsTable" VBox.vgrow="ALWAYS"
+                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                     <columns>
+                                         <TableColumn fx:id="detailNameCol"     text="Item"     prefWidth="200"/>
+                                         <TableColumn fx:id="detailQtyCol"      text="Qty"      prefWidth="70"/>
+                                         <TableColumn fx:id="detailPriceCol"    text="Price"    prefWidth="100"/>
+                                         <TableColumn fx:id="detailSubtotalCol" text="Subtotal" prefWidth="100"/>
+                                     </columns>
+                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                 </TableView>
+                             </VBox>
+                         </VBox>
+                     </center>
+                 </BorderPane>
+             </Tab>
+
+             <!-- ══ TAB 3: RESERVATION HISTORY ══ -->
+             <Tab text="📅  Reservation History">
+                 <BorderPane style="-fx-background-color: #0f0f1a;">
+                     <top>
+                         <VBox style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
+                             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+                             <Label text="Reservation Management"
+                                    style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                             <Label text="All reservations — pending, confirmed, completed, and cancelled with full details and actions"
+                                    style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 12 0;"/>
+                             <!-- Filter Row 1 -->
+                             <HBox spacing="10" alignment="CENTER_LEFT" style="-fx-padding: 0 0 8 0;">
+                                 <TextField fx:id="rhSearchName" promptText="🔍  Search by client name..."
+                                            prefHeight="36" prefWidth="200"
+                                            style="-fx-font-size: 13px; -fx-background-color: #0f0f1a;
+                                                   -fx-text-fill: #e2e8f0; -fx-prompt-text-fill: #4b5563;
+                                                   -fx-background-radius: 8; -fx-border-color: #2d2d4e;
+                                                   -fx-border-radius: 8; -fx-padding: 6 12;"/>
+                                 <DatePicker fx:id="rhDatePicker" promptText="Event date"
+                                             prefHeight="36" prefWidth="160"
+                                             style="-fx-font-size: 13px; -fx-background-color: #0f0f1a;
+                                                    -fx-background-radius: 8; -fx-border-color: #2d2d4e;
+                                                    -fx-border-radius: 8;"/>
+                                 <ComboBox fx:id="rhTypeFilter" promptText="Type" prefHeight="36" prefWidth="110"
+                                           style="-fx-font-size: 13px; -fx-background-color: #0f0f1a;
+                                                  -fx-background-radius: 8; -fx-border-color: #2d2d4e;
+                                                  -fx-border-radius: 8;"/>
+                                 <ComboBox fx:id="rhStatusFilter" promptText="Status" prefHeight="36" prefWidth="120"
+                                           style="-fx-font-size: 13px; -fx-background-color: #0f0f1a;
+                                                  -fx-background-radius: 8; -fx-border-color: #2d2d4e;
+                                                  -fx-border-radius: 8;"/>
+                                 <Button text="🔍  Search" onAction="#handleResHistSearch" prefHeight="36"
+                                         style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                                -fx-font-size: 13px; -fx-font-weight: bold;
+                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 0 18;"/>
+                                 <Button text="✕  Clear" onAction="#handleResHistClear" prefHeight="36"
+                                         style="-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af;
+                                                -fx-font-size: 13px; -fx-background-radius: 8;
+                                                -fx-border-color: #3d3d5e; -fx-border-width: 1;
+                                                -fx-border-radius: 8; -fx-cursor: hand; -fx-padding: 0 18;"/>
+                                 <Region HBox.hgrow="ALWAYS"/>
+                             </HBox>
+                         </VBox>
+                     </top>
+                     <center>
+                         <VBox spacing="6" style="-fx-background-color: #0f0f1a; -fx-padding: 16 20;">
+                             <TableView fx:id="resHistTable" VBox.vgrow="ALWAYS"
+                                        style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                               -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 12px;">
+                                 <columns>
+                                     <TableColumn fx:id="rhNameCol"        text="Client"        prefWidth="110"/>
+                                     <TableColumn fx:id="rhContactCol"     text="Contact"       prefWidth="100"/>
+                                     <TableColumn fx:id="rhTypeCol"        text="Type"          prefWidth="60"/>
+                                     <TableColumn fx:id="rhDateCol"        text="Event Date"    prefWidth="130"/>
+                                     <TableColumn fx:id="rhPackageCol"     text="Package"       prefWidth="110"/>
+                                     <TableColumn fx:id="rhGuestsCol"      text="Guests"        prefWidth="55"/>
+                                     <TableColumn fx:id="rhAddressCol"     text="Address"       prefWidth="130"/>
+                                     <TableColumn fx:id="rhPaymentCol"     text="Method"        prefWidth="70"/>
+                                     <TableColumn fx:id="rhPaymentTypeCol" text="Pay Type"      prefWidth="70"/>
+                                     <TableColumn fx:id="rhPriceCol"       text="Total"         prefWidth="80"/>
+                                     <TableColumn fx:id="rhAmountPaidCol"  text="Paid"          prefWidth="80"/>
+                                     <TableColumn fx:id="rhBalanceCol"     text="Balance"       prefWidth="80"/>
+                                     <TableColumn fx:id="rhStatusCol"      text="Status"        prefWidth="80"/>
+                                     <TableColumn fx:id="rhCompletedCol"   text="Completed On"  prefWidth="100"/>
+                                     <TableColumn fx:id="rhNotesCol"       text="Notes"         prefWidth="120"/>
+                                     <TableColumn fx:id="rhActionsCol"     text="Actions"       prefWidth="190"/>
+                                 </columns>
+                                 <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                             </TableView>
+                         </VBox>
+                     </center>
+                 </BorderPane>
+             </Tab>
+
+             <!-- ══ TAB 4: USER MANAGEMENT ══ -->
+             <Tab text="👥  User Management">
+                 <fx:include fx:id="userManagement" source="UserManagement.fxml"/>
+             </Tab>
+
+             <!-- ══ TAB 5: PACKAGE MANAGEMENT ══ -->
+             <Tab text="📦  Package Management">
+                 <BorderPane style="-fx-background-color: #0f0f1a;">
+                     <top>
+                         <VBox style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
+                             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
+                             <Label text="Package Management"
+                                    style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                             <Label text="Add, edit, or delete event reservation packages"
+                                    style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 10 0;"/>
+                             <HBox spacing="10" alignment="CENTER_LEFT">
+                                 <Button text="＋  Add Package" onAction="#handleAddPackage"
+                                         style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                                -fx-font-size: 13px; -fx-font-weight: bold;
+                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;"/>
+                             </HBox>
+                         </VBox>
+                     </top>
+                     <center>
+                         <ScrollPane fitToWidth="true"
+                                     style="-fx-background-color: #0f0f1a; -fx-border-color: transparent;">
+                             <VBox fx:id="packageListBox" spacing="12"
+                                   style="-fx-background-color: #0f0f1a; -fx-padding: 20;"/>
+                         </ScrollPane>
+                     </center>
+                 </BorderPane>
+             </Tab>
+
+             <!-- ══ TAB 6: SALES REPORT ══ -->
+             <Tab text="📊  Sales Report">
+                 <BorderPane style="-fx-background-color: #0f0f1a;">
+
+                     <top>
+                         <VBox style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
+
+                             <HBox alignment="CENTER_LEFT" spacing="14">
+                                 <padding><Insets top="16" right="24" bottom="8" left="24"/></padding>
+                                 <Label text="📊" style="-fx-font-size: 24px;"/>
+                                 <VBox spacing="2">
+                                     <Label text="Sales Report"
+                                            style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                                     <Label fx:id="lblCurrentRange" text="Loading..."
+                                            style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
+                                 </VBox>
+                                 <Region HBox.hgrow="ALWAYS"/>
+                                 <Label fx:id="lblLastRefresh" text="Last refreshed: —"
+                                        style="-fx-font-size: 11px; -fx-text-fill: #4b5563;"/>
+                                 <Button fx:id="btnRefresh" text="↻  Refresh Now"
+                                         onAction="#handleSalesRefresh"
+                                         style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                                -fx-font-size: 12px; -fx-font-weight: bold;
+                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;"/>
+                                 <ToggleButton fx:id="btnToggleRefresh" text="⏸  Stop Refresh"
+                                               style="-fx-background-color: #374151; -fx-text-fill: #9ca3af;
+                                                      -fx-font-size: 12px; -fx-font-weight: bold;
+                                                      -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;
+                                                      -fx-border-color: #4b5563; -fx-border-width: 1;
+                                                      -fx-border-radius: 8;"/>
+                             </HBox>
+
+                             <HBox alignment="CENTER_LEFT" spacing="8">
+                                 <padding><Insets top="0" right="24" bottom="14" left="24"/></padding>
+                                 <Label text="Period:"
+                                        style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;"/>
+                                 <ToggleButton fx:id="btnToday" text="Today"
+                                               toggleGroup="$dateToggleGroup" selected="true"
+                                               style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
+                                                      -fx-font-size: 12px; -fx-font-weight: bold;
+                                                      -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;"/>
+                                 <ToggleButton fx:id="btnThisWeek" text="This Week"
+                                               toggleGroup="$dateToggleGroup"
+                                               style="-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af;
+                                                      -fx-font-size: 12px; -fx-font-weight: bold;
+                                                      -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;
+                                                      -fx-border-color: #3d3d5e; -fx-border-width: 1; -fx-border-radius: 8;"/>
+                                 <ToggleButton fx:id="btnThisMonth" text="This Month"
+                                               toggleGroup="$dateToggleGroup"
+                                               style="-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af;
+                                                      -fx-font-size: 12px; -fx-font-weight: bold;
+                                                      -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;
+                                                      -fx-border-color: #3d3d5e; -fx-border-width: 1; -fx-border-radius: 8;"/>
+                                 <ToggleButton fx:id="btnCustom" text="Custom Range"
+                                               toggleGroup="$dateToggleGroup"
+                                               style="-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af;
+                                                      -fx-font-size: 12px; -fx-font-weight: bold;
+                                                      -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;
+                                                      -fx-border-color: #3d3d5e; -fx-border-width: 1; -fx-border-radius: 8;"/>
+                                 <HBox fx:id="customDateBox" spacing="8" alignment="CENTER_LEFT"
+                                       visible="false" managed="false">
+                                     <DatePicker fx:id="startDatePicker" promptText="Start Date" prefHeight="34"
+                                                 style="-fx-font-size: 12px; -fx-background-color: #0f0f1a;
+                                                        -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8;"/>
+                                     <Label text="→" style="-fx-text-fill: #6b7280; -fx-font-size: 14px;"/>
+                                     <DatePicker fx:id="endDatePicker" promptText="End Date" prefHeight="34"
+                                                 style="-fx-font-size: 12px; -fx-background-color: #0f0f1a;
+                                                        -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8;"/>
+                                     <Button text="Apply" onAction="#handleApplyCustomRange"
+                                             style="-fx-background-color: #22c55e; -fx-text-fill: white;
+                                                    -fx-font-size: 12px; -fx-font-weight: bold;
+                                                    -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;"/>
+                                 </HBox>
+                                 <Region HBox.hgrow="ALWAYS"/>
+                                 <Label text="Export:"
+                                        style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;"/>
+                                 <Button text="📥 Export CSV" onAction="#handleExportCSV"
+                                         style="-fx-background-color: #059669; -fx-text-fill: white;
+                                                -fx-font-size: 12px; -fx-font-weight: bold;
+                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;"/>
+                                 <Button text="🖨 Export HTML/PDF" onAction="#handleExportHTML"
+                                         style="-fx-background-color: #7c3aed; -fx-text-fill: white;
+                                                -fx-font-size: 12px; -fx-font-weight: bold;
+                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;"/>
+                             </HBox>
+                         </VBox>
+                     </top>
+
+                     <center>
+                         <StackPane>
+                             <ScrollPane fitToWidth="true"
+                                         style="-fx-background-color: #0f0f1a; -fx-border-color: transparent;">
+                                 <VBox spacing="0" style="-fx-background-color: #0f0f1a;">
+
+                                     <!-- KPI SECTION 1: Business Overview -->
+                                     <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20 24 4 24;">
+                                         <Label text="📈  Business Overview"
+                                                style="-fx-font-size: 14px; -fx-font-weight: bold;
+                                                       -fx-text-fill: #9ca3af; -fx-padding: 0 0 10 0;"/>
+                                         <HBox spacing="12" style="-fx-padding: 0 0 12 0;">
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #1a1a2e; -fx-border-color: #22c55e;
+                                                          -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
+                                                          -fx-background-radius: 10; -fx-padding: 14 16;">
+                                                 <Label text="SALES TODAY" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiSalesToday" text="₱0.00"
+                                                        style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Orders + Food Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #1a1a2e; -fx-border-color: #4a6cf7;
+                                                          -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
+                                                          -fx-background-radius: 10; -fx-padding: 14 16;">
+                                                 <Label text="SALES THIS WEEK" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiSalesWeek" text="₱0.00"
+                                                        style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Orders + Food Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #1a1a2e; -fx-border-color: #a855f7;
+                                                          -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
+                                                          -fx-background-radius: 10; -fx-padding: 14 16;">
+                                                 <Label text="SALES THIS MONTH" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiSalesMonth" text="₱0.00"
+                                                        style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #a855f7; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Orders + Food Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #1a1a2e; -fx-border-color: #f59e0b;
+                                                          -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
+                                                          -fx-background-radius: 10; -fx-padding: 14 16;">
+                                                 <Label text="TOTAL REVENUE (PERIOD)" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiTotalRevenue" text="₱0.00"
+                                                        style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Food Revenue + Event Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                         </HBox>
+
+                                         <HBox spacing="12" style="-fx-padding: 0 0 12 0;">
+                                             <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                 <Label text="TOTAL ORDERS" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                 <Label fx:id="kpiTotalOrders" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Orders + Food Res." style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                 <Label text="EVENT RESERVATIONS" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                 <Label fx:id="kpiTotalReservations" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="All statuses" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                 <Label text="AVG ORDER VALUE" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                 <Label fx:id="kpiAvgOrder" text="₱0.00"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Completed orders" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                 <Label text="COMPLETED" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                 <Label fx:id="kpiCompleted" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Orders + Food Res." style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                 <Label text="PENDING" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                 <Label fx:id="kpiPending" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Orders + Food Res." style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                 <Label text="CANCELLED" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                 <Label fx:id="kpiCancelled" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Orders + Food Res." style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                         </HBox>
+
+                                         <HBox spacing="12" style="-fx-padding: 0 0 16 0;">
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #1a1a2e; -fx-border-color: #22c55e;
+                                                          -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
+                                                          -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                 <Label text="FOOD REVENUE" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiFoodRevenue" text="₱0.00"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Orders + Food Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #1a1a2e; -fx-border-color: #f97316;
+                                                          -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
+                                                          -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                 <Label text="RESERVATION REVENUE" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiResRevenue" text="₱0.00"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f97316; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Event Reservations ONLY" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                         </HBox>
+                                     </VBox>
+
+                                     <!-- KPI SECTION 2: Food Reservation Metrics -->
+                                     <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 4 24 4 24;">
+                                         <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 0 0 8 0;">
+                                             <Label text="🍽" style="-fx-font-size: 16px;"/>
+                                             <Label text="Food Reservation Metrics"
+                                                    style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #22c55e;"/>
+                                             <Label text="(Pending = all unresolved · Completed/Cancelled = within selected period)"
+                                                    style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                         </HBox>
+                                         <HBox spacing="12">
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #0d1f14; -fx-border-color: #22c55e;
+                                                          -fx-border-width: 1; -fx-border-radius: 8;
+                                                          -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                 <Label text="PENDING FOOD RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiFoodResPending" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="All pending (any date)" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #0d1f14; -fx-border-color: #22c55e;
+                                                          -fx-border-width: 1; -fx-border-radius: 8;
+                                                          -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                 <Label text="COMPLETED FOOD RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiFoodResCompleted" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="In selected period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #0d1f14; -fx-border-color: #22c55e;
+                                                          -fx-border-width: 1; -fx-border-radius: 8;
+                                                          -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                 <Label text="CANCELLED FOOD RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiFoodResCancelled" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="In selected period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #0d1f14; -fx-border-color: #22c55e;
+                                                          -fx-border-width: 1; -fx-border-radius: 8;
+                                                          -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                 <Label text="FOOD RES. REVENUE" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiFoodResRevenue" text="₱0.00"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Completed in period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                         </HBox>
+                                     </VBox>
+
+                                     <!-- KPI SECTION 3: Event Reservation Metrics -->
+                                     <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 12 24 16 24;">
+                                         <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 0 0 8 0;">
+                                             <Label text="📅" style="-fx-font-size: 16px;"/>
+                                             <Label text="Event Reservation Metrics"
+                                                    style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #f97316;"/>
+                                             <Label text="(Pending = all unresolved · Completed/Cancelled = within selected period)"
+                                                    style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                         </HBox>
+                                         <HBox spacing="12">
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #1e0f00; -fx-border-color: #f97316;
+                                                          -fx-border-width: 1; -fx-border-radius: 8;
+                                                          -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                 <Label text="PENDING EVENT RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiEventResPending" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="All pending (any date)" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #1e0f00; -fx-border-color: #f97316;
+                                                          -fx-border-width: 1; -fx-border-radius: 8;
+                                                          -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                 <Label text="COMPLETED EVENT RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiEventResCompleted" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="In selected period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #1e0f00; -fx-border-color: #f97316;
+                                                          -fx-border-width: 1; -fx-border-radius: 8;
+                                                          -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                 <Label text="CANCELLED EVENT RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiEventResCancelled" text="0"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="In selected period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                             <VBox HBox.hgrow="ALWAYS"
+                                                   style="-fx-background-color: #1e0f00; -fx-border-color: #f97316;
+                                                          -fx-border-width: 1; -fx-border-radius: 8;
+                                                          -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                 <Label text="EVENT RES. REVENUE" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                 <Label fx:id="kpiEventResRevenue" text="₱0.00"
+                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f97316; -fx-padding: 2 0 0 0;"/>
+                                                 <Label text="Completed in period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                             </VBox>
+                                         </HBox>
+                                     </VBox>
+
+                                     <!-- REPORT SUB-TABS -->
+                                     <TabPane tabClosingPolicy="UNAVAILABLE"
+                                              style="-fx-background-color: #0f0f1a; -fx-tab-min-width: 100px;">
+
+                                         <Tab text="🛒  Orders">
+                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
+                                                 <HBox spacing="16" alignment="CENTER_LEFT">
+                                                     <VBox spacing="2" HBox.hgrow="ALWAYS">
+                                                         <Label text="Order Sales Report — Orders + Food Reservations"
+                                                                style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                                                         <Label text="Completed orders and food reservations grouped by date"
+                                                                style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
+                                                     </VBox>
+                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
+                                                         <Label fx:id="lblOrderTotalRevenue" text="₱0.00"
+                                                                style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e;"/>
+                                                         <Label text="Total Revenue" style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
+                                                     </VBox>
+                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
+                                                         <Label fx:id="lblOrderTotalCount" text="0"
+                                                                style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7;"/>
+                                                         <Label text="Total Count" style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
+                                                     </VBox>
+                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
+                                                         <Label fx:id="lblOrderAvg" text="₱0.00"
+                                                                style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #a855f7;"/>
+                                                         <Label text="Avg per Day" style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
+                                                     </VBox>
+                                                 </HBox>
+                                                 <TableView fx:id="orderSalesTable" VBox.vgrow="ALWAYS"
+                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                                     <columns>
+                                                         <TableColumn fx:id="colOrderDate"         text="Date"           prefWidth="140"/>
+                                                         <TableColumn fx:id="colOrderCount"        text="Total Count"    prefWidth="110"/>
+                                                         <TableColumn fx:id="colOrderRegularCount" text="Regular Orders" prefWidth="120"/>
+                                                         <TableColumn fx:id="colOrderFoodResCount" text="Food Res."      prefWidth="100"/>
+                                                         <TableColumn fx:id="colOrderRevenue"      text="Revenue"        prefWidth="160"/>
+                                                     </columns>
+                                                     <placeholder><Label text="No order data for selected period." style="-fx-text-fill:#6b7280;"/></placeholder>
+                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                                 </TableView>
+                                             </VBox>
+                                         </Tab>
+
+                                         <Tab text="📅  Reservations">
+                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
+                                                 <HBox spacing="16" alignment="CENTER_LEFT">
+                                                     <VBox spacing="2" HBox.hgrow="ALWAYS">
+                                                         <Label text="Event Reservation Sales Report"
+                                                                style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                                                         <Label text="Event reservations ONLY — grouped by package name"
+                                                                style="-fx-font-size: 11px; -fx-text-fill: #f97316;"/>
+                                                     </VBox>
+                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
+                                                         <Label fx:id="lblResTotalRevenue" text="₱0.00"
+                                                                style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f97316;"/>
+                                                         <Label text="Event Revenue" style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
+                                                     </VBox>
+                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
+                                                         <Label fx:id="lblResEvents" text="0"
+                                                                style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7;"/>
+                                                         <Label text="Events" style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
+                                                     </VBox>
+                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
+                                                         <Label fx:id="lblResAvg" text="₱0.00"
+                                                                style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #a855f7;"/>
+                                                         <Label text="Avg per Event" style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
+                                                     </VBox>
+                                                 </HBox>
+                                                 <TableView fx:id="resSalesTable" VBox.vgrow="ALWAYS"
+                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                                     <columns>
+                                                         <TableColumn fx:id="colResPackage"  text="Package"  prefWidth="220"/>
+                                                         <TableColumn fx:id="colResBookings" text="Bookings" prefWidth="120"/>
+                                                         <TableColumn fx:id="colResRevenue"  text="Revenue"  prefWidth="160"/>
+                                                     </columns>
+                                                     <placeholder><Label text="No event reservation data for selected period." style="-fx-text-fill:#6b7280;"/></placeholder>
+                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                                 </TableView>
+
+                                                 <Label text="Revenue Breakdown — All Sources"
+                                                        style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 8 0 4 0;"/>
+                                                 <TableView fx:id="combinedTable" prefHeight="150"
+                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                                     <columns>
+                                                         <TableColumn fx:id="colCombinedSource"  text="Source"        prefWidth="240"/>
+                                                         <TableColumn fx:id="colCombinedRevenue" text="Revenue (PHP)" prefWidth="200"/>
+                                                     </columns>
+                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                                 </TableView>
+
+                                                 <Label text="Event Reservation Status Breakdown"
+                                                        style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #f97316; -fx-padding: 8 0 4 0;"/>
+                                                 <TableView fx:id="resStatusTable" prefHeight="150"
+                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                                     <columns>
+                                                         <TableColumn fx:id="colResStatus"      text="Status" prefWidth="200"/>
+                                                         <TableColumn fx:id="colResStatusCount" text="Count"  prefWidth="120"/>
+                                                     </columns>
+                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                                 </TableView>
+
+                                                 <Label text="Food Reservation Status Breakdown"
+                                                        style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #22c55e; -fx-padding: 8 0 4 0;"/>
+                                                 <TableView fx:id="foodResStatusTable" prefHeight="150"
+                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                                     <columns>
+                                                         <TableColumn fx:id="colFoodResStatus"      text="Status" prefWidth="200"/>
+                                                         <TableColumn fx:id="colFoodResStatusCount" text="Count"  prefWidth="120"/>
+                                                     </columns>
+                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                                 </TableView>
+                                             </VBox>
+                                         </Tab>
+
+                                         <Tab text="🏆  Products">
+                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
+                                                 <Label text="Product Performance — Top Sellers &amp; Revenue"
+                                                        style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                                                 <Label text="Best selling food items by quantity sold and revenue generated"
+                                                        style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
+                                                 <TableView fx:id="productTable" VBox.vgrow="ALWAYS"
+                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                                     <columns>
+                                                         <TableColumn fx:id="colProductName"    text="Food Item"     prefWidth="220"/>
+                                                         <TableColumn fx:id="colProductQty"     text="Qty Sold"      prefWidth="120"/>
+                                                         <TableColumn fx:id="colProductRevenue" text="Revenue (PHP)" prefWidth="160"/>
+                                                     </columns>
+                                                     <placeholder><Label text="No product data for selected period." style="-fx-text-fill:#6b7280;"/></placeholder>
+                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                                 </TableView>
+                                                 <Label text="Payment Method Breakdown"
+                                                        style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 8 0 4 0;"/>
+                                                 <TableView fx:id="paymentTable" prefHeight="160"
+                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                                     <columns>
+                                                         <TableColumn fx:id="colPaymentMethod"  text="Payment Method" prefWidth="180"/>
+                                                         <TableColumn fx:id="colPaymentCount"   text="Transactions"   prefWidth="120"/>
+                                                         <TableColumn fx:id="colPaymentRevenue" text="Revenue (PHP)"  prefWidth="160"/>
+                                                     </columns>
+                                                     <placeholder><Label text="No payment data." style="-fx-text-fill:#6b7280;"/></placeholder>
+                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                                 </TableView>
+                                             </VBox>
+                                         </Tab>
+
+                                         <Tab text="🧂  Costs">
+                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
+                                                 <Label text="Ingredient Cost Report"
+                                                        style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                                                 <Label text="Actual ingredient consumption based on sold menu items"
+                                                        style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
+                                                 <TableView fx:id="ingredientTable" VBox.vgrow="ALWAYS"
+                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                                     <columns>
+                                                         <TableColumn fx:id="colIngredient" text="Ingredient" prefWidth="200"/>
+                                                         <TableColumn fx:id="colIngQty"     text="Used Qty"   prefWidth="100"/>
+                                                         <TableColumn fx:id="colIngUnit"    text="Unit"       prefWidth="80"/>
+                                                         <TableColumn fx:id="colIngCost"    text="Total Cost" prefWidth="140"/>
+                                                     </columns>
+                                                     <placeholder><Label text="No ingredient cost data." style="-fx-text-fill:#6b7280;"/></placeholder>
+                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                                 </TableView>
+                                                 <Label fx:id="lblIngTotalCost" text="Total Ingredient Cost: ₱0.00"
+                                                        style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #ef4444;"/>
+                                                 <Label text="Packaging Cost Report"
+                                                        style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 12 0 4 0;"/>
+                                                 <TableView fx:id="packagingTable" prefHeight="200"
+                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                                     <columns>
+                                                         <TableColumn fx:id="colPackagingItem" text="Packaging Item" prefWidth="200"/>
+                                                         <TableColumn fx:id="colPkgQty"        text="Used Qty"       prefWidth="100"/>
+                                                         <TableColumn fx:id="colPkgUnit"       text="Unit"           prefWidth="80"/>
+                                                         <TableColumn fx:id="colPkgCost"       text="Total Cost"     prefWidth="140"/>
+                                                     </columns>
+                                                     <placeholder><Label text="No packaging cost data." style="-fx-text-fill:#6b7280;"/></placeholder>
+                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                                 </TableView>
+                                                 <Label fx:id="lblPkgTotalCost" text="Total Packaging Cost: ₱0.00"
+                                                        style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #f59e0b;"/>
+                                             </VBox>
+                                         </Tab>
+
+                                         <Tab text="💰  Profit">
+                                             <VBox spacing="16" style="-fx-padding: 24 28; -fx-background-color: #0f0f1a;">
+                                                 <Label text="Gross Profit Analysis"
+                                                        style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                                                 <Label text="Revenue (Orders + Food Reservations) minus ingredient and packaging costs"
+                                                        style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
+                                                 <GridPane hgap="16" vgap="16">
+                                                     <VBox GridPane.columnIndex="0" GridPane.rowIndex="0"
+                                                           style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                                                                  -fx-border-color: #22c55e; -fx-border-width: 0 0 0 4;
+                                                                  -fx-border-radius: 0 12 12 0; -fx-padding: 18 20;">
+                                                         <Label text="REVENUE" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                         <Label fx:id="gpRevenue" text="₱0.00"
+                                                                style="-fx-font-size: 24px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 4 0 0 0;"/>
+                                                         <Label text="Orders + Food Reservations" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                     </VBox>
+                                                     <VBox GridPane.columnIndex="1" GridPane.rowIndex="0"
+                                                           style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                                                                  -fx-border-color: #ef4444; -fx-border-width: 0 0 0 4;
+                                                                  -fx-border-radius: 0 12 12 0; -fx-padding: 18 20;">
+                                                         <Label text="INGREDIENT COST" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                         <Label fx:id="gpIngCost" text="₱0.00"
+                                                                style="-fx-font-size: 24px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 4 0 0 0;"/>
+                                                         <Label text="Total ingredient consumption cost" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                     </VBox>
+                                                     <VBox GridPane.columnIndex="2" GridPane.rowIndex="0"
+                                                           style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                                                                  -fx-border-color: #f59e0b; -fx-border-width: 0 0 0 4;
+                                                                  -fx-border-radius: 0 12 12 0; -fx-padding: 18 20;">
+                                                         <Label text="PACKAGING COST" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                         <Label fx:id="gpPkgCost" text="₱0.00"
+                                                                style="-fx-font-size: 24px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 4 0 0 0;"/>
+                                                         <Label text="Total packaging consumption cost" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                     </VBox>
+                                                     <VBox GridPane.columnIndex="3" GridPane.rowIndex="0"
+                                                           style="-fx-background-color: #1a1a2e; -fx-background-radius: 12; -fx-padding: 18 20;">
+                                                         <Label text="= GROSS PROFIT" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                         <Label fx:id="gpProfit" text="₱0.00"
+                                                                style="-fx-font-size: 24px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 4 0 0 0;"/>
+                                                         <Label text="Revenue – Ingredient – Packaging" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                     </VBox>
+                                                 </GridPane>
+                                                 <VBox spacing="8"
+                                                       style="-fx-background-color: #1a1a2e; -fx-background-radius: 12; -fx-padding: 20 24;">
+                                                     <HBox alignment="CENTER_LEFT" spacing="16">
+                                                         <Label text="Gross Margin %"
+                                                                style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;"/>
+                                                         <Region HBox.hgrow="ALWAYS"/>
+                                                         <Label fx:id="gpMargin" text="0.0%"
+                                                                style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7;"/>
+                                                     </HBox>
+                                                     <ProgressBar fx:id="gpMarginBar" progress="0"
+                                                                  maxWidth="Infinity" prefHeight="12"
+                                                                  style="-fx-background-radius: 6; -fx-accent: #22c55e;"/>
+                                                     <Label text="Healthy: above 50%  |  Good: 30-50%  |  Low: below 30%"
+                                                            style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                 </VBox>
+                                             </VBox>
+                                         </Tab>
+
+                                         <Tab text="📉  Charts">
+                                             <ScrollPane fitToWidth="true"
+                                                         style="-fx-background-color: #0f0f1a; -fx-border-color: transparent;">
+                                                 <VBox spacing="16" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
+
+                                                     <VBox style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                                                                  -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
+                                                         <HBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 0 0 4 0;">
+                                                             <Label text="Monthly Revenue Trend (Last 12 Months)"
+                                                                    style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;"/>
+                                                             <Region HBox.hgrow="ALWAYS"/>
+                                                             <HBox spacing="12" alignment="CENTER_LEFT">
+                                                                 <Label text="●" style="-fx-text-fill: #3b82f6; -fx-font-size: 16px;"/>
+                                                                 <Label text="Regular Orders" style="-fx-font-size: 10px; -fx-text-fill: #9ca3af;"/>
+                                                                 <Label text="●" style="-fx-text-fill: #22c55e; -fx-font-size: 16px;"/>
+                                                                 <Label text="Food Reservations" style="-fx-font-size: 10px; -fx-text-fill: #9ca3af;"/>
+                                                                 <Label text="●" style="-fx-text-fill: #f97316; -fx-font-size: 16px;"/>
+                                                                 <Label text="Event Reservations" style="-fx-font-size: 10px; -fx-text-fill: #9ca3af;"/>
+                                                             </HBox>
+                                                         </HBox>
+                                                         <LineChart fx:id="revenueLineChart" prefHeight="260"
+                                                                    legendVisible="false"
+                                                                    style="-fx-background-color: transparent;">
+                                                             <xAxis><CategoryAxis label="Month" style="-fx-tick-label-font-size: 10px;"/></xAxis>
+                                                             <yAxis><NumberAxis label="Revenue (PHP)" style="-fx-tick-label-font-size: 10px;"/></yAxis>
+                                                         </LineChart>
+                                                     </VBox>
+
+                                                     <VBox style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                                                                  -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
+                                                         <Label text="Best Sellers — Quantity Sold (Top 10)"
+                                                                style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
+                                                         <BarChart fx:id="bestSellerBarChart" prefHeight="260"
+                                                                   legendVisible="false"
+                                                                   style="-fx-background-color: transparent;">
+                                                             <xAxis><CategoryAxis label="Food Item"/></xAxis>
+                                                             <yAxis><NumberAxis label="Quantity Sold"/></yAxis>
+                                                         </BarChart>
+                                                     </VBox>
+
+                                                     <HBox spacing="16">
+                                                         <VBox HBox.hgrow="ALWAYS"
+                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                                                                      -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
+                                                             <Label text="Payment Method Distribution"
+                                                                    style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
+                                                             <PieChart fx:id="paymentPieChart" prefHeight="240"
+                                                                       legendVisible="false"
+                                                                       style="-fx-background-color: transparent;" labelsVisible="true"/>
+                                                         </VBox>
+                                                         <VBox HBox.hgrow="ALWAYS"
+                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                                                                      -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
+                                                             <Label text="Revenue Source"
+                                                                    style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
+                                                             <Label text="Blue=Orders  Green=Food Res.  Orange=Event Res."
+                                                                    style="-fx-font-size: 9px; -fx-text-fill: #4b5563; -fx-padding: 0 0 4 0;"/>
+                                                             <PieChart fx:id="revenueSourcePieChart" prefHeight="240"
+                                                                       legendVisible="false"
+                                                                       style="-fx-background-color: transparent;" labelsVisible="true"/>
+                                                         </VBox>
+                                                         <VBox HBox.hgrow="ALWAYS"
+                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                                                                      -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
+                                                             <Label text="Event Reservation Status"
+                                                                    style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
+                                                             <PieChart fx:id="resStatusPieChart" prefHeight="240"
+                                                                       legendVisible="false"
+                                                                       style="-fx-background-color: transparent;" labelsVisible="true"/>
+                                                         </VBox>
+                                                     </HBox>
+
+                                                 </VBox>
+                                             </ScrollPane>
+                                         </Tab>
+
+                                     </TabPane>
+                                 </VBox>
+                             </ScrollPane>
+
+                             <!-- LOADING OVERLAY -->
+                             <StackPane fx:id="loadingOverlay" visible="false" managed="false"
+                                        style="-fx-background-color: rgba(15,15,26,0.85);">
+                                 <VBox alignment="CENTER" spacing="16"
+                                       style="-fx-background-color: #1a1a2e; -fx-background-radius: 16;
+                                              -fx-border-color: #2d2d4e; -fx-border-radius: 16;
+                                              -fx-padding: 32 48; -fx-min-width: 300;
+                                              -fx-effect: dropshadow(gaussian,rgba(0,0,0,0.6),30,0.3,0,0);">
+                                     <ProgressIndicator prefWidth="56" prefHeight="56"
+                                                        style="-fx-progress-color: #4a6cf7;"/>
+                                     <Label fx:id="lblLoading" text="Loading report data..."
+                                            style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                                     <Label text="Fetching data from database..."
+                                            style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
+                                 </VBox>
+                             </StackPane>
+                         </StackPane>
+                     </center>
+                 </BorderPane>
+             </Tab>
+
+         </TabPane>
+     </center>
+
+ </BorderPane>
