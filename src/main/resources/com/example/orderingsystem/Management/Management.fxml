@@ -10,7 +10,6 @@
             fx:controller="com.example.orderingsystem.Management.ManagementController"
             style="-fx-background-color: #0f0f1a;">
 
-    <!-- DEFINE TOGGLE GROUP HERE so it's not treated as a Node -->
     <fx:define>
         <ToggleGroup fx:id="dateToggleGroup"/>
     </fx:define>
@@ -18,40 +17,29 @@
     <!-- TOP BAR -->
     <top>
         <HBox alignment="CENTER_LEFT" spacing="12"
-              style="-fx-background-color: #1a1a2e;
-                     -fx-border-color: #2d2d4e;
-                     -fx-border-width: 0 0 1 0;">
+              style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
-            <Label text="⚙"
-                   style="-fx-font-size: 22px; -fx-text-fill: #4a6cf7;"/>
+            <Label text="⚙" style="-fx-font-size: 22px; -fx-text-fill: #4a6cf7;"/>
             <Label text="Management Console"
                    style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Label text="ADMIN PANEL"
-                   style="-fx-font-size: 10px; -fx-font-weight: bold;
-                          -fx-text-fill: #4a6cf7;
-                          -fx-background-color: rgba(74,108,247,0.15);
-                          -fx-background-radius: 4;
-                          -fx-border-color: #4a6cf7;
-                          -fx-border-radius: 4;
-                          -fx-border-width: 1;
-                          -fx-padding: 4 10;"/>
+                   style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;
+                          -fx-background-color: rgba(74,108,247,0.15); -fx-background-radius: 4;
+                          -fx-border-color: #4a6cf7; -fx-border-radius: 4;
+                          -fx-border-width: 1; -fx-padding: 4 10;"/>
         </HBox>
     </top>
 
     <center>
         <TabPane tabClosingPolicy="UNAVAILABLE"
-                 style="-fx-background-color: #0f0f1a;
-                        -fx-tab-min-width: 160px;
-                        -fx-tab-max-width: 200px;">
+                 style="-fx-background-color: #0f0f1a; -fx-tab-min-width: 160px; -fx-tab-max-width: 200px;">
 
             <!-- ══ TAB 1: MENU MANAGEMENT ══ -->
             <Tab text="📋  Menu Management">
                 <BorderPane style="-fx-background-color: #0f0f1a;">
                     <top>
-                        <VBox style="-fx-background-color: #1a1a2e;
-                                     -fx-border-color: #2d2d4e;
-                                     -fx-border-width: 0 0 1 0;">
+                        <VBox style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
                             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
                             <Label text="Menu Categories"
                                    style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
@@ -83,13 +71,9 @@
                     <center>
                         <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20;">
                             <ListView fx:id="categoryList" VBox.vgrow="ALWAYS"
-                                      style="-fx-background-color: #1a1a2e;
-                                             -fx-border-color: #2d2d4e;
-                                             -fx-border-radius: 10;
-                                             -fx-background-radius: 10;
-                                             -fx-font-size: 14px;
-                                             -fx-text-fill: #ffffff;
-                                             -fx-padding: 8;"/>
+                                      style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                             -fx-border-radius: 10; -fx-background-radius: 10;
+                                             -fx-font-size: 14px; -fx-text-fill: #ffffff; -fx-padding: 8;"/>
                         </VBox>
                     </center>
                 </BorderPane>
@@ -99,9 +83,7 @@
             <Tab text="📦  Order History">
                 <BorderPane style="-fx-background-color: #0f0f1a;">
                     <top>
-                        <VBox style="-fx-background-color: #1a1a2e;
-                                     -fx-border-color: #2d2d4e;
-                                     -fx-border-width: 0 0 1 0;">
+                        <VBox style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
                             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
                             <Label text="Transaction History"
                                    style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
@@ -123,11 +105,8 @@
                                        style="-fx-font-size: 13px; -fx-font-weight: bold;
                                               -fx-text-fill: #9ca3af; -fx-padding: 0 0 4 0;"/>
                                 <TableView fx:id="ordersTable" VBox.vgrow="ALWAYS"
-                                           style="-fx-background-color: #1a1a2e;
-                                                  -fx-border-color: #2d2d4e;
-                                                  -fx-border-radius: 10;
-                                                  -fx-background-radius: 10;
-                                                  -fx-font-size: 13px;">
+                                           style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                  -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
                                     <columns>
                                         <TableColumn fx:id="orderIdCol"       text="#"          prefWidth="45"/>
                                         <TableColumn fx:id="orderCustomerCol" text="Customer"   prefWidth="120"/>
@@ -141,9 +120,7 @@
                                         <TableColumn fx:id="orderChangeCol"   text="Change"     prefWidth="75"/>
                                         <TableColumn fx:id="orderActionsCol"  text="Actions"    prefWidth="200"/>
                                     </columns>
-                                    <columnResizePolicy>
-                                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
-                                    </columnResizePolicy>
+                                    <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
                                 </TableView>
                             </VBox>
                             <Separator style="-fx-background-color: #2d2d4e;"/>
@@ -154,20 +131,15 @@
                                        style="-fx-font-size: 13px; -fx-font-weight: bold;
                                               -fx-text-fill: #4a6cf7; -fx-padding: 0 0 4 0;"/>
                                 <TableView fx:id="detailsTable" VBox.vgrow="ALWAYS"
-                                           style="-fx-background-color: #1a1a2e;
-                                                  -fx-border-color: #2d2d4e;
-                                                  -fx-border-radius: 10;
-                                                  -fx-background-radius: 10;
-                                                  -fx-font-size: 13px;">
+                                           style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                  -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
                                     <columns>
                                         <TableColumn fx:id="detailNameCol"     text="Item"     prefWidth="200"/>
                                         <TableColumn fx:id="detailQtyCol"      text="Qty"      prefWidth="70"/>
                                         <TableColumn fx:id="detailPriceCol"    text="Price"    prefWidth="100"/>
                                         <TableColumn fx:id="detailSubtotalCol" text="Subtotal" prefWidth="100"/>
                                     </columns>
-                                    <columnResizePolicy>
-                                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
-                                    </columnResizePolicy>
+                                    <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
                                 </TableView>
                             </VBox>
                         </VBox>
@@ -179,48 +151,33 @@
             <Tab text="📅  Reservation History">
                 <BorderPane style="-fx-background-color: #0f0f1a;">
                     <top>
-                        <VBox style="-fx-background-color: #1a1a2e;
-                                     -fx-border-color: #2d2d4e;
-                                     -fx-border-width: 0 0 1 0;">
+                        <VBox style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
                             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
                             <Label text="Reservation History"
                                    style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
                             <Label text="Completed and past reservations with full details"
                                    style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 12 0;"/>
                             <HBox spacing="10" alignment="CENTER_LEFT">
-                                <TextField fx:id="rhSearchName"
-                                           promptText="🔍  Search by customer name..."
+                                <TextField fx:id="rhSearchName" promptText="🔍  Search by customer name..."
                                            prefHeight="36" prefWidth="220"
-                                           style="-fx-font-size: 13px;
-                                                  -fx-background-color: #0f0f1a;
-                                                  -fx-text-fill: #e2e8f0;
-                                                  -fx-prompt-text-fill: #4b5563;
-                                                  -fx-background-radius: 8;
-                                                  -fx-border-color: #2d2d4e;
-                                                  -fx-border-radius: 8;
-                                                  -fx-padding: 6 12;"/>
-                                <DatePicker fx:id="rhDatePicker"
-                                            promptText="Completed date"
+                                           style="-fx-font-size: 13px; -fx-background-color: #0f0f1a;
+                                                  -fx-text-fill: #e2e8f0; -fx-prompt-text-fill: #4b5563;
+                                                  -fx-background-radius: 8; -fx-border-color: #2d2d4e;
+                                                  -fx-border-radius: 8; -fx-padding: 6 12;"/>
+                                <DatePicker fx:id="rhDatePicker" promptText="Completed date"
                                             prefHeight="36" prefWidth="170"
-                                            style="-fx-font-size: 13px;
-                                                   -fx-background-color: #0f0f1a;
-                                                   -fx-background-radius: 8;
-                                                   -fx-border-color: #2d2d4e;
+                                            style="-fx-font-size: 13px; -fx-background-color: #0f0f1a;
+                                                   -fx-background-radius: 8; -fx-border-color: #2d2d4e;
                                                    -fx-border-radius: 8;"/>
-                                <ComboBox fx:id="rhTypeFilter"
-                                          prefHeight="36" prefWidth="120"
-                                          style="-fx-font-size: 13px;
-                                                 -fx-background-color: #0f0f1a;
-                                                 -fx-background-radius: 8;
-                                                 -fx-border-color: #2d2d4e;
+                                <ComboBox fx:id="rhTypeFilter" prefHeight="36" prefWidth="120"
+                                          style="-fx-font-size: 13px; -fx-background-color: #0f0f1a;
+                                                 -fx-background-radius: 8; -fx-border-color: #2d2d4e;
                                                  -fx-border-radius: 8;"/>
-                                <Button text="🔍  Search" onAction="#handleResHistSearch"
-                                        prefHeight="36"
+                                <Button text="🔍  Search" onAction="#handleResHistSearch" prefHeight="36"
                                         style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
                                                -fx-font-size: 13px; -fx-font-weight: bold;
                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 0 18;"/>
-                                <Button text="✕  Clear" onAction="#handleResHistClear"
-                                        prefHeight="36"
+                                <Button text="✕  Clear" onAction="#handleResHistClear" prefHeight="36"
                                         style="-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af;
                                                -fx-font-size: 13px; -fx-background-radius: 8;
                                                -fx-border-color: #3d3d5e; -fx-border-width: 1;
@@ -232,11 +189,8 @@
                     <center>
                         <VBox spacing="6" style="-fx-background-color: #0f0f1a; -fx-padding: 16 20;">
                             <TableView fx:id="resHistTable" VBox.vgrow="ALWAYS"
-                                       style="-fx-background-color: #1a1a2e;
-                                              -fx-border-color: #2d2d4e;
-                                              -fx-border-radius: 10;
-                                              -fx-background-radius: 10;
-                                              -fx-font-size: 13px;">
+                                       style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                              -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
                                 <columns>
                                     <TableColumn fx:id="rhNameCol"      text="Client"         prefWidth="130"/>
                                     <TableColumn fx:id="rhTypeCol"      text="Type"           prefWidth="70"/>
@@ -250,9 +204,7 @@
                                     <TableColumn fx:id="rhCompletedCol" text="Completed Date" prefWidth="110"/>
                                     <TableColumn fx:id="rhNotesCol"     text="Notes"          prefWidth="150"/>
                                 </columns>
-                                <columnResizePolicy>
-                                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
-                                </columnResizePolicy>
+                                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
                             </TableView>
                         </VBox>
                     </center>
@@ -268,9 +220,7 @@
             <Tab text="📦  Package Management">
                 <BorderPane style="-fx-background-color: #0f0f1a;">
                     <top>
-                        <VBox style="-fx-background-color: #1a1a2e;
-                                     -fx-border-color: #2d2d4e;
-                                     -fx-border-width: 0 0 1 0;">
+                        <VBox style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
                             <padding><Insets top="16" right="24" bottom="16" left="24"/></padding>
                             <Label text="Package Management"
                                    style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
@@ -300,32 +250,33 @@
 
                     <!-- Sales Report Top Toolbar -->
                     <top>
-                        <VBox style="-fx-background-color: #1a1a2e;
-                                     -fx-border-color: #2d2d4e;
-                                     -fx-border-width: 0 0 1 0;">
+                        <VBox style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;">
 
                             <!-- Title Row -->
                             <HBox alignment="CENTER_LEFT" spacing="14">
                                 <padding><Insets top="16" right="24" bottom="8" left="24"/></padding>
-                                <Label text="📊"
-                                       style="-fx-font-size: 24px;"/>
+                                <Label text="📊" style="-fx-font-size: 24px;"/>
                                 <VBox spacing="2">
                                     <Label text="Sales Report"
                                            style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
-                                    <Label fx:id="lblCurrentRange"
-                                           text="Loading..."
+                                    <Label fx:id="lblCurrentRange" text="Loading..."
                                            style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
                                 </VBox>
                                 <Region HBox.hgrow="ALWAYS"/>
-                                <Label fx:id="lblLastRefresh"
-                                       text="Last refreshed: —"
+                                <Label fx:id="lblLastRefresh" text="Last refreshed: —"
                                        style="-fx-font-size: 11px; -fx-text-fill: #4b5563;"/>
-                                <Button fx:id="btnRefresh"
-                                        text="↻  Refresh Now"
+                                <Button fx:id="btnRefresh" text="↻  Refresh Now"
                                         onAction="#handleSalesRefresh"
                                         style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
                                                -fx-font-size: 12px; -fx-font-weight: bold;
                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;"/>
+                                <!-- STOP / RESUME REFRESH TOGGLE -->
+                                <ToggleButton fx:id="btnToggleRefresh" text="⏸  Stop Refresh"
+                                              style="-fx-background-color: #374151; -fx-text-fill: #9ca3af;
+                                                     -fx-font-size: 12px; -fx-font-weight: bold;
+                                                     -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;
+                                                     -fx-border-color: #4b5563; -fx-border-width: 1;
+                                                     -fx-border-radius: 8;"/>
                             </HBox>
 
                             <!-- Date Filter Row -->
@@ -333,31 +284,24 @@
                                 <padding><Insets top="0" right="24" bottom="14" left="24"/></padding>
                                 <Label text="Period:"
                                        style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;"/>
-
-                                <!-- ToggleButtons reference the ToggleGroup defined in fx:define above -->
-                                <ToggleButton fx:id="btnToday"
-                                              text="Today"
-                                              toggleGroup="$dateToggleGroup"
-                                              selected="true"
+                                <ToggleButton fx:id="btnToday" text="Today"
+                                              toggleGroup="$dateToggleGroup" selected="true"
                                               style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
                                                      -fx-font-size: 12px; -fx-font-weight: bold;
                                                      -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;"/>
-                                <ToggleButton fx:id="btnThisWeek"
-                                              text="This Week"
+                                <ToggleButton fx:id="btnThisWeek" text="This Week"
                                               toggleGroup="$dateToggleGroup"
                                               style="-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af;
                                                      -fx-font-size: 12px; -fx-font-weight: bold;
                                                      -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;
                                                      -fx-border-color: #3d3d5e; -fx-border-width: 1; -fx-border-radius: 8;"/>
-                                <ToggleButton fx:id="btnThisMonth"
-                                              text="This Month"
+                                <ToggleButton fx:id="btnThisMonth" text="This Month"
                                               toggleGroup="$dateToggleGroup"
                                               style="-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af;
                                                      -fx-font-size: 12px; -fx-font-weight: bold;
                                                      -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;
                                                      -fx-border-color: #3d3d5e; -fx-border-width: 1; -fx-border-radius: 8;"/>
-                                <ToggleButton fx:id="btnCustom"
-                                              text="Custom Range"
+                                <ToggleButton fx:id="btnCustom" text="Custom Range"
                                               toggleGroup="$dateToggleGroup"
                                               style="-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af;
                                                      -fx-font-size: 12px; -fx-font-weight: bold;
@@ -365,21 +309,14 @@
                                                      -fx-border-color: #3d3d5e; -fx-border-width: 1; -fx-border-radius: 8;"/>
                                 <HBox fx:id="customDateBox" spacing="8" alignment="CENTER_LEFT"
                                       visible="false" managed="false">
-                                    <DatePicker fx:id="startDatePicker"
-                                                promptText="Start Date"
-                                                prefHeight="34"
+                                    <DatePicker fx:id="startDatePicker" promptText="Start Date" prefHeight="34"
                                                 style="-fx-font-size: 12px; -fx-background-color: #0f0f1a;
-                                                       -fx-background-radius: 8; -fx-border-color: #2d2d4e;
-                                                       -fx-border-radius: 8;"/>
+                                                       -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8;"/>
                                     <Label text="→" style="-fx-text-fill: #6b7280; -fx-font-size: 14px;"/>
-                                    <DatePicker fx:id="endDatePicker"
-                                                promptText="End Date"
-                                                prefHeight="34"
+                                    <DatePicker fx:id="endDatePicker" promptText="End Date" prefHeight="34"
                                                 style="-fx-font-size: 12px; -fx-background-color: #0f0f1a;
-                                                       -fx-background-radius: 8; -fx-border-color: #2d2d4e;
-                                                       -fx-border-radius: 8;"/>
-                                    <Button text="Apply"
-                                            onAction="#handleApplyCustomRange"
+                                                       -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8;"/>
+                                    <Button text="Apply" onAction="#handleApplyCustomRange"
                                             style="-fx-background-color: #22c55e; -fx-text-fill: white;
                                                    -fx-font-size: 12px; -fx-font-weight: bold;
                                                    -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;"/>
@@ -387,13 +324,11 @@
                                 <Region HBox.hgrow="ALWAYS"/>
                                 <Label text="Export:"
                                        style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;"/>
-                                <Button text="📥 Export CSV"
-                                        onAction="#handleExportCSV"
+                                <Button text="📥 Export CSV" onAction="#handleExportCSV"
                                         style="-fx-background-color: #059669; -fx-text-fill: white;
                                                -fx-font-size: 12px; -fx-font-weight: bold;
                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;"/>
-                                <Button text="🖨 Export HTML/PDF"
-                                        onAction="#handleExportHTML"
+                                <Button text="🖨 Export HTML/PDF" onAction="#handleExportHTML"
                                         style="-fx-background-color: #7c3aed; -fx-text-fill: white;
                                                -fx-font-size: 12px; -fx-font-weight: bold;
                                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 7 14;"/>
@@ -408,103 +343,223 @@
                                         style="-fx-background-color: #0f0f1a; -fx-border-color: transparent;">
                                 <VBox spacing="0" style="-fx-background-color: #0f0f1a;">
 
-                                    <!-- KPI CARDS -->
-                                    <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20 24 12 24;">
+                                    <!-- ═══════════════════════════════════════════════ -->
+                                    <!-- KPI SECTION 1: Business Overview               -->
+                                    <!-- ═══════════════════════════════════════════════ -->
+                                    <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20 24 4 24;">
                                         <Label text="📈  Business Overview"
                                                style="-fx-font-size: 14px; -fx-font-weight: bold;
-                                                      -fx-text-fill: #9ca3af; -fx-padding: 0 0 12 0;"/>
+                                                      -fx-text-fill: #9ca3af; -fx-padding: 0 0 10 0;"/>
 
-                                        <!-- Revenue Row 1 -->
+                                        <!-- Revenue Row -->
                                         <HBox spacing="12" style="-fx-padding: 0 0 12 0;">
                                             <VBox HBox.hgrow="ALWAYS"
                                                   style="-fx-background-color: #1a1a2e; -fx-border-color: #22c55e;
                                                          -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
-                                                         -fx-background-radius: 10; -fx-padding: 16 18;
-                                                         -fx-effect: dropshadow(gaussian,rgba(34,197,94,0.2),12,0,0,0);">
+                                                         -fx-background-radius: 10; -fx-padding: 14 16;">
                                                 <Label text="SALES TODAY" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
                                                 <Label fx:id="kpiSalesToday" text="₱0.00"
-                                                       style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 4 0 0 0;"/>
-                                                <Label text="Today's Completed Orders" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                       style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Orders + Food Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
                                             <VBox HBox.hgrow="ALWAYS"
                                                   style="-fx-background-color: #1a1a2e; -fx-border-color: #4a6cf7;
                                                          -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
-                                                         -fx-background-radius: 10; -fx-padding: 16 18;">
+                                                         -fx-background-radius: 10; -fx-padding: 14 16;">
                                                 <Label text="SALES THIS WEEK" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
                                                 <Label fx:id="kpiSalesWeek" text="₱0.00"
-                                                       style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7; -fx-padding: 4 0 0 0;"/>
-                                                <Label text="Current Week Revenue" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                       style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Orders + Food Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
                                             <VBox HBox.hgrow="ALWAYS"
                                                   style="-fx-background-color: #1a1a2e; -fx-border-color: #a855f7;
                                                          -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
-                                                         -fx-background-radius: 10; -fx-padding: 16 18;">
+                                                         -fx-background-radius: 10; -fx-padding: 14 16;">
                                                 <Label text="SALES THIS MONTH" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
                                                 <Label fx:id="kpiSalesMonth" text="₱0.00"
-                                                       style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #a855f7; -fx-padding: 4 0 0 0;"/>
-                                                <Label text="Month-to-Date Revenue" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                       style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #a855f7; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Orders + Food Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
                                             <VBox HBox.hgrow="ALWAYS"
                                                   style="-fx-background-color: #1a1a2e; -fx-border-color: #f59e0b;
                                                          -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
-                                                         -fx-background-radius: 10; -fx-padding: 16 18;
-                                                         -fx-effect: dropshadow(gaussian,rgba(245,158,11,0.2),12,0,0,0);">
+                                                         -fx-background-radius: 10; -fx-padding: 14 16;">
                                                 <Label text="TOTAL REVENUE (PERIOD)" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
                                                 <Label fx:id="kpiTotalRevenue" text="₱0.00"
-                                                       style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 4 0 0 0;"/>
-                                                <Label text="Food + Reservations" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                       style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Food Revenue + Event Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
                                         </HBox>
 
-                                        <!-- Stats Row 2 -->
-                                        <HBox spacing="12">
-                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 14 18;">
+                                        <!-- Summary Stats Row -->
+                                        <HBox spacing="12" style="-fx-padding: 0 0 12 0;">
+                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
                                                 <Label text="TOTAL ORDERS" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                <Label fx:id="kpiTotalOrders" text="0" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 4 0 0 0;"/>
+                                                <Label fx:id="kpiTotalOrders" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Orders + Food Res." style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
-                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 14 18;">
-                                                <Label text="RESERVATIONS" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                <Label fx:id="kpiTotalReservations" text="0" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 4 0 0 0;"/>
+                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                <Label text="EVENT RESERVATIONS" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                <Label fx:id="kpiTotalReservations" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Event type only" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
-                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 14 18;">
+                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
                                                 <Label text="AVG ORDER VALUE" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                <Label fx:id="kpiAvgOrder" text="₱0.00" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 4 0 0 0;"/>
+                                                <Label fx:id="kpiAvgOrder" text="₱0.00"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Completed orders" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
-                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 14 18;">
+                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
                                                 <Label text="COMPLETED" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                <Label fx:id="kpiCompleted" text="0" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 4 0 0 0;"/>
+                                                <Label fx:id="kpiCompleted" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Orders + Food Res." style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
-                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 14 18;">
+                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
                                                 <Label text="PENDING" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                <Label fx:id="kpiPending" text="0" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 4 0 0 0;"/>
+                                                <Label fx:id="kpiPending" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Orders + Food Res." style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
-                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 14 18;">
+                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
                                                 <Label text="CANCELLED" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                <Label fx:id="kpiCancelled" text="0" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 4 0 0 0;"/>
+                                                <Label fx:id="kpiCancelled" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Orders + Food Res." style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
-                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 14 18;">
-                                                <Label text="FOOD REVENUE" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                <Label fx:id="kpiFoodRevenue" text="₱0.00" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 4 0 0 0;"/>
+                                        </HBox>
+
+                                        <!-- Revenue Breakdown Row -->
+                                        <HBox spacing="12" style="-fx-padding: 0 0 16 0;">
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #1a1a2e; -fx-border-color: #22c55e;
+                                                         -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
+                                                         -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                <Label text="FOOD REVENUE" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiFoodRevenue" text="₱0.00"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Orders + Food Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
-                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 14 18;">
-                                                <Label text="RES. REVENUE" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                <Label fx:id="kpiResRevenue" text="₱0.00" style="-fx-font-size: 20px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7; -fx-padding: 4 0 0 0;"/>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #1a1a2e; -fx-border-color: #f97316;
+                                                         -fx-border-width: 0 0 0 4; -fx-border-radius: 0 10 10 0;
+                                                         -fx-background-radius: 10; -fx-padding: 12 14;">
+                                                <Label text="RESERVATION REVENUE" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiResRevenue" text="₱0.00"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f97316; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Event Reservations ONLY" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
                                         </HBox>
                                     </VBox>
 
-                                    <!-- REPORT SUB-TABS -->
+                                    <!-- ═══════════════════════════════════════════════ -->
+                                    <!-- KPI SECTION 2: Food Reservation Metrics        -->
+                                    <!-- ═══════════════════════════════════════════════ -->
+                                    <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 4 24 4 24;">
+                                        <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 0 0 8 0;">
+                                            <Label text="🍽"  style="-fx-font-size: 16px;"/>
+                                            <Label text="Food Reservation Metrics"
+                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #22c55e;"/>
+                                        </HBox>
+                                        <HBox spacing="12">
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #0d1f14; -fx-border-color: #22c55e;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="PENDING FOOD RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiFoodResPending" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 2 0 0 0;"/>
+                                            </VBox>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #0d1f14; -fx-border-color: #22c55e;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="COMPLETED FOOD RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiFoodResCompleted" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                            </VBox>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #0d1f14; -fx-border-color: #22c55e;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="CANCELLED FOOD RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiFoodResCancelled" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 2 0 0 0;"/>
+                                            </VBox>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #0d1f14; -fx-border-color: #22c55e;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="FOOD RES. REVENUE" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiFoodResRevenue" text="₱0.00"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Completed only" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                            </VBox>
+                                        </HBox>
+                                    </VBox>
+
+                                    <!-- ═══════════════════════════════════════════════ -->
+                                    <!-- KPI SECTION 3: Event Reservation Metrics       -->
+                                    <!-- ═══════════════════════════════════════════════ -->
+                                    <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 12 24 16 24;">
+                                        <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 0 0 8 0;">
+                                            <Label text="📅" style="-fx-font-size: 16px;"/>
+                                            <Label text="Event Reservation Metrics"
+                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #f97316;"/>
+                                        </HBox>
+                                        <HBox spacing="12">
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #1e0f00; -fx-border-color: #f97316;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="PENDING EVENT RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiEventResPending" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 2 0 0 0;"/>
+                                            </VBox>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #1e0f00; -fx-border-color: #f97316;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="COMPLETED EVENT RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiEventResCompleted" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                            </VBox>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #1e0f00; -fx-border-color: #f97316;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="CANCELLED EVENT RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiEventResCancelled" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 2 0 0 0;"/>
+                                            </VBox>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #1e0f00; -fx-border-color: #f97316;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="EVENT RES. REVENUE" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiEventResRevenue" text="₱0.00"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f97316; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Completed only" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                            </VBox>
+                                        </HBox>
+                                    </VBox>
+
+                                    <!-- ═══════════════════════════════════════════════ -->
+                                    <!-- REPORT SUB-TABS                                -->
+                                    <!-- ═══════════════════════════════════════════════ -->
                                     <TabPane tabClosingPolicy="UNAVAILABLE"
                                              style="-fx-background-color: #0f0f1a; -fx-tab-min-width: 100px;">
 
-                                        <!-- Orders Sub-Tab -->
+                                        <!-- ── ORDERS TAB (Orders + Food Reservations) ── -->
                                         <Tab text="🛒  Orders">
                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
                                                 <HBox spacing="16" alignment="CENTER_LEFT">
                                                     <VBox spacing="2" HBox.hgrow="ALWAYS">
-                                                        <Label text="Order Sales Report"
+                                                        <Label text="Order Sales Report — Orders + Food Reservations"
                                                                style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
-                                                        <Label text="Completed orders grouped by date"
+                                                        <Label text="Completed orders and food reservations grouped by date"
                                                                style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
                                                     </VBox>
                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
@@ -515,7 +570,7 @@
                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
                                                         <Label fx:id="lblOrderTotalCount" text="0"
                                                                style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7;"/>
-                                                        <Label text="Total Orders" style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
+                                                        <Label text="Total Count" style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
                                                     </VBox>
                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
                                                         <Label fx:id="lblOrderAvg" text="₱0.00"
@@ -527,9 +582,11 @@
                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
                                                     <columns>
-                                                        <TableColumn fx:id="colOrderDate"    text="Date"         prefWidth="160"/>
-                                                        <TableColumn fx:id="colOrderCount"   text="Orders Count" prefWidth="130"/>
-                                                        <TableColumn fx:id="colOrderRevenue" text="Revenue"      prefWidth="160"/>
+                                                        <TableColumn fx:id="colOrderDate"          text="Date"             prefWidth="140"/>
+                                                        <TableColumn fx:id="colOrderCount"         text="Total Count"      prefWidth="110"/>
+                                                        <TableColumn fx:id="colOrderRegularCount"  text="Regular Orders"   prefWidth="120"/>
+                                                        <TableColumn fx:id="colOrderFoodResCount"  text="Food Res."        prefWidth="100"/>
+                                                        <TableColumn fx:id="colOrderRevenue"       text="Revenue"          prefWidth="160"/>
                                                     </columns>
                                                     <placeholder><Label text="No order data for selected period." style="-fx-text-fill:#6b7280;"/></placeholder>
                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
@@ -537,20 +594,20 @@
                                             </VBox>
                                         </Tab>
 
-                                        <!-- Reservations Sub-Tab -->
+                                        <!-- ── RESERVATIONS TAB (Event Reservations ONLY) ── -->
                                         <Tab text="📅  Reservations">
                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
                                                 <HBox spacing="16" alignment="CENTER_LEFT">
                                                     <VBox spacing="2" HBox.hgrow="ALWAYS">
-                                                        <Label text="Reservation Sales Report"
+                                                        <Label text="Event Reservation Sales Report"
                                                                style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
-                                                        <Label text="Completed reservations grouped by package"
-                                                               style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
+                                                        <Label text="Event reservations ONLY — grouped by package name"
+                                                               style="-fx-font-size: 11px; -fx-text-fill: #f97316;"/>
                                                     </VBox>
                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
                                                         <Label fx:id="lblResTotalRevenue" text="₱0.00"
-                                                               style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e;"/>
-                                                        <Label text="Total Revenue" style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
+                                                               style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f97316;"/>
+                                                        <Label text="Event Revenue" style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
                                                     </VBox>
                                                     <VBox alignment="CENTER_RIGHT" spacing="2">
                                                         <Label fx:id="lblResEvents" text="0"
@@ -571,22 +628,26 @@
                                                         <TableColumn fx:id="colResBookings" text="Bookings" prefWidth="120"/>
                                                         <TableColumn fx:id="colResRevenue"  text="Revenue"  prefWidth="160"/>
                                                     </columns>
-                                                    <placeholder><Label text="No reservation data for selected period." style="-fx-text-fill:#6b7280;"/></placeholder>
+                                                    <placeholder><Label text="No event reservation data for selected period." style="-fx-text-fill:#6b7280;"/></placeholder>
                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
                                                 </TableView>
-                                                <Label text="Combined Business Revenue"
+
+                                                <!-- Combined Revenue Breakdown -->
+                                                <Label text="Revenue Breakdown — All Sources"
                                                        style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 8 0 4 0;"/>
-                                                <TableView fx:id="combinedTable" prefHeight="130"
+                                                <TableView fx:id="combinedTable" prefHeight="150"
                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
                                                     <columns>
-                                                        <TableColumn fx:id="colCombinedSource"  text="Source"        prefWidth="200"/>
+                                                        <TableColumn fx:id="colCombinedSource"  text="Source"        prefWidth="240"/>
                                                         <TableColumn fx:id="colCombinedRevenue" text="Revenue (PHP)" prefWidth="200"/>
                                                     </columns>
                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
                                                 </TableView>
-                                                <Label text="Reservation Status Breakdown"
-                                                       style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 8 0 4 0;"/>
+
+                                                <!-- Event Reservation Status -->
+                                                <Label text="Event Reservation Status Breakdown"
+                                                       style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #f97316; -fx-padding: 8 0 4 0;"/>
                                                 <TableView fx:id="resStatusTable" prefHeight="150"
                                                            style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
                                                                   -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
@@ -596,10 +657,23 @@
                                                     </columns>
                                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
                                                 </TableView>
+
+                                                <!-- Food Reservation Status -->
+                                                <Label text="Food Reservation Status Breakdown"
+                                                       style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #22c55e; -fx-padding: 8 0 4 0;"/>
+                                                <TableView fx:id="foodResStatusTable" prefHeight="150"
+                                                           style="-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;
+                                                                  -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;">
+                                                    <columns>
+                                                        <TableColumn fx:id="colFoodResStatus"      text="Status" prefWidth="200"/>
+                                                        <TableColumn fx:id="colFoodResStatusCount" text="Count"  prefWidth="120"/>
+                                                    </columns>
+                                                    <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                                </TableView>
                                             </VBox>
                                         </Tab>
 
-                                        <!-- Products Sub-Tab -->
+                                        <!-- ── PRODUCTS TAB ── -->
                                         <Tab text="🏆  Products">
                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
                                                 <Label text="Product Performance — Top Sellers &amp; Revenue"
@@ -633,7 +707,7 @@
                                             </VBox>
                                         </Tab>
 
-                                        <!-- Costs Sub-Tab -->
+                                        <!-- ── COSTS TAB ── -->
                                         <Tab text="🧂  Costs">
                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
                                                 <Label text="Ingredient Cost Report"
@@ -673,12 +747,12 @@
                                             </VBox>
                                         </Tab>
 
-                                        <!-- Profit Sub-Tab -->
+                                        <!-- ── PROFIT TAB ── -->
                                         <Tab text="💰  Profit">
                                             <VBox spacing="16" style="-fx-padding: 24 28; -fx-background-color: #0f0f1a;">
                                                 <Label text="Gross Profit Analysis"
                                                        style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
-                                                <Label text="Revenue minus ingredient and packaging costs = Gross Profit"
+                                                <Label text="Revenue (Orders + Food Reservations) minus ingredient and packaging costs"
                                                        style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
                                                 <GridPane hgap="16" vgap="16">
                                                     <VBox GridPane.columnIndex="0" GridPane.rowIndex="0"
@@ -688,7 +762,7 @@
                                                         <Label text="REVENUE" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
                                                         <Label fx:id="gpRevenue" text="₱0.00"
                                                                style="-fx-font-size: 24px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 4 0 0 0;"/>
-                                                        <Label text="Total completed food orders" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                        <Label text="Orders + Food Reservations" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
                                                     </VBox>
                                                     <VBox GridPane.columnIndex="1" GridPane.rowIndex="0"
                                                           style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
@@ -728,27 +802,43 @@
                                                     <ProgressBar fx:id="gpMarginBar" progress="0"
                                                                  maxWidth="Infinity" prefHeight="12"
                                                                  style="-fx-background-radius: 6; -fx-accent: #22c55e;"/>
-                                                    <Label text="Healthy margin: above 50% | Good: 30-50% | Low: below 30%"
+                                                    <Label text="Healthy: above 50%  |  Good: 30-50%  |  Low: below 30%"
                                                            style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
                                                 </VBox>
                                             </VBox>
                                         </Tab>
 
-                                        <!-- Charts Sub-Tab -->
+                                        <!-- ── CHARTS TAB ── -->
                                         <Tab text="📉  Charts">
                                             <ScrollPane fitToWidth="true"
                                                         style="-fx-background-color: #0f0f1a; -fx-border-color: transparent;">
                                                 <VBox spacing="16" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
+
+                                                    <!-- Revenue Trend Line Chart -->
                                                     <VBox style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
                                                                  -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
-                                                        <Label text="Monthly Revenue Trend (Last 12 Months)"
-                                                               style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
+                                                        <HBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 0 0 4 0;">
+                                                            <Label text="Monthly Revenue Trend (Last 12 Months)"
+                                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;"/>
+                                                            <Region HBox.hgrow="ALWAYS"/>
+                                                            <!-- Legend -->
+                                                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                                                <Label text="●" style="-fx-text-fill: #3b82f6; -fx-font-size: 16px;"/>
+                                                                <Label text="Regular Orders" style="-fx-font-size: 10px; -fx-text-fill: #9ca3af;"/>
+                                                                <Label text="●" style="-fx-text-fill: #22c55e; -fx-font-size: 16px;"/>
+                                                                <Label text="Food Reservations" style="-fx-font-size: 10px; -fx-text-fill: #9ca3af;"/>
+                                                                <Label text="●" style="-fx-text-fill: #f97316; -fx-font-size: 16px;"/>
+                                                                <Label text="Event Reservations" style="-fx-font-size: 10px; -fx-text-fill: #9ca3af;"/>
+                                                            </HBox>
+                                                        </HBox>
                                                         <LineChart fx:id="revenueLineChart" prefHeight="260"
                                                                    style="-fx-background-color: transparent;">
                                                             <xAxis><CategoryAxis label="Month" style="-fx-tick-label-font-size: 10px;"/></xAxis>
                                                             <yAxis><NumberAxis label="Revenue (PHP)" style="-fx-tick-label-font-size: 10px;"/></yAxis>
                                                         </LineChart>
                                                     </VBox>
+
+                                                    <!-- Best Sellers Bar Chart -->
                                                     <VBox style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
                                                                  -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
                                                         <Label text="Best Sellers — Quantity Sold (Top 10)"
@@ -759,6 +849,8 @@
                                                             <yAxis><NumberAxis label="Quantity Sold"/></yAxis>
                                                         </BarChart>
                                                     </VBox>
+
+                                                    <!-- Pie Charts Row -->
                                                     <HBox spacing="16">
                                                         <VBox HBox.hgrow="ALWAYS"
                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
@@ -773,18 +865,21 @@
                                                                      -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
                                                             <Label text="Revenue Source"
                                                                    style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
+                                                            <Label text="Blue=Orders  Green=Food Res.  Orange=Event Res."
+                                                                   style="-fx-font-size: 9px; -fx-text-fill: #4b5563; -fx-padding: 0 0 4 0;"/>
                                                             <PieChart fx:id="revenueSourcePieChart" prefHeight="240"
                                                                       style="-fx-background-color: transparent;" labelsVisible="true"/>
                                                         </VBox>
                                                         <VBox HBox.hgrow="ALWAYS"
                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
                                                                      -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
-                                                            <Label text="Reservation Status"
+                                                            <Label text="Event Reservation Status"
                                                                    style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
                                                             <PieChart fx:id="resStatusPieChart" prefHeight="240"
                                                                       style="-fx-background-color: transparent;" labelsVisible="true"/>
                                                         </VBox>
                                                     </HBox>
+
                                                 </VBox>
                                             </ScrollPane>
                                         </Tab>
@@ -794,8 +889,7 @@
                             </ScrollPane>
 
                             <!-- LOADING OVERLAY -->
-                            <StackPane fx:id="loadingOverlay"
-                                       visible="false" managed="false"
+                            <StackPane fx:id="loadingOverlay" visible="false" managed="false"
                                        style="-fx-background-color: rgba(15,15,26,0.85);">
                                 <VBox alignment="CENTER" spacing="16"
                                       style="-fx-background-color: #1a1a2e; -fx-background-radius: 16;
