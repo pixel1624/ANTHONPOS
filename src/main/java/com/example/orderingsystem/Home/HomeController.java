@@ -50,13 +50,7 @@ public class HomeController {
     private ScheduledExecutorService calendarRefreshScheduler;
     private final AtomicBoolean reservationInFlight = new AtomicBoolean(false);
     private final AtomicBoolean calendarInFlight    = new AtomicBoolean(false);
-
-    /**
-     * TRUE while any reservation card edit pane is open.
-     * The auto-refresh scheduler checks this and skips the rebuild
-     * so the user's in-progress edits are never wiped.
-     */
-    private final AtomicBoolean anyEditOpen = new AtomicBoolean(false);
+    private final AtomicBoolean anyEditOpen         = new AtomicBoolean(false);
 
     // ═══════════════════════════════════════════════════════════════
     // Initialize
@@ -96,7 +90,6 @@ public class HomeController {
             return t;
         });
         reservationRefreshScheduler.scheduleAtFixedRate(() -> {
-            // ── Skip refresh entirely if a card is being edited ──
             if (anyEditOpen.get()) {
                 System.out.println("[ReservationRefresh] Edit in progress — skipping refresh.");
                 return;
@@ -262,7 +255,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Today's food reservations
+    // Today's food reservations — uses reservation table only
     // ═══════════════════════════════════════════════════════════════
 
     private List<Reservation> getTodayFoodReservations() {
@@ -285,7 +278,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Stats
+    // Stats — uses reservation table only
     // ═══════════════════════════════════════════════════════════════
 
     private void updateStats() {
@@ -296,6 +289,8 @@ public class HomeController {
 
         Thread t = new Thread(() -> {
             String today = LocalDate.now().toString();
+            // Count active reservations (not completed/cancelled, excluding today's food reservations
+            // which are shown in the Orders Monitor)
             String sql =
                     "SELECT COUNT(*) FROM Reservation " +
                             "WHERE (STATUS_OF_ORDER IS NULL OR STATUS_OF_ORDER = '' " +
@@ -510,7 +505,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Food reservation complete / cancel
+    // Food reservation complete / cancel — reservation table only
     // ═══════════════════════════════════════════════════════════════
 
     private void markFoodReservationCompleted(Reservation r, Label statusChip,
@@ -583,6 +578,10 @@ public class HomeController {
         s.showAndWait();
     }
 
+    /**
+     * CHANGED: No longer inserts into History_Of_Reservation.
+     * Updates the reservation table directly with status + completed_date.
+     */
     private void doCompleteFoodReservation(Reservation r, Label statusChip,
                                            VBox card, Button completeBtn, Button cancelBtn,
                                            boolean settleBalance) {
@@ -592,31 +591,29 @@ public class HomeController {
                     try (PreparedStatement ps = conn.prepareStatement(
                             "UPDATE Reservation SET BALANCE = 0, AMOUNT_PAID = PRICE, " +
                                     "PAYMENT_TYPE = 'Full' WHERE ID = ?")) {
-                        ps.setInt(1, r.id); ps.executeUpdate();
+                        ps.setInt(1, r.id);
+                        ps.executeUpdate();
                     }
                 }
+                // Update status and completed_date in reservation table only
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "UPDATE Reservation SET STATUS_OF_ORDER = 'Completed' WHERE ID = ?")) {
-                    ps.setInt(1, r.id); ps.executeUpdate();
-                }
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "INSERT INTO History_Of_Reservation " +
-                                "(NAME_OF_CLIENT, TYPE_OF_RESERVATION, DATE, ORDER_PACKAGE, TOTAL_GUESTS, " +
-                                "ADDRESS, STATUS_OF_ORDER, PRICE, COMPLETED_DATE) VALUES (?,?,?,?,?,?,'Completed',?,?)")) {
-                    ps.setString(1, r.name); ps.setString(2, r.type);
-                    ps.setString(3, r.date); ps.setInt(4, r.orderPackage);
-                    ps.setInt(5, r.totalGuests); ps.setString(6, r.address);
-                    ps.setDouble(7, r.price); ps.setString(8, LocalDate.now().toString());
+                        "UPDATE Reservation SET STATUS_OF_ORDER = 'Completed', " +
+                                "COMPLETED_DATE = ? WHERE ID = ?")) {
+                    ps.setString(1, LocalDate.now().toString());
+                    ps.setInt(2, r.id);
                     ps.executeUpdate();
                 }
                 javafx.application.Platform.runLater(() -> {
                     r.status = "Completed";
+                    r.completedDate = LocalDate.now().toString();
                     updateChip(statusChip, "Completed");
                     card.setStyle("-fx-background-color: #f0fdf4; -fx-border-color: #96F3B6;" +
                             "-fx-border-width: 4; -fx-padding: 12;" +
                             "-fx-border-radius: 10; -fx-background-radius: 10;");
-                    completeBtn.setDisable(true); cancelBtn.setDisable(true);
-                    updateStats(); loadReservationDates();
+                    completeBtn.setDisable(true);
+                    cancelBtn.setDisable(true);
+                    updateStats();
+                    loadReservationDates();
                 });
             } catch (SQLException e) {
                 e.printStackTrace();
@@ -633,15 +630,20 @@ public class HomeController {
         Thread t = new Thread(() -> {
             try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement ps = conn.prepareStatement(
-                         "UPDATE Reservation SET STATUS_OF_ORDER = 'Cancelled' WHERE ID = ?")) {
-                ps.setInt(1, r.id); ps.executeUpdate();
+                         "UPDATE Reservation SET STATUS_OF_ORDER = 'Cancelled', " +
+                                 "COMPLETED_DATE = ? WHERE ID = ?")) {
+                ps.setString(1, LocalDate.now().toString());
+                ps.setInt(2, r.id);
+                ps.executeUpdate();
                 javafx.application.Platform.runLater(() -> {
                     r.status = "Cancelled";
+                    r.completedDate = LocalDate.now().toString();
                     updateChip(statusChip, "Cancelled");
                     card.setStyle("-fx-background-color: #fff5f5; -fx-border-color: #FECACA;" +
                             "-fx-border-width: 4; -fx-padding: 12;" +
                             "-fx-border-radius: 10; -fx-background-radius: 10;");
-                    completeBtn.setDisable(true); cancelBtn.setDisable(true);
+                    completeBtn.setDisable(true);
+                    cancelBtn.setDisable(true);
                     updateStats();
                 });
             } catch (SQLException e) {
@@ -684,8 +686,6 @@ public class HomeController {
 
     private void rebuildReservationList(List<Reservation> reservations) {
         if (reservationList == null) return;
-
-        // ── Do NOT rebuild if any edit pane is currently open ──
         if (anyEditOpen.get()) {
             System.out.println("[ReservationList] Edit open — skipping rebuild.");
             return;
@@ -724,7 +724,6 @@ public class HomeController {
 
     private void filterReservations(String keyword) {
         if (reservationList == null) return;
-        // Don't filter while editing
         if (anyEditOpen.get()) return;
         Thread t = new Thread(() -> {
             List<Reservation> list = getActiveReservations();
@@ -749,6 +748,10 @@ public class HomeController {
         return text == null ? "" : text.trim();
     }
 
+    /**
+     * Returns active (non-completed, non-cancelled) reservations from reservation table.
+     * Excludes today's food reservations (shown in Orders Monitor instead).
+     */
     private List<Reservation> getActiveReservations() {
         List<Reservation> list = new ArrayList<>();
         String today = LocalDate.now().toString();
@@ -799,7 +802,6 @@ public class HomeController {
                         "-fx-text-fill: white;" +
                         "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 4, 0.3, 0, 1);");
 
-        // ── Display labels ──
         Label nameDisp = new Label("Client: " + r.name);
         nameDisp.setStyle("-fx-font-weight: bold; -fx-text-fill: black; -fx-font-size: 12;");
         Label dateDisp = new Label("Date: " + r.date);
@@ -830,7 +832,6 @@ public class HomeController {
                     "-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #16a34a;");
         }
 
-        // ── Edit pane (hidden by default) ──
         VBox editPane = new VBox(6);
         editPane.setVisible(false);
         editPane.setManaged(false);
@@ -879,10 +880,17 @@ public class HomeController {
             final String fs     = newStatus, fc = newContact, fnotes = newNotes;
 
             Thread bg = new Thread(() -> {
+                // Set completed_date if status is being set to Completed or Cancelled
+                String completedDate = null;
+                if ("Completed".equals(fs) || "Cancelled".equals(fs)) {
+                    completedDate = LocalDate.now().toString();
+                }
+                final String fcd = completedDate;
+
                 String sql =
                         "UPDATE Reservation SET NAME_OF_CLIENT=?, DATE=?, ADDRESS=?, " +
-                                "TOTAL_GUESTS=?, STATUS_OF_ORDER=?, CONTACT_NUMBER=?, NOTES=? " +
-                                "WHERE ID=?";
+                                "TOTAL_GUESTS=?, STATUS_OF_ORDER=?, CONTACT_NUMBER=?, NOTES=?, " +
+                                "COMPLETED_DATE=? WHERE ID=?";
                 boolean ok = false;
                 try (Connection conn = DatabaseConnection.getConnection();
                      PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -890,7 +898,8 @@ public class HomeController {
                     ps.setInt(4, fg);    ps.setString(5, fs);
                     ps.setString(6, fc.isEmpty() ? null : fc);
                     ps.setString(7, fnotes.isEmpty() ? null : fnotes);
-                    ps.setInt(8, r.id);
+                    ps.setString(8, fcd);
+                    ps.setInt(9, r.id);
                     ps.executeUpdate();
                     ok = true;
                 } catch (SQLException ex) { ex.printStackTrace(); }
@@ -901,6 +910,7 @@ public class HomeController {
                         r.name = fn; r.date = fd; r.address = fa;
                         r.totalGuests = fg; r.status = fs;
                         r.contact = fc; r.notes = fnotes;
+                        if (fcd != null) r.completedDate = fcd;
 
                         nameDisp.setText("Client: " + fn);
                         dateDisp.setText("Date: " + fd);
@@ -916,14 +926,12 @@ public class HomeController {
                         editStatusMsg.setText("✅ Saved successfully!");
                         editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #16a34a;");
 
-                        // Auto-collapse after 1.5 s and release the edit lock
                         new Thread(() -> {
                             try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
                             javafx.application.Platform.runLater(() -> {
                                 editPane.setVisible(false);
                                 editPane.setManaged(false);
                                 editStatusMsg.setText("");
-                                // Release edit lock after save
                                 anyEditOpen.set(false);
                             });
                         }).start();
@@ -952,7 +960,6 @@ public class HomeController {
                 saveBtn
         );
 
-        // ── Button row ──
         HBox buttons = new HBox(8);
         buttons.setPadding(new Insets(6, 0, 0, 0));
         buttons.setAlignment(Pos.CENTER_LEFT);
@@ -981,18 +988,14 @@ public class HomeController {
 
         infoBtn.setOnAction(e -> showInfoWindow(r));
 
-        // ── Edit toggle: set/clear anyEditOpen ──
         editBtn.setOnAction(e -> {
             boolean opening = !editPane.isVisible();
             editPane.setVisible(opening);
             editPane.setManaged(opening);
             editBtn.setText(opening ? "✕ Close Edit" : "Edit");
-
             if (opening) {
-                // Lock: prevent auto-refresh from wiping the form
                 anyEditOpen.set(true);
             } else {
-                // Unlock: user closed without saving
                 anyEditOpen.set(false);
             }
         });
@@ -1030,7 +1033,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Calendar
+    // Calendar — uses reservation table only
     // ═══════════════════════════════════════════════════════════════
 
     private void loadReservationDates() {
@@ -1045,13 +1048,17 @@ public class HomeController {
         t.start();
     }
 
+    /**
+     * Fetches active reservation dates from reservation table only.
+     * Shows dates that have active (non-completed, non-cancelled) reservations.
+     */
     private Map<String, Set<String>> fetchReservationDateTypesFromDb() {
         Map<String, Set<String>> map = new HashMap<>();
         String sql =
                 "SELECT SUBSTRING(DATE, 1, 10) AS res_date, TYPE_OF_RESERVATION " +
                         "FROM Reservation " +
-                        "WHERE STATUS_OF_ORDER IS NULL OR STATUS_OF_ORDER = '' " +
-                        "   OR (STATUS_OF_ORDER <> 'Cancelled' AND STATUS_OF_ORDER <> 'Completed')";
+                        "WHERE (STATUS_OF_ORDER IS NULL OR STATUS_OF_ORDER = '' " +
+                        "       OR (STATUS_OF_ORDER <> 'Cancelled' AND STATUS_OF_ORDER <> 'Completed'))";
         try (Connection conn = DatabaseConnection.getConnection();
              Statement stmt  = conn.createStatement();
              ResultSet rs    = stmt.executeQuery(sql)) {
@@ -1070,7 +1077,7 @@ public class HomeController {
         calendarGrid.getChildren().clear();
 
         monthYearLabel.setText(
-                currentYearMonth.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                currentYearMonth.getMonth().getDisplayName(TextStyle.FULL, java.util.Locale.ENGLISH)
                         + " " + currentYearMonth.getYear());
 
         String[] days = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
@@ -1165,6 +1172,7 @@ public class HomeController {
 
         Thread t = new Thread(() -> {
             List<Map<String, Object>> rows = new ArrayList<>();
+            // Show all reservations for that date (including completed/cancelled for context)
             String sql =
                     "SELECT * FROM Reservation " +
                             "WHERE SUBSTRING(DATE, 1, 10) = ? " +
@@ -1330,14 +1338,11 @@ public class HomeController {
                         sb.append("Total Guests: ").append(rs.getInt("TOTAL_GUESTS")).append("\n");
                     sb.append("Address     : ").append(rs.getString("ADDRESS")).append("\n");
                     String contact = rs.getString("CONTACT_NUMBER");
-                    sb.append("Contact     : ").append(
-                            contact == null ? "N/A" : contact).append("\n");
+                    sb.append("Contact     : ").append(contact == null ? "N/A" : contact).append("\n");
                     String payment = rs.getString("PAYMENT_METHOD");
-                    sb.append("Payment     : ").append(
-                            payment == null ? "N/A" : payment).append("\n");
+                    sb.append("Payment     : ").append(payment == null ? "N/A" : payment).append("\n");
                     String status = rs.getString("STATUS_OF_ORDER");
-                    sb.append("Status      : ").append(
-                            status == null ? "Pending" : status).append("\n");
+                    sb.append("Status      : ").append(status == null ? "Pending" : status).append("\n");
                     double price = rs.getDouble("PRICE");
                     sb.append("Price       : ").append(
                             price <= 0 ? "Not set"
@@ -1350,6 +1355,9 @@ public class HomeController {
                     double bal = rs.getDouble("BALANCE");
                     sb.append("Balance     : ").append(
                             bal <= 0 ? "None" : "₱" + String.format("%,.2f", bal)).append("\n");
+                    String compDate = rs.getString("COMPLETED_DATE");
+                    sb.append("Completed   : ").append(
+                            compDate == null || compDate.isEmpty() ? "N/A" : compDate).append("\n");
                     if ("Food".equals(type)) {
                         String co = rs.getString("CUSTOM_ORDER");
                         sb.append("Order       : ").append(co == null ? "N/A" : co).append("\n");
@@ -1371,7 +1379,7 @@ public class HomeController {
                         closeBtn.setOnAction(e -> infoStage.close());
                         VBox layout = new VBox(15, infoLabel, closeBtn);
                         layout.setStyle("-fx-padding:20;-fx-alignment:center;");
-                        infoStage.setScene(new Scene(layout, 420, 430));
+                        infoStage.setScene(new Scene(layout, 420, 450));
                         infoStage.showAndWait();
                     });
                 }
@@ -1382,7 +1390,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Reservation Monitor — complete / cancel
+    // Reservation Monitor — complete / cancel — reservation table only
     // ═══════════════════════════════════════════════════════════════
 
     private void handleCompleteClick(Reservation r, Label statusLabel, Label paymentLabel,
@@ -1424,31 +1432,30 @@ public class HomeController {
         t.start();
     }
 
+    /**
+     * CHANGED: No longer inserts into History_Of_Reservation.
+     * Updates reservation table only with status = Completed and completed_date = today.
+     */
     private void markAsCompleted(Reservation r, Label statusLabel,
                                  Button completeBtn, Button cancelBtn) {
         Thread t = new Thread(() -> {
-            try (Connection conn = DatabaseConnection.getConnection()) {
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "UPDATE Reservation SET STATUS_OF_ORDER='Completed' WHERE ID=?")) {
-                    ps.setInt(1, r.id); ps.executeUpdate();
-                }
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "INSERT INTO History_Of_Reservation " +
-                                "(NAME_OF_CLIENT,TYPE_OF_RESERVATION,DATE,ORDER_PACKAGE,TOTAL_GUESTS," +
-                                "ADDRESS,STATUS_OF_ORDER,PRICE,COMPLETED_DATE) " +
-                                "VALUES(?,?,?,?,?,?,'Completed',?,?)")) {
-                    ps.setString(1, r.name); ps.setString(2, r.type);
-                    ps.setString(3, r.date); ps.setInt(4, r.orderPackage);
-                    ps.setInt(5, r.totalGuests); ps.setString(6, r.address);
-                    ps.setDouble(7, r.price); ps.setString(8, LocalDate.now().toString());
-                    ps.executeUpdate();
-                }
+            try (Connection conn = DatabaseConnection.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(
+                         "UPDATE Reservation SET STATUS_OF_ORDER='Completed', " +
+                                 "COMPLETED_DATE=? WHERE ID=?")) {
+                ps.setString(1, LocalDate.now().toString());
+                ps.setInt(2, r.id);
+                ps.executeUpdate();
                 javafx.application.Platform.runLater(() -> {
+                    r.status = "Completed";
+                    r.completedDate = LocalDate.now().toString();
                     statusLabel.setText("* Completed");
                     statusLabel.setStyle(
                             "-fx-font-size:10px;-fx-font-weight:bold;-fx-text-fill:#16a34a;");
-                    completeBtn.setDisable(true); cancelBtn.setDisable(true);
-                    updateStats(); loadReservationDates();
+                    completeBtn.setDisable(true);
+                    cancelBtn.setDisable(true);
+                    updateStats();
+                    loadReservationDates();
                 });
             } catch (SQLException e) {
                 e.printStackTrace();
@@ -1465,14 +1472,21 @@ public class HomeController {
         Thread t = new Thread(() -> {
             try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement ps = conn.prepareStatement(
-                         "UPDATE Reservation SET STATUS_OF_ORDER='Cancelled' WHERE ID=?")) {
-                ps.setInt(1, r.id); ps.executeUpdate();
+                         "UPDATE Reservation SET STATUS_OF_ORDER='Cancelled', " +
+                                 "COMPLETED_DATE=? WHERE ID=?")) {
+                ps.setString(1, LocalDate.now().toString());
+                ps.setInt(2, r.id);
+                ps.executeUpdate();
                 javafx.application.Platform.runLater(() -> {
+                    r.status = "Cancelled";
+                    r.completedDate = LocalDate.now().toString();
                     statusLabel.setText("* Cancelled");
                     statusLabel.setStyle(
                             "-fx-font-size:10px;-fx-font-weight:bold;-fx-text-fill:#dc2626;");
-                    cancelBtn.setDisable(true); completeBtn.setDisable(true);
-                    updateStats(); loadReservationDates();
+                    cancelBtn.setDisable(true);
+                    completeBtn.setDisable(true);
+                    updateStats();
+                    loadReservationDates();
                 });
             } catch (SQLException e) {
                 e.printStackTrace();
@@ -1485,7 +1499,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Info window — receipt-style with package/food order details
+    // Info window
     // ═══════════════════════════════════════════════════════════════
 
     private void showInfoWindow(Reservation r) {
@@ -1511,6 +1525,7 @@ public class HomeController {
                         "Pay Type    : " + payType + "\n" +
                         "Amount Paid : ₱" + String.format("%,.2f", r.amountPaid) + "\n" +
                         "Balance     : " + (r.balance <= 0 ? "None" : "₱" + String.format("%,.2f", r.balance)) + "\n" +
+                        "Completed   : " + (r.completedDate == null || r.completedDate.isEmpty() ? "N/A" : r.completedDate) + "\n" +
                         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━";
 
         Label infoLabel = new Label(info);
@@ -1527,51 +1542,41 @@ public class HomeController {
         if (isFood) {
             String orderSummary = (r.customOrder == null || r.customOrder.isBlank())
                     ? "No food order recorded." : r.customOrder;
-
             Label orderTitle = new Label("🍽  Food Order:");
             orderTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
-
             Label orderLabel = new Label(orderSummary);
             orderLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #111827;");
             orderLabel.setWrapText(true);
-
             Button viewOrderBtn = new Button("🍽  View This Food Order");
             viewOrderBtn.setStyle(
                     "-fx-background-color: #22c55e; -fx-text-fill: white; -fx-font-weight: bold;" +
                             "-fx-font-size: 12px; -fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;");
             viewOrderBtn.setMaxWidth(Double.MAX_VALUE);
-
             if (r.customOrder == null || r.customOrder.isBlank()) {
                 viewOrderBtn.setDisable(true);
             } else {
                 viewOrderBtn.setOnAction(e -> showFoodOrderDetailsWindow(r));
             }
-
             bottomSection.getChildren().addAll(orderTitle, orderLabel, viewOrderBtn);
         } else {
             String pkgDisplay = (r.packageName == null || r.packageName.isBlank())
                     ? (r.orderPackage > 0 ? "Package " + r.orderPackage : "No package selected")
                     : r.packageName;
             String pkgPrice = r.price > 0 ? "  —  ₱" + String.format("%,.2f", r.price) : "";
-
             Label pkgTitle = new Label("📦  Package Selected:");
             pkgTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
-
             Label pkgLabel = new Label(pkgDisplay + pkgPrice);
             pkgLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
-
             Button viewPkgBtn = new Button("📦  View This Package");
             viewPkgBtn.setStyle(
                     "-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-weight: bold;" +
                             "-fx-font-size: 12px; -fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;");
             viewPkgBtn.setMaxWidth(Double.MAX_VALUE);
-
             if (r.packageName == null || r.packageName.isBlank()) {
                 viewPkgBtn.setDisable(true);
             } else {
                 viewPkgBtn.setOnAction(e -> showEventPackageDetailsWindow(r));
             }
-
             bottomSection.getChildren().addAll(pkgTitle, pkgLabel, viewPkgBtn);
         }
 
@@ -1591,7 +1596,7 @@ public class HomeController {
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background-color: white; -fx-background: white;");
 
-        infoStage.setScene(new Scene(scroll, 440, 560));
+        infoStage.setScene(new Scene(scroll, 440, 580));
         infoStage.showAndWait();
     }
 
@@ -1640,8 +1645,7 @@ public class HomeController {
                 expandBtn.setMinWidth(30);
 
                 Label dishLabel = new Label("🍴  " + dishName);
-                dishLabel.setStyle(
-                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+                dishLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
                 HBox.setHgrow(dishLabel, Priority.ALWAYS);
                 dishHeader.getChildren().addAll(expandBtn, dishLabel);
 
@@ -1661,18 +1665,16 @@ public class HomeController {
                         ingredientBox.setVisible(true);
                         ingredientBox.setManaged(true);
                         expandBtn.setText("▼");
-                        expandBtn.setStyle(
-                                "-fx-background-color: #22c55e; -fx-text-fill: white;" +
-                                        "-fx-font-size: 10px; -fx-font-weight: bold;" +
-                                        "-fx-background-radius: 4; -fx-padding: 3 7; -fx-cursor: hand;");
+                        expandBtn.setStyle("-fx-background-color: #22c55e; -fx-text-fill: white;" +
+                                "-fx-font-size: 10px; -fx-font-weight: bold;" +
+                                "-fx-background-radius: 4; -fx-padding: 3 7; -fx-cursor: hand;");
                     } else {
                         ingredientBox.setVisible(false);
                         ingredientBox.setManaged(false);
                         expandBtn.setText("▶");
-                        expandBtn.setStyle(
-                                "-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
-                                        "-fx-font-size: 10px; -fx-font-weight: bold;" +
-                                        "-fx-background-radius: 4; -fx-padding: 3 7; -fx-cursor: hand;");
+                        expandBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                                "-fx-font-size: 10px; -fx-font-weight: bold;" +
+                                "-fx-background-radius: 4; -fx-padding: 3 7; -fx-cursor: hand;");
                     }
                 });
 
@@ -1686,9 +1688,8 @@ public class HomeController {
         totalLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #059669;");
 
         Button closeBtn = new Button("Close");
-        closeBtn.setStyle(
-                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
-                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+        closeBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
         closeBtn.setOnAction(e -> stage.close());
 
         HBox bottomRow = new HBox(10, totalLabel, closeBtn);
@@ -1733,10 +1734,8 @@ public class HomeController {
         } catch (SQLException e) { e.printStackTrace(); }
 
         VBox pkgCard = new VBox(6);
-        pkgCard.setStyle(
-                "-fx-background-color: #f0f4ff; -fx-border-color: #4a6cf7;" +
-                        "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8;" +
-                        "-fx-padding: 12;");
+        pkgCard.setStyle("-fx-background-color: #f0f4ff; -fx-border-color: #4a6cf7;" +
+                "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 12;");
         Label pkgNameLabel = new Label("📦  " + (pkgName.isEmpty() ? "Unknown Package" : pkgName));
         pkgNameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1e3a8a;");
         Label pkgPriceLabel = new Label("₱" + String.format("%,.2f", pkgPrice));
@@ -1766,18 +1765,10 @@ public class HomeController {
         }
 
         layout.getChildren().add(new Separator());
-        Label note = new Label(
-                "The view ingredients for events reservation is still being discussed");
-        note.setStyle("-fx-font-size: 11px; -fx-text-fill: #9ca3af; -fx-font-style: italic;");
-        note.setWrapText(true);
-        layout.getChildren().add(note);
-
         Button closeBtn = new Button("Close");
-        closeBtn.setStyle(
-                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
-                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+        closeBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
         closeBtn.setOnAction(e -> stage.close());
-
         HBox closeBtnRow = new HBox(closeBtn);
         closeBtnRow.setAlignment(Pos.CENTER_RIGHT);
         layout.getChildren().add(closeBtnRow);
@@ -1802,7 +1793,7 @@ public class HomeController {
             if (rs.next()) foodId = rs.getInt("id");
         } catch (SQLException e) {
             e.printStackTrace();
-            Label err = new Label(" Error looking up food.");
+            Label err = new Label("Error looking up food.");
             err.setStyle("-fx-text-fill: #dc2626; -fx-font-size: 11px;");
             container.getChildren().add(err);
             return;
@@ -1877,24 +1868,21 @@ public class HomeController {
                 if (dishName.isEmpty()) continue;
 
                 VBox dishCard = new VBox(4);
-                dishCard.setStyle(
-                        "-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb;" +
-                                "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8;" +
-                                "-fx-padding: 10;");
+                dishCard.setStyle("-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb;" +
+                        "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8;" +
+                        "-fx-padding: 10;");
 
                 HBox dishHeader = new HBox(8);
                 dishHeader.setAlignment(Pos.CENTER_LEFT);
 
                 Button expandBtn = new Button("▶");
-                expandBtn.setStyle(
-                        "-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
-                                "-fx-font-size: 10px; -fx-font-weight: bold; -fx-background-radius: 4;" +
-                                "-fx-padding: 3 7; -fx-cursor: hand;");
+                expandBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                        "-fx-font-size: 10px; -fx-font-weight: bold; -fx-background-radius: 4;" +
+                        "-fx-padding: 3 7; -fx-cursor: hand;");
                 expandBtn.setMinWidth(30);
 
                 Label dishLabel = new Label("🍴  " + dishName);
-                dishLabel.setStyle(
-                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+                dishLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
                 HBox.setHgrow(dishLabel, Priority.ALWAYS);
                 dishHeader.getChildren().addAll(expandBtn, dishLabel);
 
@@ -1914,18 +1902,16 @@ public class HomeController {
                         ingredientBox.setVisible(true);
                         ingredientBox.setManaged(true);
                         expandBtn.setText("▼");
-                        expandBtn.setStyle(
-                                "-fx-background-color: #22c55e; -fx-text-fill: white;" +
-                                        "-fx-font-size: 10px; -fx-font-weight: bold;" +
-                                        "-fx-background-radius: 4; -fx-padding: 3 7; -fx-cursor: hand;");
+                        expandBtn.setStyle("-fx-background-color: #22c55e; -fx-text-fill: white;" +
+                                "-fx-font-size: 10px; -fx-font-weight: bold;" +
+                                "-fx-background-radius: 4; -fx-padding: 3 7; -fx-cursor: hand;");
                     } else {
                         ingredientBox.setVisible(false);
                         ingredientBox.setManaged(false);
                         expandBtn.setText("▶");
-                        expandBtn.setStyle(
-                                "-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
-                                        "-fx-font-size: 10px; -fx-font-weight: bold;" +
-                                        "-fx-background-radius: 4; -fx-padding: 3 7; -fx-cursor: hand;");
+                        expandBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                                "-fx-font-size: 10px; -fx-font-weight: bold;" +
+                                "-fx-background-radius: 4; -fx-padding: 3 7; -fx-cursor: hand;");
                     }
                 });
 
@@ -1937,9 +1923,8 @@ public class HomeController {
         layout.getChildren().add(new Separator());
         Button closeBtn = new Button("Close");
         closeBtn.setOnAction(e -> stage.close());
-        closeBtn.setStyle(
-                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
-                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+        closeBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
         HBox closeBtnRow = new HBox(closeBtn);
         closeBtnRow.setAlignment(Pos.CENTER_RIGHT);
         layout.getChildren().add(closeBtnRow);
@@ -2001,6 +1986,7 @@ public class HomeController {
         r.packageName  = rs.getString("PACKAGE_NAME");
         r.contact      = rs.getString("CONTACT_NUMBER");
         r.notes        = rs.getString("NOTES");
+        r.completedDate = rs.getString("COMPLETED_DATE");
         return r;
     }
 
@@ -2039,7 +2025,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Reservation data class
+    // Reservation data class — added completedDate field
     // ═══════════════════════════════════════════════════════════════
 
     public static class Reservation {

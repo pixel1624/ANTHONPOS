@@ -9,13 +9,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * SalesReportDAO — All queries now use the single `reservation` table.
+ * history_of_reservation has been removed; completed/cancelled records
+ * stay in `reservation` with status_of_order = 'Completed'/'Cancelled'
+ * and a completed_date column set when finalized.
+ */
 public class SalesReportDAO {
 
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 1 — Dashboard Summary
-    // FIX: Use exclusive source queries to prevent double-counting.
-    //      Pending records live ONLY in `reservation`.
-    //      Completed/Cancelled records live ONLY in `history_of_reservation`.
+    // All reservation data (pending, completed, cancelled) comes from
+    // the single `reservation` table, filtered by status_of_order.
     // ═══════════════════════════════════════════════════════════════════════
 
     public SalesReportModel.DashboardSummary getDashboardSummary(
@@ -23,15 +28,15 @@ public class SalesReportDAO {
 
         SalesReportModel.DashboardSummary s = new SalesReportModel.DashboardSummary();
 
-        // ── 1A. Sales Today (Orders + Completed Food Reservations from history only) ──
+        // ── 1A. Sales Today (Orders + Completed Food Reservations) ──
         String salesTodaySql =
                 "SELECT " +
                         "  COALESCE(SUM(o.total_amount), 0) AS orders_today, " +
                         "  COALESCE((" +
-                        "    SELECT SUM(h.price) FROM history_of_reservation h " +
-                        "    WHERE UPPER(h.type_of_reservation) = 'FOOD' " +
-                        "    AND h.status_of_order = 'Completed' " +
-                        "    AND CAST(SUBSTRING(h.date, 1, 10) AS DATE) = CURRENT_DATE" +
+                        "    SELECT SUM(r.price) FROM reservation r " +
+                        "    WHERE UPPER(r.type_of_reservation) = 'FOOD' " +
+                        "    AND r.status_of_order = 'Completed' " +
+                        "    AND CAST(SUBSTRING(r.date, 1, 10) AS DATE) = CURRENT_DATE" +
                         "  ), 0) AS food_res_today " +
                         "FROM orders o " +
                         "WHERE o.status = 'Completed' AND DATE(o.order_date) = CURRENT_DATE";
@@ -49,11 +54,11 @@ public class SalesReportDAO {
                 "SELECT " +
                         "  COALESCE(SUM(o.total_amount), 0) AS orders_week, " +
                         "  COALESCE((" +
-                        "    SELECT SUM(h.price) FROM history_of_reservation h " +
-                        "    WHERE UPPER(h.type_of_reservation) = 'FOOD' " +
-                        "    AND h.status_of_order = 'Completed' " +
-                        "    AND CAST(SUBSTRING(h.date, 1, 10) AS DATE) >= DATE_TRUNC('week', CURRENT_DATE) " +
-                        "    AND CAST(SUBSTRING(h.date, 1, 10) AS DATE) < DATE_TRUNC('week', CURRENT_DATE) + INTERVAL '7 days'" +
+                        "    SELECT SUM(r.price) FROM reservation r " +
+                        "    WHERE UPPER(r.type_of_reservation) = 'FOOD' " +
+                        "    AND r.status_of_order = 'Completed' " +
+                        "    AND CAST(SUBSTRING(r.date, 1, 10) AS DATE) >= DATE_TRUNC('week', CURRENT_DATE) " +
+                        "    AND CAST(SUBSTRING(r.date, 1, 10) AS DATE) < DATE_TRUNC('week', CURRENT_DATE) + INTERVAL '7 days'" +
                         "  ), 0) AS food_res_week " +
                         "FROM orders o " +
                         "WHERE o.status = 'Completed' " +
@@ -73,10 +78,10 @@ public class SalesReportDAO {
                 "SELECT " +
                         "  COALESCE(SUM(o.total_amount), 0) AS orders_month, " +
                         "  COALESCE((" +
-                        "    SELECT SUM(h.price) FROM history_of_reservation h " +
-                        "    WHERE UPPER(h.type_of_reservation) = 'FOOD' " +
-                        "    AND h.status_of_order = 'Completed' " +
-                        "    AND DATE_TRUNC('month', CAST(SUBSTRING(h.date, 1, 10) AS DATE)) = DATE_TRUNC('month', CURRENT_DATE)" +
+                        "    SELECT SUM(r.price) FROM reservation r " +
+                        "    WHERE UPPER(r.type_of_reservation) = 'FOOD' " +
+                        "    AND r.status_of_order = 'Completed' " +
+                        "    AND DATE_TRUNC('month', CAST(SUBSTRING(r.date, 1, 10) AS DATE)) = DATE_TRUNC('month', CURRENT_DATE)" +
                         "  ), 0) AS food_res_month " +
                         "FROM orders o " +
                         "WHERE o.status = 'Completed' " +
@@ -115,105 +120,60 @@ public class SalesReportDAO {
             }
         }
 
-        // ── 1E. Food Reservation stats ──
-        // FIX: Pending ONLY from `reservation` table (active records).
-        //      Completed/Cancelled ONLY from `history_of_reservation` (finalized records).
-        // This prevents any record from being counted twice.
-
-        // Pending food reservations (active, not yet completed)
-        String foodResPendingSql =
-                "SELECT COUNT(*) AS pending " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                        "AND (status_of_order IS NULL OR UPPER(status_of_order) = 'PENDING' " +
-                        "     OR UPPER(status_of_order) = 'CONFIRMED') " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?";
-
-        int frPending = 0;
-        try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(foodResPendingSql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) frPending = rs.getInt("pending");
-        }
-
-        // Completed/Cancelled food reservations (finalized, moved to history)
-        String foodResFinishedSql =
+        // ── 1E. Food Reservation stats — all from reservation table ──
+        String foodResStatsSql =
                 "SELECT " +
+                        "  COALESCE(SUM(CASE WHEN (status_of_order IS NULL " +
+                        "     OR UPPER(status_of_order) = 'PENDING' " +
+                        "     OR UPPER(status_of_order) = 'CONFIRMED') THEN 1 ELSE 0 END), 0) AS pending, " +
                         "  COALESCE(SUM(CASE WHEN status_of_order = 'Completed' THEN 1 ELSE 0 END), 0) AS completed, " +
                         "  COALESCE(SUM(CASE WHEN status_of_order = 'Cancelled' THEN 1 ELSE 0 END), 0) AS cancelled, " +
                         "  COALESCE(SUM(CASE WHEN status_of_order = 'Completed' THEN price ELSE 0 END), 0) AS food_res_rev " +
-                        "FROM history_of_reservation " +
+                        "FROM reservation " +
                         "WHERE UPPER(type_of_reservation) = 'FOOD' " +
                         "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?";
 
-        int frCompleted = 0, frCancelled = 0;
-        double frRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(foodResFinishedSql)) {
+             PreparedStatement ps = c.prepareStatement(foodResStatsSql)) {
             ps.setDate(1, Date.valueOf(startDate));
             ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
-                frCompleted = rs.getInt("completed");
-                frCancelled = rs.getInt("cancelled");
-                frRev = rs.getDouble("food_res_rev");
+                s.setPendingFoodReservations(rs.getInt("pending"));
+                s.setCompletedFoodReservations(rs.getInt("completed"));
+                s.setCancelledFoodReservations(rs.getInt("cancelled"));
+                s.setFoodReservationRevenue(rs.getDouble("food_res_rev"));
             }
         }
 
-        s.setPendingFoodReservations(frPending);
-        s.setCompletedFoodReservations(frCompleted);
-        s.setCancelledFoodReservations(frCancelled);
-        s.setFoodReservationRevenue(frRev);
-
-        // Add food reservation counts into the combined order counters
-        s.setPendingOrders(s.getPendingOrders() + frPending);
-        s.setCompletedOrders(s.getCompletedOrders() + frCompleted);
-        s.setCancelledOrders(s.getCancelledOrders() + frCancelled);
+        // Add food reservation counts into combined order counters
+        s.setPendingOrders(s.getPendingOrders() + s.getPendingFoodReservations());
+        s.setCompletedOrders(s.getCompletedOrders() + s.getCompletedFoodReservations());
+        s.setCancelledOrders(s.getCancelledOrders() + s.getCancelledFoodReservations());
         s.setTotalOrders(s.getCompletedOrders());
 
-        // ── 1F. Event Reservation stats ──
-        // FIX: Same exclusive source strategy as food reservations.
-
-        // Pending event reservations (active)
-        String eventResPendingSql =
-                "SELECT COUNT(*) AS pending " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                        "AND (status_of_order IS NULL OR UPPER(status_of_order) = 'PENDING' " +
-                        "     OR UPPER(status_of_order) = 'CONFIRMED') " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?";
-
-        int erPending = 0;
-        try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(eventResPendingSql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) erPending = rs.getInt("pending");
-        }
-
-        // Completed/Cancelled event reservations (finalized)
-        String eventResFinishedSql =
+        // ── 1F. Event Reservation stats — all from reservation table ──
+        String eventResStatsSql =
                 "SELECT " +
                         "  COUNT(*) AS total_res, " +
+                        "  COALESCE(SUM(CASE WHEN (status_of_order IS NULL " +
+                        "     OR UPPER(status_of_order) = 'PENDING' " +
+                        "     OR UPPER(status_of_order) = 'CONFIRMED') THEN 1 ELSE 0 END), 0) AS pending, " +
                         "  COALESCE(SUM(CASE WHEN status_of_order = 'Completed' THEN 1 ELSE 0 END), 0) AS completed, " +
                         "  COALESCE(SUM(CASE WHEN status_of_order = 'Cancelled' THEN 1 ELSE 0 END), 0) AS cancelled, " +
                         "  COALESCE(SUM(CASE WHEN status_of_order = 'Completed' THEN price ELSE 0 END), 0) AS event_res_rev " +
-                        "FROM history_of_reservation " +
+                        "FROM reservation " +
                         "WHERE UPPER(type_of_reservation) != 'FOOD' " +
                         "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?";
 
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(eventResFinishedSql)) {
+             PreparedStatement ps = c.prepareStatement(eventResStatsSql)) {
             ps.setDate(1, Date.valueOf(startDate));
             ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
-                // Total reservations = pending (from reservation table) + all in history
-                s.setTotalReservations(erPending + rs.getInt("total_res"));
-                s.setPendingReservations(erPending);
+                s.setTotalReservations(rs.getInt("total_res"));
+                s.setPendingReservations(rs.getInt("pending"));
                 s.setCompletedReservations(rs.getInt("completed"));
                 s.setCancelledReservations(rs.getInt("cancelled"));
                 s.setReservationRevenue(rs.getDouble("event_res_rev"));
@@ -229,8 +189,7 @@ public class SalesReportDAO {
 
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 2 — Order Sales Report
-    // FIX: Food reservations come ONLY from history_of_reservation (completed).
-    //      Pending food reservations are NOT included in revenue.
+    // Food reservations now come from reservation table (status = Completed).
     // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.OrderSalesRow> getOrderSalesReport(
@@ -256,14 +215,14 @@ public class SalesReportDAO {
                         "  AND DATE(order_date) BETWEEN ? AND ? " +
                         "  GROUP BY DATE(order_date) " +
                         "  UNION ALL " +
-                        // Completed food reservations ONLY from history table
+                        // Completed food reservations from reservation table
                         "  SELECT " +
                         "    CAST(SUBSTRING(date, 1, 10) AS DATE) AS sale_date, " +
                         "    COUNT(*)                              AS order_count, " +
                         "    COALESCE(SUM(price), 0)               AS revenue, " +
                         "    0                                     AS regular_orders, " +
                         "    COUNT(*)                              AS food_res " +
-                        "  FROM history_of_reservation " +
+                        "  FROM reservation " +
                         "  WHERE UPPER(type_of_reservation) = 'FOOD' " +
                         "  AND status_of_order = 'Completed' " +
                         "  AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ? " +
@@ -295,7 +254,7 @@ public class SalesReportDAO {
 
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 3 — Reservation Sales Report (Event reservations only)
-    // FIX: ONLY from history_of_reservation (completed events).
+    // From reservation table where status = Completed.
     // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.ReservationSalesRow> getReservationSalesReport(
@@ -306,7 +265,7 @@ public class SalesReportDAO {
                         "  COALESCE(NULLIF(TRIM(package_name), ''), 'Unknown Package') AS pkg_name, " +
                         "  COUNT(*) AS bookings, " +
                         "  COALESCE(SUM(price), 0) AS revenue " +
-                        "FROM history_of_reservation " +
+                        "FROM reservation " +
                         "WHERE UPPER(type_of_reservation) != 'FOOD' " +
                         "AND status_of_order = 'Completed' " +
                         "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ? " +
@@ -332,7 +291,7 @@ public class SalesReportDAO {
 
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 4 — Combined Revenue Breakdown
-    // FIX: Each source queries its exclusive table only.
+    // All from reservation table, filtered by type and status.
     // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.CombinedRevenueRow> getCombinedRevenue(
@@ -352,11 +311,11 @@ public class SalesReportDAO {
             if (rs.next()) orderRev = rs.getDouble(1);
         }
 
-        // Food reservations revenue — history table only (completed)
+        // Food reservations revenue from reservation table (completed only)
         double foodResRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                     "SELECT COALESCE(SUM(price), 0) FROM history_of_reservation " +
+                     "SELECT COALESCE(SUM(price), 0) FROM reservation " +
                              "WHERE UPPER(type_of_reservation) = 'FOOD' " +
                              "AND status_of_order = 'Completed' " +
                              "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?")) {
@@ -366,11 +325,11 @@ public class SalesReportDAO {
             if (rs.next()) foodResRev = rs.getDouble(1);
         }
 
-        // Event reservations revenue — history table only (completed)
+        // Event reservations revenue from reservation table (completed only)
         double eventResRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                     "SELECT COALESCE(SUM(price), 0) FROM history_of_reservation " +
+                     "SELECT COALESCE(SUM(price), 0) FROM reservation " +
                              "WHERE UPPER(type_of_reservation) != 'FOOD' " +
                              "AND status_of_order = 'Completed' " +
                              "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?")) {
@@ -542,7 +501,7 @@ public class SalesReportDAO {
 
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 9 — Gross Profit
-    // FIX: Food reservation revenue from history_of_reservation only.
+    // Food reservation revenue from reservation table (completed only).
     // ═══════════════════════════════════════════════════════════════════════
 
     public SalesReportModel.GrossProfit getGrossProfit(
@@ -550,14 +509,14 @@ public class SalesReportDAO {
 
         SalesReportModel.GrossProfit gp = new SalesReportModel.GrossProfit();
 
-        // Revenue = completed orders + completed food reservations (from history only)
+        // Revenue = completed orders + completed food reservations from reservation table
         String revSql =
                 "SELECT " +
                         "  COALESCE(SUM(o.total_amount), 0) + COALESCE((" +
-                        "    SELECT SUM(h.price) FROM history_of_reservation h " +
-                        "    WHERE UPPER(h.type_of_reservation) = 'FOOD' " +
-                        "    AND h.status_of_order = 'Completed' " +
-                        "    AND CAST(SUBSTRING(h.date, 1, 10) AS DATE) BETWEEN ? AND ?" +
+                        "    SELECT SUM(r.price) FROM reservation r " +
+                        "    WHERE UPPER(r.type_of_reservation) = 'FOOD' " +
+                        "    AND r.status_of_order = 'Completed' " +
+                        "    AND CAST(SUBSTRING(r.date, 1, 10) AS DATE) BETWEEN ? AND ?" +
                         "  ), 0) AS total_rev " +
                         "FROM orders o " +
                         "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
@@ -613,47 +572,25 @@ public class SalesReportDAO {
 
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 10 — Event Reservation Status Report
-    // FIX: Pending from `reservation` table, finalized from `history_of_reservation`.
+    // All from reservation table, grouped by status.
     // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.ReservationStatusRow> getReservationStatusReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
-        // Active/pending event reservations
-        String pendingSql =
-                "SELECT 'Pending' AS status, COUNT(*) AS cnt " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                        "AND (status_of_order IS NULL OR UPPER(status_of_order) = 'PENDING' " +
-                        "     OR UPPER(status_of_order) = 'CONFIRMED') " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?";
-
-        // Finalized event reservations from history
-        String finishedSql =
+        String sql =
                 "SELECT " +
                         "  COALESCE(NULLIF(TRIM(status_of_order), ''), 'Pending') AS status, " +
                         "  COUNT(*) AS cnt " +
-                        "FROM history_of_reservation " +
+                        "FROM reservation " +
                         "WHERE UPPER(type_of_reservation) != 'FOOD' " +
                         "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ? " +
                         "GROUP BY COALESCE(NULLIF(TRIM(status_of_order), ''), 'Pending') " +
                         "ORDER BY cnt DESC";
 
         List<SalesReportModel.ReservationStatusRow> list = new ArrayList<>();
-
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(pendingSql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
-            ResultSet rs = ps.executeQuery();
-            if (rs.next() && rs.getInt("cnt") > 0) {
-                list.add(new SalesReportModel.ReservationStatusRow(
-                        rs.getString("status"), rs.getInt("cnt")));
-            }
-        }
-
-        try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(finishedSql)) {
+             PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setDate(1, Date.valueOf(startDate));
             ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
@@ -662,53 +599,30 @@ public class SalesReportDAO {
                         rs.getString("status"), rs.getInt("cnt")));
             }
         }
-
         return list;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 11 — Food Reservation Status Report
-    // FIX: Same exclusive source strategy.
+    // All from reservation table, grouped by status.
     // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.ReservationStatusRow> getFoodReservationStatusReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
-        // Active/pending food reservations
-        String pendingSql =
-                "SELECT 'Pending' AS status, COUNT(*) AS cnt " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                        "AND (status_of_order IS NULL OR UPPER(status_of_order) = 'PENDING' " +
-                        "     OR UPPER(status_of_order) = 'CONFIRMED') " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?";
-
-        // Finalized food reservations from history
-        String finishedSql =
+        String sql =
                 "SELECT " +
                         "  COALESCE(NULLIF(TRIM(status_of_order), ''), 'Pending') AS status, " +
                         "  COUNT(*) AS cnt " +
-                        "FROM history_of_reservation " +
+                        "FROM reservation " +
                         "WHERE UPPER(type_of_reservation) = 'FOOD' " +
                         "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ? " +
                         "GROUP BY COALESCE(NULLIF(TRIM(status_of_order), ''), 'Pending') " +
                         "ORDER BY cnt DESC";
 
         List<SalesReportModel.ReservationStatusRow> list = new ArrayList<>();
-
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(pendingSql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
-            ResultSet rs = ps.executeQuery();
-            if (rs.next() && rs.getInt("cnt") > 0) {
-                list.add(new SalesReportModel.ReservationStatusRow(
-                        rs.getString("status"), rs.getInt("cnt")));
-            }
-        }
-
-        try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(finishedSql)) {
+             PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setDate(1, Date.valueOf(startDate));
             ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
@@ -717,13 +631,12 @@ public class SalesReportDAO {
                         rs.getString("status"), rs.getInt("cnt")));
             }
         }
-
         return list;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 12 — Monthly Trend (last 12 months)
-    // FIX: Food/event reservations from history_of_reservation only.
+    // Food/Event reservations from reservation table (completed only).
     // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.MonthlyTrendRow> getMonthlyTrendReport() throws SQLException {
@@ -738,24 +651,24 @@ public class SalesReportDAO {
                         "GROUP BY DATE_TRUNC('month', order_date) " +
                         "ORDER BY DATE_TRUNC('month', order_date)";
 
-        // Food reservations: history_of_reservation ONLY (completed)
+        // Food reservations from reservation table (completed)
         String foodResSql =
                 "SELECT " +
                         "  TO_CHAR(DATE_TRUNC('month', CAST(SUBSTRING(date, 1, 10) AS DATE)), 'YYYY-MM') AS mo, " +
                         "  COALESCE(SUM(price), 0) AS revenue " +
-                        "FROM history_of_reservation " +
+                        "FROM reservation " +
                         "WHERE UPPER(type_of_reservation) = 'FOOD' " +
                         "AND status_of_order = 'Completed' " +
                         "AND CAST(SUBSTRING(date, 1, 10) AS DATE) >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '11 months' " +
                         "GROUP BY DATE_TRUNC('month', CAST(SUBSTRING(date, 1, 10) AS DATE)) " +
                         "ORDER BY mo";
 
-        // Event reservations: history_of_reservation ONLY (completed)
+        // Event reservations from reservation table (completed)
         String eventResSql =
                 "SELECT " +
                         "  TO_CHAR(DATE_TRUNC('month', CAST(SUBSTRING(date, 1, 10) AS DATE)), 'YYYY-MM') AS mo, " +
                         "  COALESCE(SUM(price), 0) AS revenue " +
-                        "FROM history_of_reservation " +
+                        "FROM reservation " +
                         "WHERE UPPER(type_of_reservation) != 'FOOD' " +
                         "AND status_of_order = 'Completed' " +
                         "AND CAST(SUBSTRING(date, 1, 10) AS DATE) >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '11 months' " +

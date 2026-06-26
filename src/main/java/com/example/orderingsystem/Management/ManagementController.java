@@ -643,12 +643,27 @@ public class ManagementController {
         loadResHistory(null, null, null);
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+// RESERVATION HISTORY — now reads from reservation table only
+// Shows completed and cancelled reservations (they stay in reservation
+// table with status_of_order set, no longer moved to history table).
+// ══════════════════════════════════════════════════════════════════════
+
     private void loadResHistory(String name, String date, String type) {
         resHistRows.clear();
-        StringBuilder sql = new StringBuilder("SELECT * FROM history_of_reservation WHERE 1=1");
-        if (name != null && !name.isEmpty()) sql.append(" AND LOWER(name_of_client) LIKE LOWER(?)");
-        if (date != null && !date.isEmpty()) sql.append(" AND completed_date = ?");
-        if (type != null && !type.isEmpty()) sql.append(" AND LOWER(type_of_reservation) = LOWER(?)");
+
+        // Query reservation table filtering for completed/cancelled records
+        StringBuilder sql = new StringBuilder(
+                "SELECT * FROM reservation " +
+                        "WHERE (status_of_order = 'Completed' OR status_of_order = 'Cancelled')");
+
+        if (name != null && !name.isEmpty())
+            sql.append(" AND LOWER(name_of_client) LIKE LOWER(?)");
+        if (date != null && !date.isEmpty())
+            sql.append(" AND completed_date = ?");
+        if (type != null && !type.isEmpty())
+            sql.append(" AND LOWER(type_of_reservation) = LOWER(?)");
+
         sql.append(" ORDER BY id DESC");
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -657,6 +672,7 @@ public class ManagementController {
             if (name != null && !name.isEmpty()) stmt.setString(idx++, "%" + name + "%");
             if (date != null && !date.isEmpty()) stmt.setString(idx++, date);
             if (type != null && !type.isEmpty()) stmt.setString(idx++, type);
+
             ResultSet rs = stmt.executeQuery();
             while (rs.next()) {
                 ResHistoryRow row = new ResHistoryRow();
