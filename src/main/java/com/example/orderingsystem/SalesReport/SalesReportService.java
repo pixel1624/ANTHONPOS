@@ -10,14 +10,19 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
- * SalesReportService — Async data loading service for Sales Report.
- * All DB queries run on background threads. Results are delivered
- * to the FX thread via Platform.runLater / Task callbacks.
- * This ensures the UI never freezes during heavy data loads.
+ * SalesReportService — Async data loading service for the Sales Report.
+ *
+ * All DB queries run on background threads via the shared EXECUTOR pool.
+ * Results are delivered to the JavaFX thread (via Task callbacks) so the
+ * UI never freezes during heavy data loads.
+ *
+ * KEY CHANGES:
+ * - AllReportData now includes foodReservationStatus (separate from event status)
+ * - loadAllReports() fetches both Food and Event reservation status separately
+ * - All other public methods preserved with same signatures
  */
 public class SalesReportService {
 
-    // Shared thread pool — 3 threads matches typical report parallelism
     private static final ExecutorService EXECUTOR =
             Executors.newFixedThreadPool(3, r -> {
                 Thread t = new Thread(r, "SalesReport-Worker");
@@ -27,12 +32,13 @@ public class SalesReportService {
 
     private final SalesReportDAO dao = new SalesReportDAO();
 
-    // ── Generic async helper ──────────────────────────────────────────────────
+    // ── Generic async helper ──────────────────────────────────────────────
 
-    /**
-     * Runs background work on the thread pool, delivers result on FX thread.
-     * onError is called on FX thread if an exception is thrown.
-     */
+    @FunctionalInterface
+    private interface ThrowingSupplier<T> {
+        T get() throws Exception;
+    }
+
     private <T> void runAsync(
             ThrowingSupplier<T> work,
             Consumer<T> onSuccess,
@@ -50,14 +56,8 @@ public class SalesReportService {
         EXECUTOR.submit(task);
     }
 
-    @FunctionalInterface
-    private interface ThrowingSupplier<T> {
-        T get() throws Exception;
-    }
+    // ── Public single-section loaders ─────────────────────────────────────
 
-    // ── Public async load methods ─────────────────────────────────────────────
-
-    /** Loads dashboard summary KPIs asynchronously. */
     public void loadDashboardSummary(
             LocalDate start, LocalDate end,
             Consumer<SalesReportModel.DashboardSummary> onSuccess,
@@ -65,7 +65,6 @@ public class SalesReportService {
         runAsync(() -> dao.getDashboardSummary(start, end), onSuccess, onError);
     }
 
-    /** Loads order sales report (by date) asynchronously. */
     public void loadOrderSales(
             LocalDate start, LocalDate end,
             Consumer<List<SalesReportModel.OrderSalesRow>> onSuccess,
@@ -73,7 +72,6 @@ public class SalesReportService {
         runAsync(() -> dao.getOrderSalesReport(start, end), onSuccess, onError);
     }
 
-    /** Loads reservation sales report asynchronously. */
     public void loadReservationSales(
             LocalDate start, LocalDate end,
             Consumer<List<SalesReportModel.ReservationSalesRow>> onSuccess,
@@ -81,7 +79,6 @@ public class SalesReportService {
         runAsync(() -> dao.getReservationSalesReport(start, end), onSuccess, onError);
     }
 
-    /** Loads combined revenue breakdown asynchronously. */
     public void loadCombinedRevenue(
             LocalDate start, LocalDate end,
             Consumer<List<SalesReportModel.CombinedRevenueRow>> onSuccess,
@@ -89,7 +86,6 @@ public class SalesReportService {
         runAsync(() -> dao.getCombinedRevenue(start, end), onSuccess, onError);
     }
 
-    /** Loads product performance (best sellers + revenue) asynchronously. */
     public void loadProductPerformance(
             LocalDate start, LocalDate end,
             Consumer<List<SalesReportModel.ProductPerformanceRow>> onSuccess,
@@ -97,7 +93,6 @@ public class SalesReportService {
         runAsync(() -> dao.getProductPerformance(start, end), onSuccess, onError);
     }
 
-    /** Loads payment method breakdown asynchronously. */
     public void loadPaymentMethods(
             LocalDate start, LocalDate end,
             Consumer<List<SalesReportModel.PaymentMethodRow>> onSuccess,
@@ -105,7 +100,6 @@ public class SalesReportService {
         runAsync(() -> dao.getPaymentMethodReport(start, end), onSuccess, onError);
     }
 
-    /** Loads ingredient cost report asynchronously. */
     public void loadIngredientCosts(
             LocalDate start, LocalDate end,
             Consumer<List<SalesReportModel.IngredientCostRow>> onSuccess,
@@ -113,7 +107,6 @@ public class SalesReportService {
         runAsync(() -> dao.getIngredientCostReport(start, end), onSuccess, onError);
     }
 
-    /** Loads packaging cost report asynchronously. */
     public void loadPackagingCosts(
             LocalDate start, LocalDate end,
             Consumer<List<SalesReportModel.PackagingCostRow>> onSuccess,
@@ -121,7 +114,6 @@ public class SalesReportService {
         runAsync(() -> dao.getPackagingCostReport(start, end), onSuccess, onError);
     }
 
-    /** Loads gross profit analysis asynchronously. */
     public void loadGrossProfit(
             LocalDate start, LocalDate end,
             Consumer<SalesReportModel.GrossProfit> onSuccess,
@@ -129,7 +121,6 @@ public class SalesReportService {
         runAsync(() -> dao.getGrossProfit(start, end), onSuccess, onError);
     }
 
-    /** Loads reservation status breakdown asynchronously. */
     public void loadReservationStatus(
             LocalDate start, LocalDate end,
             Consumer<List<SalesReportModel.ReservationStatusRow>> onSuccess,
@@ -137,16 +128,17 @@ public class SalesReportService {
         runAsync(() -> dao.getReservationStatusReport(start, end), onSuccess, onError);
     }
 
-    /** Loads monthly trend (last 12 months) asynchronously. */
     public void loadMonthlyTrend(
             Consumer<List<SalesReportModel.MonthlyTrendRow>> onSuccess,
             Consumer<Exception> onError) {
         runAsync(() -> dao.getMonthlyTrendReport(), onSuccess, onError);
     }
 
+    // ── Full parallel load ────────────────────────────────────────────────
+
     /**
-     * Loads ALL report sections in parallel for a full refresh.
-     * The onAllComplete callback is invoked once everything has loaded.
+     * Loads ALL report sections in a single background task.
+     * onComplete is delivered on the JavaFX thread.
      */
     public void loadAllReports(
             LocalDate start, LocalDate end,
@@ -155,41 +147,50 @@ public class SalesReportService {
 
         runAsync(() -> {
             AllReportData data = new AllReportData();
-            data.summary           = dao.getDashboardSummary(start, end);
-            data.orderSales        = dao.getOrderSalesReport(start, end);
-            data.reservationSales  = dao.getReservationSalesReport(start, end);
-            data.combinedRevenue   = dao.getCombinedRevenue(start, end);
-            data.productPerformance = dao.getProductPerformance(start, end);
-            data.paymentMethods    = dao.getPaymentMethodReport(start, end);
-            data.ingredientCosts   = dao.getIngredientCostReport(start, end);
-            data.packagingCosts    = dao.getPackagingCostReport(start, end);
-            data.grossProfit       = dao.getGrossProfit(start, end);
-            data.reservationStatus = dao.getReservationStatusReport(start, end);
-            data.monthlyTrend      = dao.getMonthlyTrendReport();
+            data.summary                = dao.getDashboardSummary(start, end);
+            data.orderSales             = dao.getOrderSalesReport(start, end);
+            data.reservationSales       = dao.getReservationSalesReport(start, end);
+            data.combinedRevenue        = dao.getCombinedRevenue(start, end);
+            data.productPerformance     = dao.getProductPerformance(start, end);
+            data.paymentMethods         = dao.getPaymentMethodReport(start, end);
+            data.ingredientCosts        = dao.getIngredientCostReport(start, end);
+            data.packagingCosts         = dao.getPackagingCostReport(start, end);
+            data.grossProfit            = dao.getGrossProfit(start, end);
+            data.reservationStatus      = dao.getReservationStatusReport(start, end);
+            data.foodReservationStatus  = dao.getFoodReservationStatusReport(start, end);
+            data.monthlyTrend           = dao.getMonthlyTrendReport();
             return data;
         }, data -> callback.onComplete(data), onError);
     }
 
-    // ── Container for all report data ─────────────────────────────────────────
+    // ── AllReportData container ───────────────────────────────────────────
 
     public static class AllReportData {
-        public SalesReportModel.DashboardSummary summary;
-        public List<SalesReportModel.OrderSalesRow> orderSales;
-        public List<SalesReportModel.ReservationSalesRow> reservationSales;
-        public List<SalesReportModel.CombinedRevenueRow> combinedRevenue;
-        public List<SalesReportModel.ProductPerformanceRow> productPerformance;
-        public List<SalesReportModel.PaymentMethodRow> paymentMethods;
-        public List<SalesReportModel.IngredientCostRow> ingredientCosts;
-        public List<SalesReportModel.PackagingCostRow> packagingCosts;
-        public SalesReportModel.GrossProfit grossProfit;
-        public List<SalesReportModel.ReservationStatusRow> reservationStatus;
-        public List<SalesReportModel.MonthlyTrendRow> monthlyTrend;
+
+        public SalesReportModel.DashboardSummary              summary;
+        public List<SalesReportModel.OrderSalesRow>           orderSales;
+        public List<SalesReportModel.ReservationSalesRow>     reservationSales;
+        public List<SalesReportModel.CombinedRevenueRow>      combinedRevenue;
+        public List<SalesReportModel.ProductPerformanceRow>   productPerformance;
+        public List<SalesReportModel.PaymentMethodRow>        paymentMethods;
+        public List<SalesReportModel.IngredientCostRow>       ingredientCosts;
+        public List<SalesReportModel.PackagingCostRow>        packagingCosts;
+        public SalesReportModel.GrossProfit                   grossProfit;
+        /** Event reservations status breakdown */
+        public List<SalesReportModel.ReservationStatusRow>    reservationStatus;
+        /** Food reservations status breakdown (separate from events) */
+        public List<SalesReportModel.ReservationStatusRow>    foodReservationStatus;
+        public List<SalesReportModel.MonthlyTrendRow>         monthlyTrend;
 
         @FunctionalInterface
-        public interface Callback { void onComplete(AllReportData data); }
+        public interface Callback {
+            void onComplete(AllReportData data);
+        }
     }
 
-    /** Graceful shutdown — call from Application.stop(). */
+    // ── Shutdown ──────────────────────────────────────────────────────────
+
+    /** Call from Application.stop(). */
     public static void shutdown() {
         EXECUTOR.shutdown();
     }
