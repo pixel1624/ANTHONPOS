@@ -30,7 +30,7 @@ public class HelloApplication extends Application {
 
         FXMLLoader fxmlLoader = new FXMLLoader(loginUrl);
         Scene scene = new Scene(fxmlLoader.load(), 600, 640);
-        stage.setTitle("POS System — Login");
+        stage.setTitle("ZNK POS");
         stage.setScene(scene);
         stage.setResizable(false);
         stage.show();
