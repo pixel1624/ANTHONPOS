@@ -5,7 +5,7 @@
 <?import javafx.scene.layout.*?>
 
 <VBox spacing="0"
-      prefWidth="520" prefHeight="560"
+      prefWidth="520" prefHeight="600"
       style="-fx-background-color: white;"
       xmlns="http://javafx.com/javafx/17.0.12"
       xmlns:fx="http://javafx.com/fxml/1"
@@ -30,6 +30,15 @@
                    style="-fx-background-radius: 8; -fx-border-color: #d1d5db; -fx-border-radius: 8; -fx-padding: 6 10; -fx-font-size: 13px;"
                    HBox.hgrow="ALWAYS" />
     </HBox>
+
+    <!-- Category filter strip -->
+    <ScrollPane hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" fitToHeight="true"
+                style="-fx-background: #f9fafb; -fx-background-color: #f9fafb;
+                       -fx-border-color: #e5e7eb; -fx-border-width: 0 0 1 0;">
+        <HBox fx:id="categoryFilterBox" spacing="6"
+              style="-fx-padding: 8 16; -fx-background-color: #f9fafb;"
+              alignment="CENTER_LEFT" />
+    </ScrollPane>
 
     <!-- Packaging list table -->
     <TableView fx:id="packagingTable"
