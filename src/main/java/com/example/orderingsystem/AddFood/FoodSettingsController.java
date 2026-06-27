@@ -128,16 +128,18 @@ public class FoodSettingsController {
     private void loadRecipe() {
         recipeList.clear();
 
+        // Pull inventory price + price_quantity so we can auto-calculate ingredient cost
         String sql =
                 "SELECT fi.id AS fi_id, " +
                 "       fi.food_id, " +
                 "       fi.quantity AS fi_quantity, " +
-                "       fi.price AS fi_price, " +
                 "       mi.id AS mi_id, " +
                 "       mi.inventory_id, " +
                 "       mi.quantity_required, " +
                 "       COALESCE(inv.ingredient_name, fi.name) AS resolved_name, " +
-                "       COALESCE(inv.unit, '') AS inventory_unit " +
+                "       COALESCE(inv.unit, '') AS inventory_unit, " +
+                "       COALESCE(inv.price, 0) AS inv_price, " +
+                "       COALESCE(inv.price_quantity, 1) AS inv_price_qty " +
                 "FROM food_ingredients fi " +
                 "LEFT JOIN menu_ingredients mi ON mi.food_id = fi.food_id " +
                 "    AND LOWER(mi.menu_item_name) = LOWER(fi.name) " +
@@ -154,9 +156,11 @@ public class FoodSettingsController {
                 int    miId          = rs.getInt("mi_id");
                 int    inventoryId   = rs.getInt("inventory_id");
                 String rawQty        = rs.getString("fi_quantity");
-                double fiPrice       = rs.getDouble("fi_price");
                 String resolvedName  = rs.getString("resolved_name");
                 String inventoryUnit = rs.getString("inventory_unit");
+                double invPrice      = rs.getDouble("inv_price");
+                double invPriceQty   = rs.getDouble("inv_price_qty");
+                if (invPriceQty <= 0) invPriceQty = 1.0;
 
                 String qtyNum = rawQty == null ? "" : rawQty;
                 String unit   = inventoryUnit;
@@ -171,6 +175,13 @@ public class FoodSettingsController {
                     }
                 }
 
+                // Auto-calculate cost: (invPrice / invPriceQty) * recipeQty
+                double computedPrice = 0.0;
+                try {
+                    double recipeQty = Double.parseDouble(qtyNum);
+                    computedPrice = (invPrice / invPriceQty) * recipeQty;
+                } catch (NumberFormatException ignored) {}
+
                 if (inventoryId > 0 && resolvedName != null) {
                     syncFoodIngredientName(fiId, resolvedName);
                 }
@@ -180,7 +191,7 @@ public class FoodSettingsController {
                         resolvedName != null ? resolvedName : (rawQty != null ? rawQty : ""),
                         qtyNum,
                         unit != null ? unit : "",
-                        fiPrice,
+                        computedPrice,
                         miId,
                         inventoryId
                 ));
@@ -221,7 +232,15 @@ public class FoodSettingsController {
         if (unit != null && !unit.isBlank()) editUnitCombo.setValue(unit);
         else editUnitCombo.setValue(null);
 
-        editPriceField.setText(DF.format(row.getPrice()));
+        // Price is auto-computed from inventory — show it read-only if the field exists
+        if (editPriceField != null) {
+            editPriceField.setText(DF.format(row.getPrice()));
+            editPriceField.setEditable(false);
+            editPriceField.setStyle(
+                    "-fx-font-size: 13px; -fx-background-radius: 7; " +
+                    "-fx-border-color: #d1d5db; -fx-border-radius: 7; -fx-padding: 6 10; " +
+                    "-fx-background-color: #f3f4f6; -fx-text-fill: #6b7280;");
+        }
         editPanel.setVisible(true);
     }
 
@@ -235,24 +254,21 @@ public class FoodSettingsController {
         recipeTable.getSelectionModel().clearSelection();
     }
 
-    // ── CHANGE 1: handleSaveEdit — accept any compatible unit, convert to base ─
+    // ── handleSaveEdit — price is auto-computed from inventory ratio ──────────
 
     @FXML
     private void handleSaveEdit() {
         if (editingRow == null) return;
 
-        String newQty   = editQtyField.getText().trim();
-        String newUnit  = editUnitCombo.getValue() != null
+        String newQty  = editQtyField.getText().trim();
+        String newUnit = editUnitCombo.getValue() != null
                 ? editUnitCombo.getValue().trim() : "";
-        String newPrice = editPriceField.getText().trim();
 
         if (newQty.isEmpty()) { showError("Quantity cannot be empty."); return; }
 
-        double qty, price;
-        try { qty   = Double.parseDouble(newQty); }
+        double qty;
+        try { qty = Double.parseDouble(newQty); }
         catch (NumberFormatException ex) { showError("Quantity must be a valid number."); return; }
-        try { price = Double.parseDouble(newPrice); }
-        catch (NumberFormatException ex) { showError("Cost must be a valid number."); return; }
 
         // Convert to inventory base unit before writing to menu_ingredients
         double qtyInBase = qty;
@@ -275,8 +291,9 @@ public class FoodSettingsController {
         }
 
         // food_ingredients stores the display value + chosen unit (human-readable recipe)
+        // Price stored as 0.0 — it is derived live from inventory on load (no manual entry needed)
         String qtyForStorage = qty + (newUnit.isBlank() ? "" : " " + newUnit);
-        IngredientDAO.updateIngredient(editingRow.getId(), editingRow.getName(), qtyForStorage, price);
+        IngredientDAO.updateIngredient(editingRow.getId(), editingRow.getName(), qtyForStorage, 0.0);
 
         // menu_ingredients stores BASE unit quantity (used for stock deduction)
         if (editingRow.getMiId() > 0) {
@@ -508,17 +525,36 @@ public class FoodSettingsController {
         qtyField.textProperty().addListener((obs, o, n)   -> updateHint.run());
 
         final int[] selectedInvId = {-1};
+        // Holds price/priceQty of the selected inventory ingredient for live cost preview
+        final double[] selectedPriceRatio = {0.0, 1.0};
 
-        Label priceLbl = new Label("Cost Price for This Recipe (₱):");
-        priceLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
-        TextField priceField = new TextField();
-        priceField.setPromptText("e.g. 25.00");
-        priceField.setPrefHeight(36);
-        priceField.setStyle(
-                "-fx-font-size: 13px; -fx-background-radius: 8;" +
-                "-fx-border-color: #e5e7eb; -fx-border-radius: 8; -fx-padding: 6 12;");
+        // Auto-computed cost preview (read-only) — updates as user types qty
+        Label costPreviewLbl = new Label("Estimated cost:");
+        costPreviewLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
+        Label costPreviewValue = new Label("Select an ingredient first");
+        costPreviewValue.setStyle("-fx-font-size: 13px; -fx-text-fill: #1976d2; -fx-font-weight: bold;");
 
-        // When an ingredient is selected, pre-fill unit with the inventory base unit
+        Runnable updateCostPreview = () -> {
+            try {
+                double qty         = Double.parseDouble(qtyField.getText().trim());
+                String unitText    = unitCombo.getValue() != null ? unitCombo.getValue() : "";
+                String ibu         = inventoryBaseUnit[0];
+                double qtyInBase   = (ibu.isBlank() || unitText.isBlank())
+                        ? qty : UnitConverter.toInventoryBase(qty, unitText, ibu);
+                double invPrice    = selectedPriceRatio[0];
+                double invPriceQty = selectedPriceRatio[1] <= 0 ? 1.0 : selectedPriceRatio[1];
+                double cost        = (invPrice / invPriceQty) * qtyInBase;
+                costPreviewValue.setText(String.format("₱%.2f  (₱%.4f per %s × %.4g %s)",
+                        cost, invPrice / invPriceQty,
+                        ibu.isBlank() ? unitText : ibu,
+                        qtyInBase,
+                        ibu.isBlank() ? unitText : ibu));
+            } catch (NumberFormatException e) {
+                costPreviewValue.setText("Enter a quantity above to preview cost");
+            }
+        };
+
+        // When an ingredient is selected, pre-fill unit and load its price ratio
         listView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
                 selectedInvId[0] = newVal.getId();
@@ -528,13 +564,22 @@ public class FoodSettingsController {
                         "-fx-font-size: 12px; -fx-text-fill: #16a34a; -fx-font-weight: bold;");
                 String invUnit = newVal.getUnit() != null ? newVal.getUnit() : "";
                 inventoryBaseUnit[0] = invUnit;
-                // Pre-select the inventory base unit; user can change to e.g. kg
                 unitCombo.setValue(invUnit);
-                if (priceField.getText().isBlank())
-                    priceField.setText(DF.format(newVal.getPrice()));
+                // Fetch authoritative price ratio from inventory
+                selectedPriceRatio[0] = newVal.getPrice();
+                selectedPriceRatio[1] = newVal.getPriceQuantity();
+                double pq = selectedPriceRatio[1] <= 0 ? 1.0 : selectedPriceRatio[1];
+                costPreviewValue.setText(String.format(
+                        "₱%.4f per %s  (₱%.2f per %.4g %s)",
+                        newVal.getPrice() / pq, invUnit,
+                        newVal.getPrice(), pq, invUnit));
                 updateHint.run();
+                updateCostPreview.run();
             }
         });
+
+        qtyField.textProperty().addListener((obs, o, n) -> updateCostPreview.run());
+        unitCombo.valueProperty().addListener((obs, o, n) -> updateCostPreview.run());
 
         Label errorLabel = new Label("");
         errorLabel.setStyle(
@@ -563,22 +608,16 @@ public class FoodSettingsController {
                 errorLabel.setText("Please select an ingredient from the list.");
                 return;
             }
-            String qtyText   = qtyField.getText().trim();
-            String unitText  = unitCombo.getValue() != null ? unitCombo.getValue().trim() : "";
-            String priceText = priceField.getText().trim();
+            String qtyText  = qtyField.getText().trim();
+            String unitText = unitCombo.getValue() != null ? unitCombo.getValue().trim() : "";
 
-            if (qtyText.isEmpty())   { errorLabel.setText("Please enter the quantity used."); return; }
-            if (priceText.isEmpty()) { errorLabel.setText("Please enter the cost price.");    return; }
-            if (unitText.isEmpty())  { errorLabel.setText("Please select a unit.");           return; }
+            if (qtyText.isEmpty())  { errorLabel.setText("Please enter the quantity used."); return; }
+            if (unitText.isEmpty()) { errorLabel.setText("Please select a unit.");           return; }
 
-            double qty, price;
-            try { qty   = Double.parseDouble(qtyText); }
+            double qty;
+            try { qty = Double.parseDouble(qtyText); }
             catch (NumberFormatException ex) {
                 errorLabel.setText("Quantity must be a valid number."); return;
-            }
-            try { price = Double.parseDouble(priceText); }
-            catch (NumberFormatException ex) {
-                errorLabel.setText("Price must be a valid number."); return;
             }
 
             // Validate unit is compatible with inventory base unit
@@ -596,9 +635,10 @@ public class FoodSettingsController {
             }
 
             // food_ingredients: display value + chosen unit (human-readable in recipe table)
+            // Price is no longer stored here; it is derived live from inventory on load.
             String qtyForStorage = qty + (unitText.isBlank() ? "" : " " + unitText);
             IngredientDAO.addIngredient(
-                    currentFood.getId(), selected.getName(), qtyForStorage, price);
+                    currentFood.getId(), selected.getName(), qtyForStorage, 0.0);
 
             // menu_ingredients: BASE unit quantity for accurate stock deduction
             double qtyInBase = ibu.isBlank()
@@ -612,8 +652,7 @@ public class FoodSettingsController {
         };
 
         addBtn.setOnAction(e -> doAdd.run());
-        qtyField.setOnKeyPressed(e   -> { if (e.getCode() == KeyCode.ENTER) doAdd.run(); });
-        priceField.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ENTER) doAdd.run(); });
+        qtyField.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ENTER) doAdd.run(); });
 
         HBox btnRow = new HBox(10, addBtn, cancelBtn);
         btnRow.setAlignment(Pos.CENTER_RIGHT);
@@ -631,7 +670,7 @@ public class FoodSettingsController {
                 qtyLbl, qtyField,
                 unitLbl, unitCombo,
                 unitHintLbl,
-                priceLbl, priceField,
+                costPreviewLbl, costPreviewValue,
                 errorLabel,
                 btnRow
         );

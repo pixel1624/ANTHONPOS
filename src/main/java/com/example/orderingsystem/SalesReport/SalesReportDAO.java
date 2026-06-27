@@ -501,7 +501,7 @@ public class SalesReportDAO {
                         "  i.ingredient_name, " +
                         "  COALESCE(SUM(mi.quantity_required * od.quantity), 0) AS used_qty, " +
                         "  i.unit, " +
-                        "  COALESCE(SUM(mi.quantity_required * od.quantity * i.price), 0) AS total_cost " +
+                        "  COALESCE(SUM((i.price / NULLIF(i.price_quantity, 0)) * mi.quantity_required * od.quantity), 0) AS total_cost " +
                         "FROM order_details od " +
                         "INNER JOIN orders o ON od.order_id = o.id " +
                         "INNER JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
@@ -619,7 +619,7 @@ public class SalesReportDAO {
         gp.setRevenue(orderRev + foodResRev + eventResRev);
 
         String ingCostSql =
-                "SELECT COALESCE(SUM(mi.quantity_required * od.quantity * i.price), 0) " +
+                "SELECT COALESCE(SUM((i.price / NULLIF(i.price_quantity, 0)) * mi.quantity_required * od.quantity), 0) " +
                         "FROM order_details od " +
                         "INNER JOIN orders o ON od.order_id = o.id " +
                         "INNER JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
@@ -801,7 +801,7 @@ public class SalesReportDAO {
 
     public double getTotalIngredientCost(LocalDate startDate, LocalDate endDate) throws SQLException {
         String sql =
-                "SELECT COALESCE(SUM(mi.quantity_required * od.quantity * i.price), 0) " +
+                "SELECT COALESCE(SUM((i.price / NULLIF(i.price_quantity, 0)) * mi.quantity_required * od.quantity), 0) " +
                         "FROM order_details od " +
                         "INNER JOIN orders o ON od.order_id = o.id " +
                         "INNER JOIN menu_ingredients mi ON mi.food_id = od.food_id " +

@@ -13,6 +13,7 @@ public class InventoryDAO {
     public List<Ingredient> getAllIngredients() throws SQLException {
         List<Ingredient> list = new ArrayList<>();
         String sql = "SELECT i.id, i.ingredient_name, i.quantity, i.unit, i.price, " +
+                "       COALESCE(i.price_quantity, 1) AS price_quantity, " +
                 "       i.low_stock_threshold, COALESCE(c.name, '') AS category " +
                 "FROM inventory i " +
                 "LEFT JOIN ingredient_categories c ON c.id = i.category_id " +
@@ -27,6 +28,7 @@ public class InventoryDAO {
                         rs.getDouble("quantity"),
                         rs.getString("unit"),
                         rs.getDouble("price"),
+                        rs.getDouble("price_quantity"),
                         rs.getDouble("low_stock_threshold"),
                         rs.getString("category")
                 ));
@@ -39,17 +41,18 @@ public class InventoryDAO {
 
     public void addIngredient(Ingredient i, Integer categoryId) throws SQLException {
         String sql = "INSERT INTO inventory " +
-                "(ingredient_name, quantity, unit, price, low_stock_threshold, category_id) " +
-                "VALUES (?, ?, ?, ?, ?, ?)";
+                "(ingredient_name, quantity, unit, price, price_quantity, low_stock_threshold, category_id) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn      = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, i.getName());
             ps.setDouble(2, i.getQuantity());
             ps.setString(3, i.getUnit());
             ps.setDouble(4, i.getPrice());
-            ps.setDouble(5, i.getLowStockThreshold());
-            if (categoryId != null) ps.setInt(6, categoryId);
-            else                    ps.setNull(6, Types.INTEGER);
+            ps.setDouble(5, i.getPriceQuantity());
+            ps.setDouble(6, i.getLowStockThreshold());
+            if (categoryId != null) ps.setInt(7, categoryId);
+            else                    ps.setNull(7, Types.INTEGER);
             ps.executeUpdate();
         }
     }
@@ -71,17 +74,18 @@ public class InventoryDAO {
 
         // 2. Update inventory
         String sql = "UPDATE inventory SET ingredient_name=?, quantity=?, unit=?, " +
-                "price=?, low_stock_threshold=?, category_id=? WHERE id=?";
+                "price=?, price_quantity=?, low_stock_threshold=?, category_id=? WHERE id=?";
         try (Connection conn      = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, i.getName());
             ps.setDouble(2, i.getQuantity());
             ps.setString(3, i.getUnit());
             ps.setDouble(4, i.getPrice());
-            ps.setDouble(5, i.getLowStockThreshold());
-            if (categoryId != null) ps.setInt(6, categoryId);
-            else                    ps.setNull(6, Types.INTEGER);
-            ps.setInt(7, i.getId());
+            ps.setDouble(5, i.getPriceQuantity());
+            ps.setDouble(6, i.getLowStockThreshold());
+            if (categoryId != null) ps.setInt(7, categoryId);
+            else                    ps.setNull(7, Types.INTEGER);
+            ps.setInt(8, i.getId());
             ps.executeUpdate();
         }
 
@@ -113,6 +117,25 @@ public class InventoryDAO {
     }
 
     /**
+     * Fetches price and price_quantity for a given inventory id.
+     * Returns [price, priceQuantity] — defaults to [0.0, 1.0] on error.
+     */
+    public double[] getPriceRatio(int inventoryId) {
+        String sql = "SELECT price, COALESCE(price_quantity, 1) AS price_quantity FROM inventory WHERE id = ?";
+        try (Connection conn      = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, inventoryId);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                return new double[]{ rs.getDouble("price"), rs.getDouble("price_quantity") };
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return new double[]{ 0.0, 1.0 };
+    }
+
+    /**
      * When an inventory ingredient is renamed, this propagates the new name to:
      * - food_ingredients.name (recipe costing display)
      * - menu_ingredients.menu_item_name (deduction tracking)
@@ -120,46 +143,23 @@ public class InventoryDAO {
      * Both are matched by inventory_id (via menu_ingredients) for reliability.
      */
     private void propagateInventoryRename(int inventoryId, String newName) {
-        // Update menu_ingredients.menu_item_name
         String updateMi = "UPDATE menu_ingredients SET menu_item_name = ? WHERE inventory_id = ?";
 
-        // Update food_ingredients.name by joining through menu_ingredients
-        // (food_ingredients rows that are linked to this inventory item)
-        String updateFi =
-                "UPDATE food_ingredients fi " +
-                        "SET fi.name = ? " +
-                        "WHERE fi.food_id IN (SELECT mi.food_id FROM menu_ingredients mi WHERE mi.inventory_id = ?) " +
-                        "AND LOWER(fi.name) = LOWER((SELECT ingredient_name FROM inventory WHERE id = ?))";
-
-        // Simpler alternative that works without subquery in UPDATE (MySQL/MariaDB compatible):
-        // First get affected food_ids, then update food_ingredients
-        String getFoodIds = "SELECT food_id FROM menu_ingredients WHERE inventory_id = ?";
-        String updateFiSimple = "UPDATE food_ingredients SET name = ? WHERE food_id = ? AND LOWER(name) = LOWER(?)";
+        String updateFiByInventory =
+                "UPDATE food_ingredients SET name = ? " +
+                        "WHERE food_id IN (SELECT food_id FROM menu_ingredients WHERE inventory_id = ?)";
 
         try (Connection conn = DatabaseConnection.getConnection()) {
-            // 1. Update menu_ingredients
             try (PreparedStatement ps = conn.prepareStatement(updateMi)) {
                 ps.setString(1, newName);
                 ps.setInt(2, inventoryId);
                 ps.executeUpdate();
             }
-
-            // 2. Get old name from inventory (still the old value in this same transaction window)
-            // We get affected food_ids, then update food_ingredients by food_id + old name
-            // Since inventory is already updated by now, we pass newName as the key...
-            // Instead, collect food_ids and update food_ingredients where any name matches old entry
-            // Best approach: update all food_ingredients rows linked via menu_ingredients to this inventory_id
-            String updateFiByInventory =
-                    "UPDATE food_ingredients SET name = ? " +
-                            "WHERE food_id IN (SELECT food_id FROM menu_ingredients WHERE inventory_id = ?)";
-            // This updates ALL food_ingredients rows for foods that use this inventory item.
-            // This is correct because each food_id+inventory_id pair maps to exactly one recipe row.
             try (PreparedStatement ps = conn.prepareStatement(updateFiByInventory)) {
                 ps.setString(1, newName);
                 ps.setInt(2, inventoryId);
                 ps.executeUpdate();
             }
-
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -181,6 +181,7 @@ public class InventoryDAO {
     public List<Ingredient> getLowStockIngredients() throws SQLException {
         List<Ingredient> list = new ArrayList<>();
         String sql = "SELECT i.id, i.ingredient_name, i.quantity, i.unit, i.price, " +
+                "       COALESCE(i.price_quantity, 1) AS price_quantity, " +
                 "       i.low_stock_threshold, COALESCE(c.name, '') AS category " +
                 "FROM inventory i " +
                 "LEFT JOIN ingredient_categories c ON c.id = i.category_id " +
@@ -193,7 +194,8 @@ public class InventoryDAO {
                 list.add(new Ingredient(
                         rs.getInt("id"), rs.getString("ingredient_name"),
                         rs.getDouble("quantity"), rs.getString("unit"),
-                        rs.getDouble("price"), rs.getDouble("low_stock_threshold"),
+                        rs.getDouble("price"), rs.getDouble("price_quantity"),
+                        rs.getDouble("low_stock_threshold"),
                         rs.getString("category")
                 ));
             }
@@ -227,11 +229,8 @@ public class InventoryDAO {
 
     /**
      * Deducts stock using inventory_id directly (not name matching).
-     * This is the correct and reliable approach — name changes don't break deduction.
-     * Matches on food_id via menu_ingredients using food name.
      */
     public void deductStockForMenuItem(String menuItemName, int quantitySold) throws SQLException {
-        // Look up by menu_item_name in menu_ingredients, then deduct from inventory by inventory_id
         String lookupSql = "SELECT mi.inventory_id, mi.quantity_required " +
                 "FROM menu_ingredients mi " +
                 "WHERE LOWER(mi.menu_item_name) = LOWER(?)";

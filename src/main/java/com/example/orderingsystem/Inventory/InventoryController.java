@@ -885,24 +885,46 @@ public class InventoryController implements MainController.Refreshable {
         Dialog<IngredientResult> dialog = new Dialog<>();
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
-        TextField        tfName      = new TextField();
-        TextField        tfQuantity  = new TextField();
+        TextField        tfName         = new TextField();
+        TextField        tfQuantity     = new TextField();
         // BASE UNITS ONLY — kg and L are display aliases, never stored in DB
         // Full unit list — non-base units are auto-converted to g/ml on save
-        ComboBox<String> cbUnit      = new ComboBox<>(FXCollections.observableArrayList(
+        ComboBox<String> cbUnit         = new ComboBox<>(FXCollections.observableArrayList(
                 "g", "kg", "ml", "L", "tsp", "tbsp", "cup",
                 "pcs", "slice", "pack", "sachet", "bottle", "can", "bunch", "loaf", "sheet",
                 "oz", "lb"));
-        TextField        tfPrice     = new TextField();
-        TextField        tfThreshold = new TextField();
-        ComboBox<String> cbCategory  = buildCategoryCombo(CategoryDAO.Type.INGREDIENT);
+        TextField        tfPrice        = new TextField();
+        TextField        tfPriceQty     = new TextField(); // "per X" denominator
+        TextField        tfThreshold    = new TextField();
+        ComboBox<String> cbCategory     = buildCategoryCombo(CategoryDAO.Type.INGREDIENT);
         cbUnit.setPromptText("Select unit");
+        tfPriceQty.setPromptText("e.g. 500");
 
         // Hint label
         Label lblUnitHint = new Label("Non-base units (kg, oz, tsp…) are auto-converted to g/ml on save.");
         lblUnitHint.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 10px;");
 
-        // Live preview
+        // Price ratio hint — shows e.g. "= ₱0.30 per g"
+        Label lblPriceHint = new Label();
+        lblPriceHint.setStyle("-fx-text-fill: #1976d2; -fx-font-size: 10px; -fx-font-style: italic;");
+        Runnable updatePriceHint = () -> {
+            try {
+                double price    = Double.parseDouble(tfPrice.getText().trim());
+                double priceQty = Double.parseDouble(tfPriceQty.getText().trim());
+                String unit     = cbUnit.getValue() != null ? cbUnit.getValue() : "";
+                if (priceQty <= 0) { lblPriceHint.setText(""); return; }
+                // Resolve base unit for the hint label
+                String baseUnit = switch (unit.toLowerCase()) {
+                    case "kg","g","oz","lb","tsp","tbsp","cup" -> "g";
+                    case "l","ml" -> "ml";
+                    default -> unit;
+                };
+                double perBase  = price / UnitConverter.toInventoryBase(priceQty, unit, baseUnit);
+                lblPriceHint.setText(String.format("= ₱%.4f per %s", perBase, baseUnit));
+            } catch (NumberFormatException e) { lblPriceHint.setText(""); }
+        };
+
+        // Live quantity preview
         Label lblPreview = new Label();
         lblPreview.setStyle("-fx-text-fill: #1976d2; -fx-font-size: 11px; -fx-font-weight: bold;");
         Runnable updatePreview = () -> {
@@ -910,7 +932,6 @@ public class InventoryController implements MainController.Refreshable {
                 double qty  = Double.parseDouble(tfQuantity.getText().trim());
                 String unit = cbUnit.getValue();
                 if (unit == null) { lblPreview.setText(""); return; }
-                // Determine the physical base for this unit
                 String base = switch (unit.toLowerCase()) {
                     case "kg","g","oz","lb","tsp","tbsp","cup" -> "g";
                     case "l","ml" -> "ml";
@@ -929,7 +950,6 @@ public class InventoryController implements MainController.Refreshable {
 
         if (existing != null) {
             tfName.setText(existing.getName());
-            // Convert any legacy kg/L values to base unit before showing in the form
             String storedUnit      = existing.getUnit();
             double storedQty       = existing.getQuantity();
             double storedThreshold = existing.getLowStockThreshold();
@@ -941,19 +961,38 @@ public class InventoryController implements MainController.Refreshable {
             tfQuantity.setText(UnitConverter.formatNum(storedQty));
             cbUnit.setValue(storedUnit);
             tfPrice.setText(String.valueOf(existing.getPrice()));
+            tfPriceQty.setText(UnitConverter.formatNum(existing.getPriceQuantity()));
             tfThreshold.setText(UnitConverter.formatNum(storedThreshold));
             cbCategory.setValue(existing.getCategory().isBlank() ? null : existing.getCategory());
+        } else {
+            tfPriceQty.setText("1"); // default: price per 1 unit
         }
 
+        // Price ratio row — label + inline fields: [₱ ___] per [___] [unit]
+        Label lblPricePer = new Label("Price (₱):");
+        HBox priceRatioRow = new HBox(6);
+        priceRatioRow.setAlignment(Pos.CENTER_LEFT);
+        tfPrice.setPrefWidth(90);
+        tfPriceQty.setPrefWidth(70);
+        Label lblPer = new Label("per");
+        Label lblUnitEcho = new Label(cbUnit.getValue() != null ? cbUnit.getValue() : "unit");
+        lblUnitEcho.setStyle("-fx-font-weight: bold;");
+        cbUnit.valueProperty().addListener((o, a, b) -> {
+            lblUnitEcho.setText(b != null ? b : "unit");
+            updatePriceHint.run();
+        });
+        priceRatioRow.getChildren().addAll(tfPrice, lblPer, tfPriceQty, lblUnitEcho);
+
         GridPane grid = buildFormGrid();
-        grid.add(new Label("Ingredient Name:"),    0, 0); grid.add(tfName,      1, 0);
-        grid.add(new Label("Category:"),           0, 1); grid.add(cbCategory,  1, 1);
-        grid.add(new Label("Quantity:"),           0, 2); grid.add(tfQuantity,  1, 2);
-        grid.add(new Label("Unit:"),               0, 3); grid.add(cbUnit,      1, 3);
-        grid.add(new Label(""),                    0, 4); grid.add(lblUnitHint, 1, 4);
-        grid.add(new Label(""),                    0, 5); grid.add(lblPreview,  1, 5);
-        grid.add(new Label("Price (₱):"),          0, 6); grid.add(tfPrice,     1, 6);
-        grid.add(new Label("Low Stock Alert At:"), 0, 7); grid.add(tfThreshold, 1, 7);
+        grid.add(new Label("Ingredient Name:"),    0, 0); grid.add(tfName,        1, 0);
+        grid.add(new Label("Category:"),           0, 1); grid.add(cbCategory,    1, 1);
+        grid.add(new Label("Quantity:"),           0, 2); grid.add(tfQuantity,    1, 2);
+        grid.add(new Label("Unit:"),               0, 3); grid.add(cbUnit,        1, 3);
+        grid.add(new Label(""),                    0, 4); grid.add(lblUnitHint,   1, 4);
+        grid.add(new Label(""),                    0, 5); grid.add(lblPreview,    1, 5);
+        grid.add(lblPricePer,                      0, 6); grid.add(priceRatioRow, 1, 6);
+        grid.add(new Label(""),                    0, 7); grid.add(lblPriceHint,  1, 7);
+        grid.add(new Label("Low Stock Alert At:"), 0, 8); grid.add(tfThreshold,  1, 8);
         dialog.getDialogPane().setContent(grid);
 
         Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
@@ -961,19 +1000,20 @@ public class InventoryController implements MainController.Refreshable {
         Runnable validate = () -> okButton.setDisable(
                 tfName.getText().isBlank()     || tfQuantity.getText().isBlank() ||
                 cbUnit.getValue() == null      || tfPrice.getText().isBlank()    ||
-                tfThreshold.getText().isBlank());
+                tfPriceQty.getText().isBlank() || tfThreshold.getText().isBlank());
         tfName.textProperty().addListener((o, a, b)      -> validate.run());
         tfQuantity.textProperty().addListener((o, a, b)  -> { validate.run(); updatePreview.run(); });
         cbUnit.valueProperty().addListener((o, a, b)     -> { validate.run(); updatePreview.run(); });
-        tfPrice.textProperty().addListener((o, a, b)     -> validate.run());
+        tfPrice.textProperty().addListener((o, a, b)     -> { validate.run(); updatePriceHint.run(); });
+        tfPriceQty.textProperty().addListener((o, a, b)  -> { validate.run(); updatePriceHint.run(); });
         tfThreshold.textProperty().addListener((o, a, b) -> validate.run());
         updatePreview.run();
+        updatePriceHint.run();
 
         dialog.setResultConverter(btn -> {
             if (btn != ButtonType.OK) return null;
             try {
                 String selectedUnit = cbUnit.getValue();
-                // Determine physical base for whatever unit the user chose
                 String baseUnit = switch (selectedUnit == null ? "" : selectedUnit.toLowerCase()) {
                     case "kg","g","oz","lb","tsp","tbsp","cup" -> "g";
                     case "l","ml" -> "ml";
@@ -986,17 +1026,21 @@ public class InventoryController implements MainController.Refreshable {
                         Double.parseDouble(tfQuantity.getText().trim()), selectedUnit, baseUnit);
                 double threshold = UnitConverter.toInventoryBase(
                         Double.parseDouble(tfThreshold.getText().trim()), selectedUnit, baseUnit);
-                String unit      = baseUnit; // always stored as base unit in DB
+                // price_quantity is also converted to base unit so the stored ratio is always per base unit
+                double rawPriceQty = Double.parseDouble(tfPriceQty.getText().trim());
+                double priceQtyInBase = UnitConverter.toInventoryBase(rawPriceQty, selectedUnit, baseUnit);
+                String unit      = baseUnit;
                 Ingredient ing = new Ingredient(
                         existing != null ? existing.getId() : 0,
                         tfName.getText().trim(), qty, unit,
                         Double.parseDouble(tfPrice.getText().trim()),
+                        priceQtyInBase,
                         threshold, cbCategory.getValue()
                 );
                 Integer catId = resolveId(CategoryDAO.Type.INGREDIENT, cbCategory.getValue());
                 return new IngredientResult(ing, catId);
             } catch (NumberFormatException e) {
-                showError("Invalid input", "Quantity, Price, and Low Stock values must be numbers.");
+                showError("Invalid input", "Quantity, Price, Price Quantity, and Low Stock values must be numbers.");
                 return null;
             } catch (SQLException e) {
                 showError("DB error", e.getMessage());
