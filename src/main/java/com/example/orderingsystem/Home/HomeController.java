@@ -255,7 +255,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Today's food reservations — uses reservation table only
+    // Today's food reservations
     // ═══════════════════════════════════════════════════════════════
 
     private List<Reservation> getTodayFoodReservations() {
@@ -278,7 +278,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Stats — uses reservation table only
+    // Stats
     // ═══════════════════════════════════════════════════════════════
 
     private void updateStats() {
@@ -289,8 +289,6 @@ public class HomeController {
 
         Thread t = new Thread(() -> {
             String today = LocalDate.now().toString();
-            // Count active reservations (not completed/cancelled, excluding today's food reservations
-            // which are shown in the Orders Monitor)
             String sql =
                     "SELECT COUNT(*) FROM Reservation " +
                             "WHERE (STATUS_OF_ORDER IS NULL OR STATUS_OF_ORDER = '' " +
@@ -506,7 +504,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Food reservation complete / cancel — reservation table only
+    // Food reservation complete / cancel — Orders Monitor
     // ═══════════════════════════════════════════════════════════════
 
     private void markFoodReservationCompleted(Reservation r, Label statusChip,
@@ -579,10 +577,7 @@ public class HomeController {
         s.showAndWait();
     }
 
-    /**
-     * CHANGED: No longer inserts into History_Of_Reservation.
-     * Updates the reservation table directly with status + completed_date.
-     */
+    // ── CHANGED: now deducts inventory and shows low stock alert ─────────────
     private void doCompleteFoodReservation(Reservation r, Label statusChip,
                                            VBox card, Button completeBtn, Button cancelBtn,
                                            boolean settleBalance) {
@@ -596,7 +591,6 @@ public class HomeController {
                         ps.executeUpdate();
                     }
                 }
-                // Update status and completed_date in reservation table only
                 try (PreparedStatement ps = conn.prepareStatement(
                         "UPDATE Reservation SET STATUS_OF_ORDER = 'Completed', " +
                                 "COMPLETED_DATE = ? WHERE ID = ?")) {
@@ -604,6 +598,13 @@ public class HomeController {
                     ps.setInt(2, r.id);
                     ps.executeUpdate();
                 }
+
+                // ── NEW: deduct inventory ingredients ────────────────────────
+                deductInventoryForFoodReservation(r.customOrder);
+
+                // ── NEW: check low stock after deduction ─────────────────────
+                List<String> lowStock = getLowStockAfterReservation(r.customOrder);
+
                 javafx.application.Platform.runLater(() -> {
                     r.status = "Completed";
                     r.completedDate = LocalDate.now().toString();
@@ -615,6 +616,12 @@ public class HomeController {
                     cancelBtn.setDisable(true);
                     updateStats();
                     loadReservationDates();
+                    BackgroundRefreshService.getInstance().forceRefreshInventory();
+
+                    // ── NEW: show low stock alert if any ─────────────────────
+                    if (!lowStock.isEmpty()) {
+                        showLowStockAlert(lowStock);
+                    }
                 });
             } catch (SQLException e) {
                 e.printStackTrace();
@@ -655,6 +662,148 @@ public class HomeController {
         }, "POS-CancelFoodReserve");
         t.setDaemon(true);
         t.start();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // NEW: Inventory deduction for food reservations
+    // Parses customOrder (e.g. "• Sinigang\n• Adobo"), looks up each
+    // food by name in the foods table, then deducts via menu_ingredients
+    // exactly the same way the ordering module does.
+    // ═══════════════════════════════════════════════════════════════
+
+    private void deductInventoryForFoodReservation(String customOrder) {
+        if (customOrder == null || customOrder.isBlank()) return;
+
+        String[] lines = customOrder.split("\\n");
+
+        String findFoodSql =
+                "SELECT id FROM foods WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))";
+        String lookupSql =
+                "SELECT inventory_id, quantity_required " +
+                        "FROM menu_ingredients WHERE food_id = ?";
+        String deductSql =
+                "UPDATE inventory SET quantity = GREATEST(0, quantity - ?) WHERE id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement findFood = conn.prepareStatement(findFoodSql);
+                 PreparedStatement lookup  = conn.prepareStatement(lookupSql);
+                 PreparedStatement deduct  = conn.prepareStatement(deductSql)) {
+
+                boolean hasBatch = false;
+
+                for (String line : lines) {
+                    // Strip bullet characters (•, -, *) that the reservation dialog adds
+                    String foodName = line.trim().replaceAll("^[•\\-\\*]+\\s*", "");
+                    if (foodName.isEmpty()) continue;
+
+                    // Look up food_id by name
+                    findFood.setString(1, foodName);
+                    ResultSet foodRs = findFood.executeQuery();
+                    if (!foodRs.next()) {
+                        System.out.println("[ReservationDeduct] Food not found in menu: " + foodName);
+                        foodRs.close();
+                        continue;
+                    }
+                    int foodId = foodRs.getInt("id");
+                    foodRs.close();
+
+                    // Each reservation item counts as 1 serving
+                    lookup.setInt(1, foodId);
+                    ResultSet ingRs = lookup.executeQuery();
+                    while (ingRs.next()) {
+                        double amountToDeduct = ingRs.getDouble("quantity_required"); // × 1 serving
+                        int    inventoryId    = ingRs.getInt("inventory_id");
+                        deduct.setDouble(1, amountToDeduct);
+                        deduct.setInt(2, inventoryId);
+                        deduct.addBatch();
+                        hasBatch = true;
+                    }
+                    ingRs.close();
+                }
+
+                if (hasBatch) deduct.executeBatch();
+                conn.commit();
+                System.out.println("[ReservationDeduct] Inventory deducted for food reservation.");
+
+            } catch (SQLException e) {
+                conn.rollback();
+                e.printStackTrace();
+                System.err.println("[ReservationDeduct] Deduction failed, rolled back.");
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // NEW: Low stock check after reservation completion.
+    // Mirrors the same logic used in OrderController before placing
+    // an order — checks which inventory items linked to the ordered
+    // foods are now at or below their low_stock_threshold.
+    // ═══════════════════════════════════════════════════════════════
+
+    private List<String> getLowStockAfterReservation(String customOrder) {
+        List<String> lowStockNames = new ArrayList<>();
+        if (customOrder == null || customOrder.isBlank()) return lowStockNames;
+
+        String[] lines = customOrder.split("\\n");
+        List<String> foodNames = new ArrayList<>();
+        for (String line : lines) {
+            String name = line.trim().replaceAll("^[•\\-\\*]+\\s*", "");
+            if (!name.isEmpty()) foodNames.add(name);
+        }
+        if (foodNames.isEmpty()) return lowStockNames;
+
+        // Build IN clause for name lookup
+        StringBuilder placeholders = new StringBuilder();
+        for (int i = 0; i < foodNames.size(); i++) {
+            if (i > 0) placeholders.append(", ");
+            placeholders.append("LOWER(TRIM(?))");
+        }
+
+        String sql =
+                "SELECT DISTINCT inv.ingredient_name " +
+                        "FROM inventory inv " +
+                        "JOIN menu_ingredients mi ON mi.inventory_id = inv.id " +
+                        "JOIN foods f ON f.id = mi.food_id " +
+                        "WHERE LOWER(TRIM(f.name)) IN (" + placeholders + ") " +
+                        "AND inv.quantity <= inv.low_stock_threshold " +
+                        "ORDER BY inv.ingredient_name";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 0; i < foodNames.size(); i++) {
+                ps.setString(i + 1, foodNames.get(i).toLowerCase());
+            }
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                lowStockNames.add(rs.getString("ingredient_name"));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return lowStockNames;
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // NEW: Show low stock alert — same style as the ordering module
+    // ═══════════════════════════════════════════════════════════════
+
+    private void showLowStockAlert(List<String> lowStockItems) {
+        StringBuilder warning = new StringBuilder(
+                "⚠️  The following ingredient(s) are running LOW on stock after this reservation:\n\n");
+        for (String name : lowStockItems) {
+            warning.append("  • ").append(name).append("\n");
+        }
+        warning.append("\nPlease restock soon.");
+
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        alert.setTitle("Low Stock Warning");
+        alert.setHeaderText("Some ingredients are low on stock!");
+        alert.setContentText(warning.toString());
+        alert.getDialogPane().setMinWidth(480);
+        alert.show();
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -749,10 +898,6 @@ public class HomeController {
         return text == null ? "" : text.trim();
     }
 
-    /**
-     * Returns active (non-completed, non-cancelled) reservations from reservation table.
-     * Excludes today's food reservations (shown in Orders Monitor instead).
-     */
     private List<Reservation> getActiveReservations() {
         List<Reservation> list = new ArrayList<>();
         String today = LocalDate.now().toString();
@@ -876,12 +1021,13 @@ public class HomeController {
                 return;
             }
 
-            final int    fg     = newGuests;
-            final String fn     = newName, fd = newDate, fa = newAddr;
-            final String fs     = newStatus, fc = newContact, fnotes = newNotes;
+            final int    fg      = newGuests;
+            final String fn      = newName, fd = newDate, fa = newAddr;
+            final String fs      = newStatus, fc = newContact, fnotes = newNotes;
+            final String oldStatus = r.status;
+            final String customOrd = r.customOrder;
 
             Thread bg = new Thread(() -> {
-                // Set completed_date if status is being set to Completed or Cancelled
                 String completedDate = null;
                 if ("Completed".equals(fs) || "Cancelled".equals(fs)) {
                     completedDate = LocalDate.now().toString();
@@ -905,7 +1051,26 @@ public class HomeController {
                     ok = true;
                 } catch (SQLException ex) { ex.printStackTrace(); }
 
-                final boolean success = ok;
+                // ── NEW: if status changed TO Completed and this is a Food
+                //         reservation, deduct inventory + check low stock ──────
+                List<String> lowStock = new ArrayList<>();
+                boolean shouldDeduct = ok
+                        && "Completed".equals(fs)
+                        && !"Completed".equals(oldStatus)
+                        && "Food".equalsIgnoreCase(r.type)
+                        && customOrd != null
+                        && !customOrd.isBlank();
+
+                if (shouldDeduct) {
+                    deductInventoryForFoodReservation(customOrd);
+                    lowStock = getLowStockAfterReservation(customOrd);
+                    BackgroundRefreshService.getInstance().forceRefreshInventory();
+                }
+
+                final boolean success  = ok;
+                final List<String> ls  = lowStock;
+                final boolean deducted = shouldDeduct;
+
                 javafx.application.Platform.runLater(() -> {
                     if (success) {
                         r.name = fn; r.date = fd; r.address = fa;
@@ -939,6 +1104,11 @@ public class HomeController {
 
                         updateStats();
                         loadReservationDates();
+
+                        // ── NEW: show low stock alert after save ──────────────
+                        if (deducted && !ls.isEmpty()) {
+                            showLowStockAlert(ls);
+                        }
                     } else {
                         editStatusMsg.setText("❌ Save failed. Please try again.");
                         editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #dc2626;");
@@ -1034,7 +1204,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Calendar — uses reservation table only
+    // Calendar
     // ═══════════════════════════════════════════════════════════════
 
     private void loadReservationDates() {
@@ -1049,10 +1219,6 @@ public class HomeController {
         t.start();
     }
 
-    /**
-     * Fetches active reservation dates from reservation table only.
-     * Shows dates that have active (non-completed, non-cancelled) reservations.
-     */
     private Map<String, Set<String>> fetchReservationDateTypesFromDb() {
         Map<String, Set<String>> map = new HashMap<>();
         String sql =
@@ -1173,7 +1339,6 @@ public class HomeController {
 
         Thread t = new Thread(() -> {
             List<Map<String, Object>> rows = new ArrayList<>();
-            // Show all reservations for that date (including completed/cancelled for context)
             String sql =
                     "SELECT * FROM Reservation " +
                             "WHERE SUBSTRING(DATE, 1, 10) = ? " +
@@ -1391,7 +1556,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Reservation Monitor — complete / cancel — reservation table only
+    // Reservation Monitor — complete / cancel
     // ═══════════════════════════════════════════════════════════════
 
     private void handleCompleteClick(Reservation r, Label statusLabel, Label paymentLabel,
@@ -1433,10 +1598,7 @@ public class HomeController {
         t.start();
     }
 
-    /**
-     * CHANGED: No longer inserts into History_Of_Reservation.
-     * Updates reservation table only with status = Completed and completed_date = today.
-     */
+    // ── CHANGED: now deducts inventory and shows low stock alert ─────────────
     private void markAsCompleted(Reservation r, Label statusLabel,
                                  Button completeBtn, Button cancelBtn) {
         Thread t = new Thread(() -> {
@@ -1447,6 +1609,18 @@ public class HomeController {
                 ps.setString(1, LocalDate.now().toString());
                 ps.setInt(2, r.id);
                 ps.executeUpdate();
+
+                // ── NEW: deduct inventory only for Food reservations ──────────
+                List<String> lowStock = new ArrayList<>();
+                if ("Food".equalsIgnoreCase(r.type)
+                        && r.customOrder != null
+                        && !r.customOrder.isBlank()) {
+                    deductInventoryForFoodReservation(r.customOrder);
+                    lowStock = getLowStockAfterReservation(r.customOrder);
+                    BackgroundRefreshService.getInstance().forceRefreshInventory();
+                }
+
+                final List<String> ls = lowStock;
                 javafx.application.Platform.runLater(() -> {
                     r.status = "Completed";
                     r.completedDate = LocalDate.now().toString();
@@ -1457,6 +1631,11 @@ public class HomeController {
                     cancelBtn.setDisable(true);
                     updateStats();
                     loadReservationDates();
+
+                    // ── NEW: show low stock alert if any ─────────────────────
+                    if (!ls.isEmpty()) {
+                        showLowStockAlert(ls);
+                    }
                 });
             } catch (SQLException e) {
                 e.printStackTrace();
@@ -1500,7 +1679,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Info window
+    // Info windows
     // ═══════════════════════════════════════════════════════════════
 
     private void showInfoWindow(Reservation r) {
@@ -2026,7 +2205,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Reservation data class — added completedDate field
+    // Reservation data class
     // ═══════════════════════════════════════════════════════════════
 
     public static class Reservation {

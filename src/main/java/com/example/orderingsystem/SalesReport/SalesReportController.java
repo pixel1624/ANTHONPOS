@@ -1,19 +1,12 @@
 package com.example.orderingsystem.SalesReport;
 
 import javafx.application.Platform;
-import javafx.beans.property.SimpleDoubleProperty;
-import javafx.beans.property.SimpleIntegerProperty;
-import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.chart.*;
 import javafx.scene.control.*;
-import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
-import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import javafx.animation.Timeline;
 import javafx.animation.KeyFrame;
@@ -22,22 +15,10 @@ import javafx.util.Duration;
 import java.io.File;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.List;
+import java.util.Locale;
 
-/**
- * SalesReportController — MVC Controller for the Sales Report module.
- *
- * Architecture:
- * - All DB calls go through SalesReportService (background threads)
- * - Results are applied to ObservableLists on the FX thread
- * - Auto-refresh via JavaFX Timeline (every 30 seconds)
- * - Date range filter drives ALL report sections
- *
- * UI Layout:
- * - Top: Date range filter + Refresh + Export buttons
- * - Dashboard: KPI cards grid
- * - TabPane: Orders | Reservations | Products | Costs | Profit | Charts | Export
- */
 public class SalesReportController {
 
     // ── Date Filter ───────────────────────────────────────────────────────────
@@ -54,6 +35,30 @@ public class SalesReportController {
     @FXML private Label kpiTotalOrders, kpiTotalReservations, kpiAvgOrder;
     @FXML private Label kpiPending, kpiCompleted, kpiCancelled;
     @FXML private Label kpiFoodRevenue, kpiResRevenue, kpiTotalRevenue;
+
+    // ── Regular Orders Metrics ────────────────────────────────────────────────
+    @FXML private Label kpiRegularOrderCount;
+    @FXML private Label kpiRegularOrderRevenue;
+    @FXML private Label kpiRegularOrderPending;
+    @FXML private Label kpiRegularOrderCompleted;
+    @FXML private Label kpiRegularOrderCancelled;
+    @FXML private Label kpiRegularOrderAvg;
+
+    // ── Food Reservation Metrics ──────────────────────────────────────────────
+    @FXML private Label kpiFoodResCount;
+    @FXML private Label kpiFoodResRevenue;
+    @FXML private Label kpiFoodResPending;
+    @FXML private Label kpiFoodResCompleted;
+    @FXML private Label kpiFoodResCancelled;
+    @FXML private Label kpiFoodResAvg;
+
+    // ── Event Reservation Metrics ─────────────────────────────────────────────
+    @FXML private Label kpiEventResCount;
+    @FXML private Label kpiEventResRevenue;
+    @FXML private Label kpiEventResPending;
+    @FXML private Label kpiEventResCompleted;
+    @FXML private Label kpiEventResCancelled;
+    @FXML private Label kpiEventResAvg;
 
     // ── Order Sales Table ─────────────────────────────────────────────────────
     @FXML private TableView<SalesReportModel.OrderSalesRow> orderSalesTable;
@@ -123,90 +128,76 @@ public class SalesReportController {
     @FXML private Label     lblLoading;
 
     // ── State ─────────────────────────────────────────────────────────────────
-    private final SalesReportService service = new SalesReportService();
+    private final SalesReportService       service     = new SalesReportService();
     private final SalesReportExcelExporter csvExporter = new SalesReportExcelExporter();
     private final SalesReportPDFExporter   pdfExporter = new SalesReportPDFExporter();
 
+    private SalesReportModel.DateRangeType currentRangeType = SalesReportModel.DateRangeType.TODAY;
     private LocalDate currentStartDate = LocalDate.now();
     private LocalDate currentEndDate   = LocalDate.now();
     private Timeline  autoRefreshTimeline;
 
-    // Cached data for export
-    private SalesReportModel.DashboardSummary         cachedSummary;
-    private List<SalesReportModel.OrderSalesRow>      cachedOrders;
-    private List<SalesReportModel.ReservationSalesRow> cachedResSales;
+    private SalesReportModel.DashboardSummary            cachedSummary;
+    private List<SalesReportModel.OrderSalesRow>         cachedOrders;
+    private List<SalesReportModel.ReservationSalesRow>   cachedResSales;
     private List<SalesReportModel.ProductPerformanceRow> cachedProducts;
-    private List<SalesReportModel.IngredientCostRow>  cachedIngredients;
-    private List<SalesReportModel.PackagingCostRow>   cachedPackaging;
-    private List<SalesReportModel.PaymentMethodRow>   cachedPayments;
-    private SalesReportModel.GrossProfit              cachedGrossProfit;
-    private List<SalesReportModel.ReservationStatusRow> cachedResStatus;
-    private List<SalesReportModel.MonthlyTrendRow>    cachedMonthlyTrend;
+    private List<SalesReportModel.IngredientCostRow>     cachedIngredients;
+    private List<SalesReportModel.PackagingCostRow>      cachedPackaging;
+    private List<SalesReportModel.PaymentMethodRow>      cachedPayments;
+    private SalesReportModel.GrossProfit                 cachedGrossProfit;
+    private List<SalesReportModel.ReservationStatusRow>  cachedResStatus;
+    private List<SalesReportModel.MonthlyTrendRow>       cachedMonthlyTrend;
 
     private static final DateTimeFormatter DISPLAY_FMT = DateTimeFormatter.ofPattern("MMM dd, yyyy");
-    private static final DateTimeFormatter TIME_FMT     = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final DateTimeFormatter TIME_FMT    = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    // ── Observable Lists ──────────────────────────────────────────────────────
-    private final ObservableList<SalesReportModel.OrderSalesRow>       orderSalesList   = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.ReservationSalesRow> resSalesList     = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.CombinedRevenueRow>  combinedList     = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.ProductPerformanceRow> productList    = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.PaymentMethodRow>    paymentList      = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.IngredientCostRow>   ingredientList   = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.PackagingCostRow>    packagingList    = FXCollections.observableArrayList();
-    private final ObservableList<SalesReportModel.ReservationStatusRow> resStatusList   = FXCollections.observableArrayList();
-
-    // ═══════════════════════════════════════════════════════════
-    // Initialize
-    // ═══════════════════════════════════════════════════════════
+    private final ObservableList<SalesReportModel.OrderSalesRow>        orderSalesList = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.ReservationSalesRow>  resSalesList   = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.CombinedRevenueRow>   combinedList   = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.ProductPerformanceRow> productList   = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.PaymentMethodRow>     paymentList    = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.IngredientCostRow>    ingredientList = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.PackagingCostRow>     packagingList  = FXCollections.observableArrayList();
+    private final ObservableList<SalesReportModel.ReservationStatusRow> resStatusList  = FXCollections.observableArrayList();
 
     @FXML
     public void initialize() {
         setupTableColumns();
         setupDateFilter();
         setupAutoRefresh();
-        // Load today's data on startup
         applyDateRange(SalesReportModel.DateRangeType.TODAY);
     }
 
-    // ── Table Column Setup ────────────────────────────────────────────────────
-
     private void setupTableColumns() {
-        // Order Sales
         colOrderDate.setCellValueFactory(d -> d.getValue().dateProperty());
         colOrderCount.setCellValueFactory(d -> d.getValue().orderCountProperty().asObject());
         colOrderRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
         colOrderRevenue.setCellFactory(col -> currencyCell());
         orderSalesTable.setItems(orderSalesList);
 
-        // Reservation Sales
         colResPackage.setCellValueFactory(d -> d.getValue().packageNameProperty());
         colResBookings.setCellValueFactory(d -> d.getValue().bookingsProperty().asObject());
         colResRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
         colResRevenue.setCellFactory(col -> currencyCell());
         resSalesTable.setItems(resSalesList);
 
-        // Combined Revenue
         colCombinedSource.setCellValueFactory(d -> d.getValue().sourceProperty());
         colCombinedRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
         colCombinedRevenue.setCellFactory(col -> currencyCell());
         combinedTable.setItems(combinedList);
 
-        // Product Performance
         colProductName.setCellValueFactory(d -> d.getValue().foodNameProperty());
         colProductQty.setCellValueFactory(d -> d.getValue().quantitySoldProperty().asObject());
         colProductRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
         colProductRevenue.setCellFactory(col -> currencyCell());
         productTable.setItems(productList);
 
-        // Payment Methods
         colPaymentMethod.setCellValueFactory(d -> d.getValue().paymentMethodProperty());
         colPaymentRevenue.setCellValueFactory(d -> d.getValue().revenueProperty().asObject());
         colPaymentRevenue.setCellFactory(col -> currencyCell());
         colPaymentCount.setCellValueFactory(d -> d.getValue().countProperty().asObject());
         paymentTable.setItems(paymentList);
 
-        // Ingredient Costs
         colIngredient.setCellValueFactory(d -> d.getValue().ingredientProperty());
         colIngQty.setCellValueFactory(d -> d.getValue().usedQuantityProperty().asObject());
         colIngQty.setCellFactory(col -> decimalCell());
@@ -215,7 +206,6 @@ public class SalesReportController {
         colIngCost.setCellFactory(col -> currencyCell());
         ingredientTable.setItems(ingredientList);
 
-        // Packaging Costs
         colPackagingItem.setCellValueFactory(d -> d.getValue().packagingItemProperty());
         colPkgQty.setCellValueFactory(d -> d.getValue().usedQuantityProperty().asObject());
         colPkgQty.setCellFactory(col -> decimalCell());
@@ -224,61 +214,122 @@ public class SalesReportController {
         colPkgCost.setCellFactory(col -> currencyCell());
         packagingTable.setItems(packagingList);
 
-        // Reservation Status
         colResStatus.setCellValueFactory(d -> d.getValue().statusProperty());
         colResStatus.setCellFactory(col -> statusBadgeCell());
         colResStatusCount.setCellValueFactory(d -> d.getValue().countProperty().asObject());
         resStatusTable.setItems(resStatusList);
     }
 
-    // ── Date Filter Setup ─────────────────────────────────────────────────────
-
     private void setupDateFilter() {
-        // Default: custom date box hidden
         if (customDateBox != null) {
             customDateBox.setVisible(false);
             customDateBox.setManaged(false);
         }
 
-        // Initialize date pickers to today
-        if (startDatePicker != null) startDatePicker.setValue(LocalDate.now().minusMonths(1));
-        if (endDatePicker   != null) endDatePicker.setValue(LocalDate.now());
+        LocalDate today = LocalDate.now();
+
+        if (startDatePicker != null) {
+            startDatePicker.setValue(today.withDayOfMonth(1));
+            startDatePicker.setDayCellFactory(picker -> new DateCell() {
+                @Override
+                public void updateItem(LocalDate date, boolean empty) {
+                    super.updateItem(date, empty);
+                    setDisable(empty);
+                }
+            });
+            startDatePicker.valueProperty().addListener((obs, oldVal, newVal) -> {
+                if (newVal == null) return;
+                if (endDatePicker != null
+                        && endDatePicker.getValue() != null
+                        && endDatePicker.getValue().isBefore(newVal)) {
+                    endDatePicker.setValue(newVal);
+                }
+                updateEndDatePickerConstraints();
+                if (btnCustom != null && btnCustom.isSelected()) {
+                    updateRangeLabel();
+                }
+            });
+        }
+
+        if (endDatePicker != null) {
+            endDatePicker.setValue(today.withDayOfMonth(today.lengthOfMonth()));
+            updateEndDatePickerConstraints();
+        }
 
         if (dateToggleGroup != null) {
             dateToggleGroup.selectedToggleProperty().addListener((obs, oldT, newT) -> {
-                if (newT == null) return;
+                if (newT == null) {
+                    if (oldT != null) oldT.setSelected(true);
+                    return;
+                }
+                boolean isCustom = (newT == btnCustom);
                 if (customDateBox != null) {
-                    boolean isCustom = newT == btnCustom;
                     customDateBox.setVisible(isCustom);
                     customDateBox.setManaged(isCustom);
                 }
-                if      (newT == btnToday)    applyDateRange(SalesReportModel.DateRangeType.TODAY);
-                else if (newT == btnThisWeek) applyDateRange(SalesReportModel.DateRangeType.THIS_WEEK);
-                else if (newT == btnThisMonth)applyDateRange(SalesReportModel.DateRangeType.THIS_MONTH);
-                // CUSTOM is applied via Apply button
+                if      (newT == btnToday)     applyDateRange(SalesReportModel.DateRangeType.TODAY);
+                else if (newT == btnThisWeek)  applyDateRange(SalesReportModel.DateRangeType.THIS_WEEK);
+                else if (newT == btnThisMonth) applyDateRange(SalesReportModel.DateRangeType.THIS_MONTH);
+                else if (newT == btnCustom)    updateRangeLabel();
             });
         }
     }
 
-    private void applyDateRange(SalesReportModel.DateRangeType type) {
+    private void updateEndDatePickerConstraints() {
+        if (endDatePicker == null) return;
+        LocalDate minEnd = (startDatePicker != null && startDatePicker.getValue() != null)
+                ? startDatePicker.getValue()
+                : LocalDate.now().withDayOfMonth(1);
+
+        endDatePicker.setDayCellFactory(picker -> new DateCell() {
+            @Override
+            public void updateItem(LocalDate date, boolean empty) {
+                super.updateItem(date, empty);
+                setDisable(empty || date.isBefore(minEnd));
+            }
+        });
+    }
+
+    private LocalDate[] calculateDateRange(SalesReportModel.DateRangeType type) {
         LocalDate today = LocalDate.now();
+        LocalDate start, end;
+
         switch (type) {
-            case TODAY     -> { currentStartDate = today; currentEndDate = today; }
+            case TODAY -> {
+                start = today;
+                end   = today;
+            }
             case THIS_WEEK -> {
-                currentStartDate = today.with(java.time.DayOfWeek.MONDAY);
-                currentEndDate   = today;
+                int dayValue       = today.getDayOfWeek().getValue();
+                int daysFromSunday = (dayValue == 7) ? 0 : dayValue;
+                start = today.minusDays(daysFromSunday);
+                end   = start.plusDays(6);
             }
             case THIS_MONTH -> {
-                currentStartDate = today.withDayOfMonth(1);
-                currentEndDate   = today;
+                start = today.withDayOfMonth(1);
+                end   = today.withDayOfMonth(today.lengthOfMonth());
             }
             case CUSTOM -> {
-                if (startDatePicker != null && startDatePicker.getValue() != null)
-                    currentStartDate = startDatePicker.getValue();
-                if (endDatePicker != null && endDatePicker.getValue() != null)
-                    currentEndDate = endDatePicker.getValue();
+                start = (startDatePicker != null && startDatePicker.getValue() != null)
+                        ? startDatePicker.getValue()
+                        : today.withDayOfMonth(1);
+                end = (endDatePicker != null && endDatePicker.getValue() != null)
+                        ? endDatePicker.getValue()
+                        : today;
+                if (start.isAfter(end)) {
+                    LocalDate tmp = start; start = end; end = tmp;
+                }
             }
+            default -> { start = today; end = today; }
         }
+        return new LocalDate[]{ start, end };
+    }
+
+    private void applyDateRange(SalesReportModel.DateRangeType type) {
+        currentRangeType = type;
+        LocalDate[] range = calculateDateRange(type);
+        currentStartDate  = range[0];
+        currentEndDate    = range[1];
         updateRangeLabel();
         loadAllData();
     }
@@ -290,22 +341,58 @@ public class SalesReportController {
 
     @FXML
     private void handleRefresh() {
+        if (currentRangeType != SalesReportModel.DateRangeType.CUSTOM) {
+            LocalDate[] range = calculateDateRange(currentRangeType);
+            currentStartDate  = range[0];
+            currentEndDate    = range[1];
+        }
         loadAllData();
     }
 
     private void updateRangeLabel() {
-        if (lblCurrentRange != null) {
-            lblCurrentRange.setText(
-                    currentStartDate.format(DISPLAY_FMT) + "  →  " + currentEndDate.format(DISPLAY_FMT));
-        }
-    }
+        if (lblCurrentRange == null) return;
 
-    // ── Auto-Refresh (every 30 seconds) ──────────────────────────────────────
+        if (btnCustom != null && btnCustom.isSelected()
+                && currentRangeType != SalesReportModel.DateRangeType.CUSTOM) {
+            LocalDate previewStart = (startDatePicker != null && startDatePicker.getValue() != null)
+                    ? startDatePicker.getValue() : LocalDate.now();
+            LocalDate previewEnd   = (endDatePicker   != null && endDatePicker.getValue()   != null)
+                    ? endDatePicker.getValue()   : LocalDate.now();
+            lblCurrentRange.setText(
+                    "📅 " + previewStart.format(DISPLAY_FMT)
+                            + "  →  " + previewEnd.format(DISPLAY_FMT)
+                            + "  (preview — click Apply)");
+            return;
+        }
+
+        String label;
+        switch (currentRangeType) {
+            case TODAY     -> label = "📅 Today — " + currentStartDate.format(DISPLAY_FMT);
+            case THIS_WEEK -> label = "📅 This Week — "
+                    + currentStartDate.format(DISPLAY_FMT)
+                    + "  →  " + currentEndDate.format(DISPLAY_FMT)
+                    + "  (Sun – Sat)";
+            case THIS_MONTH -> label = "📅 "
+                    + currentStartDate.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                    + " " + currentStartDate.getYear()
+                    + " — " + currentStartDate.format(DISPLAY_FMT)
+                    + "  →  " + currentEndDate.format(DISPLAY_FMT);
+            default -> label = "📅 "
+                    + currentStartDate.format(DISPLAY_FMT)
+                    + "  →  " + currentEndDate.format(DISPLAY_FMT);
+        }
+        lblCurrentRange.setText(label);
+    }
 
     private void setupAutoRefresh() {
         autoRefreshTimeline = new Timeline(
                 new KeyFrame(Duration.seconds(30), e -> {
-                    System.out.println("[SalesReport] Auto-refreshing...");
+                    if (currentRangeType != SalesReportModel.DateRangeType.CUSTOM) {
+                        LocalDate[] range = calculateDateRange(currentRangeType);
+                        currentStartDate  = range[0];
+                        currentEndDate    = range[1];
+                        updateRangeLabel();
+                    }
                     loadAllData();
                 })
         );
@@ -313,25 +400,18 @@ public class SalesReportController {
         autoRefreshTimeline.play();
     }
 
-    /** Call this when the scene is closed to stop the auto-refresh timer. */
     public void stopAutoRefresh() {
         if (autoRefreshTimeline != null) autoRefreshTimeline.stop();
     }
 
-    // ── Data Loading ──────────────────────────────────────────────────────────
-
-    /**
-     * Loads all report sections asynchronously in one background task.
-     * Shows a loading overlay while fetching.
-     */
     private void loadAllData() {
         showLoading(true, "Loading reports...");
 
         service.loadAllReports(
                 currentStartDate, currentEndDate,
                 data -> {
-                    // All callbacks arrive on FX thread
                     applyDashboard(data.summary);
+                    applySegmentMetrics(data.summary);
                     applyOrderSales(data.orderSales);
                     applyResSales(data.reservationSales);
                     applyCombinedRevenue(data.combinedRevenue);
@@ -344,7 +424,6 @@ public class SalesReportController {
                     applyMonthlyTrend(data.monthlyTrend);
                     updateCharts(data);
 
-                    // Cache for export
                     cachedSummary      = data.summary;
                     cachedOrders       = data.orderSales;
                     cachedResSales     = data.reservationSales;
@@ -362,13 +441,10 @@ public class SalesReportController {
                 ex -> {
                     showLoading(false, "");
                     showError("Failed to load report data: " + ex.getMessage());
-                    System.err.println("[SalesReport] Error: " + ex.getMessage());
                     ex.printStackTrace();
                 }
         );
     }
-
-    // ── Apply Data to UI ──────────────────────────────────────────────────────
 
     private void applyDashboard(SalesReportModel.DashboardSummary s) {
         if (s == null) return;
@@ -378,12 +454,59 @@ public class SalesReportController {
         setLabel(kpiTotalOrders,       String.valueOf(s.getTotalOrders()));
         setLabel(kpiTotalReservations, String.valueOf(s.getTotalReservations()));
         setLabel(kpiAvgOrder,          fmt(s.getAverageOrderValue()));
-        setLabel(kpiPending,           String.valueOf(s.getPendingOrders()));
-        setLabel(kpiCompleted,         String.valueOf(s.getCompletedOrders()));
-        setLabel(kpiCancelled,         String.valueOf(s.getCancelledOrders()));
+        setLabel(kpiPending,   String.valueOf(s.getAllTimePendingTotal()));
+        setLabel(kpiCompleted, String.valueOf(s.getAllTimeCompletedTotal()));
+        setLabel(kpiCancelled, String.valueOf(s.getAllTimeCancelledTotal()));
         setLabel(kpiFoodRevenue,       fmt(s.getFoodRevenue()));
         setLabel(kpiResRevenue,        fmt(s.getReservationRevenue()));
         setLabel(kpiTotalRevenue,      fmt(s.getTotalRevenue()));
+    }
+
+    private void applySegmentMetrics(SalesReportModel.DashboardSummary s) {
+        if (s == null) return;
+
+        // ── Regular Orders ─────────────────────────────────────────────────────
+        int regCompleted  = s.getRawOrderCompleted();
+        int regPending    = s.getRawOrderPending();
+        int regCancelled  = s.getRawOrderCancelled();
+        int regTotal      = regCompleted; // ← completed only
+        double regRevenue = s.getOrderRevenue();
+        double regAvg     = regCompleted > 0 ? regRevenue / regCompleted : 0.0;
+
+        setLabel(kpiRegularOrderCount,     String.valueOf(regTotal));
+        setLabel(kpiRegularOrderRevenue,   fmt(regRevenue));
+        setLabel(kpiRegularOrderPending,   String.valueOf(regPending));
+        setLabel(kpiRegularOrderCompleted, String.valueOf(regCompleted));
+        setLabel(kpiRegularOrderCancelled, String.valueOf(regCancelled));
+        setLabel(kpiRegularOrderAvg,       fmt(regAvg));
+
+        // ── Food Reservations ──────────────────────────────────────────────────
+        int foodTotal      = s.getCompletedFoodReservations(); // ← completed only
+        double foodRevenue = s.getFoodReservationRevenue();
+        double foodAvg     = s.getCompletedFoodReservations() > 0
+                ? foodRevenue / s.getCompletedFoodReservations()
+                : 0.0;
+
+        setLabel(kpiFoodResCount,     String.valueOf(foodTotal));
+        setLabel(kpiFoodResRevenue,   fmt(foodRevenue));
+        setLabel(kpiFoodResPending,   String.valueOf(s.getPendingFoodReservations()));
+        setLabel(kpiFoodResCompleted, String.valueOf(s.getCompletedFoodReservations()));
+        setLabel(kpiFoodResCancelled, String.valueOf(s.getCancelledFoodReservations()));
+        setLabel(kpiFoodResAvg,       fmt(foodAvg));
+
+        // ── Event Reservations ─────────────────────────────────────────────────
+        int eventTotal      = s.getCompletedReservations(); // ← completed only
+        double eventRevenue = s.getReservationRevenue();
+        double eventAvg     = s.getCompletedReservations() > 0
+                ? eventRevenue / s.getCompletedReservations()
+                : 0.0;
+
+        setLabel(kpiEventResCount,     String.valueOf(eventTotal));
+        setLabel(kpiEventResRevenue,   fmt(eventRevenue));
+        setLabel(kpiEventResPending,   String.valueOf(s.getPendingReservations()));
+        setLabel(kpiEventResCompleted, String.valueOf(s.getCompletedReservations()));
+        setLabel(kpiEventResCancelled, String.valueOf(s.getCancelledReservations()));
+        setLabel(kpiEventResAvg,       fmt(eventAvg));
     }
 
     private void applyOrderSales(List<SalesReportModel.OrderSalesRow> rows) {
@@ -404,17 +527,9 @@ public class SalesReportController {
         setLabel(lblResAvg,          fmt(count > 0 ? total / count : 0));
     }
 
-    private void applyCombinedRevenue(List<SalesReportModel.CombinedRevenueRow> rows) {
-        combinedList.setAll(rows);
-    }
-
-    private void applyProducts(List<SalesReportModel.ProductPerformanceRow> rows) {
-        productList.setAll(rows);
-    }
-
-    private void applyPayments(List<SalesReportModel.PaymentMethodRow> rows) {
-        paymentList.setAll(rows);
-    }
+    private void applyCombinedRevenue(List<SalesReportModel.CombinedRevenueRow> rows) { combinedList.setAll(rows); }
+    private void applyProducts(List<SalesReportModel.ProductPerformanceRow> rows)      { productList.setAll(rows); }
+    private void applyPayments(List<SalesReportModel.PaymentMethodRow> rows)           { paymentList.setAll(rows); }
 
     private void applyIngredients(List<SalesReportModel.IngredientCostRow> rows) {
         ingredientList.setAll(rows);
@@ -439,12 +554,10 @@ public class SalesReportController {
         if (gpMarginBar != null) {
             double progress = Math.min(1.0, Math.max(0.0, gp.getGrossMarginPercent() / 100.0));
             gpMarginBar.setProgress(progress);
-            // Color the bar based on health
             String color = progress >= 0.5 ? "#22c55e" : progress >= 0.3 ? "#f59e0b" : "#ef4444";
             gpMarginBar.setStyle("-fx-accent: " + color + ";");
         }
 
-        // Color the profit label
         if (gpProfit != null) {
             gpProfit.setStyle(gp.getGrossProfit() >= 0
                     ? "-fx-text-fill: #22c55e; -fx-font-weight: bold; -fx-font-size: 18px;"
@@ -452,15 +565,8 @@ public class SalesReportController {
         }
     }
 
-    private void applyResStatus(List<SalesReportModel.ReservationStatusRow> rows) {
-        resStatusList.setAll(rows);
-    }
-
-    private void applyMonthlyTrend(List<SalesReportModel.MonthlyTrendRow> rows) {
-        // Monthly trend is shown in charts
-    }
-
-    // ── Chart Updates ─────────────────────────────────────────────────────────
+    private void applyResStatus(List<SalesReportModel.ReservationStatusRow> rows) { resStatusList.setAll(rows); }
+    private void applyMonthlyTrend(List<SalesReportModel.MonthlyTrendRow> rows)   { /* charts only */ }
 
     private void updateCharts(SalesReportService.AllReportData data) {
         updateRevenueLineChart(data.monthlyTrend);
@@ -470,17 +576,13 @@ public class SalesReportController {
         updateRevenueSourcePieChart(data.summary);
     }
 
-    /** Section 13: Monthly Trend — LineChart with Food + Reservation + Total series */
     private void updateRevenueLineChart(List<SalesReportModel.MonthlyTrendRow> rows) {
         if (revenueLineChart == null || rows == null) return;
         revenueLineChart.getData().clear();
 
-        XYChart.Series<String, Number> foodSeries  = new XYChart.Series<>();
-        foodSeries.setName("Food Revenue");
-        XYChart.Series<String, Number> resSeries   = new XYChart.Series<>();
-        resSeries.setName("Reservation Revenue");
-        XYChart.Series<String, Number> totalSeries = new XYChart.Series<>();
-        totalSeries.setName("Total Revenue");
+        XYChart.Series<String, Number> foodSeries  = new XYChart.Series<>(); foodSeries.setName("Food Revenue");
+        XYChart.Series<String, Number> resSeries   = new XYChart.Series<>(); resSeries.setName("Reservation Revenue");
+        XYChart.Series<String, Number> totalSeries = new XYChart.Series<>(); totalSeries.setName("Total Revenue");
 
         for (SalesReportModel.MonthlyTrendRow row : rows) {
             foodSeries.getData().add(new XYChart.Data<>(row.getMonth(), row.getFoodRevenue()));
@@ -490,36 +592,29 @@ public class SalesReportController {
         revenueLineChart.getData().addAll(foodSeries, resSeries, totalSeries);
     }
 
-    /** Section 8 Chart: Payment Method PieChart */
     private void updatePaymentPieChart(List<SalesReportModel.PaymentMethodRow> rows) {
         if (paymentPieChart == null || rows == null) return;
         ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
         for (SalesReportModel.PaymentMethodRow row : rows) {
             slices.add(new PieChart.Data(
                     row.getPaymentMethod() + " (" + fmt(row.getRevenue()) + ")",
-                    row.getRevenue()
-            ));
+                    row.getRevenue()));
         }
         paymentPieChart.setData(slices);
     }
 
-    /** Section 6 Chart: Best Seller BarChart */
     private void updateBestSellerBarChart(List<SalesReportModel.ProductPerformanceRow> rows) {
         if (bestSellerBarChart == null || rows == null) return;
         bestSellerBarChart.getData().clear();
-
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("Quantity Sold");
-
         int limit = Math.min(10, rows.size());
         for (int i = 0; i < limit; i++) {
-            SalesReportModel.ProductPerformanceRow row = rows.get(i);
-            series.getData().add(new XYChart.Data<>(row.getFoodName(), row.getQuantitySold()));
+            series.getData().add(new XYChart.Data<>(rows.get(i).getFoodName(), rows.get(i).getQuantitySold()));
         }
         bestSellerBarChart.getData().add(series);
     }
 
-    /** Section 12 Chart: Reservation Status PieChart */
     private void updateResStatusPieChart(List<SalesReportModel.ReservationStatusRow> rows) {
         if (resStatusPieChart == null || rows == null) return;
         ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
@@ -529,34 +624,26 @@ public class SalesReportController {
         resStatusPieChart.setData(slices);
     }
 
-    /** Section 5 Chart: Revenue Source PieChart */
     private void updateRevenueSourcePieChart(SalesReportModel.DashboardSummary summary) {
         if (revenueSourcePieChart == null || summary == null) return;
         revenueSourcePieChart.setData(FXCollections.observableArrayList(
-                new PieChart.Data("Food Orders (" + fmt(summary.getFoodRevenue()) + ")",       summary.getFoodRevenue()),
-                new PieChart.Data("Reservations (" + fmt(summary.getReservationRevenue()) + ")", summary.getReservationRevenue())
+                new PieChart.Data("Regular Orders (" + fmt(summary.getOrderRevenue()) + ")",           summary.getOrderRevenue()),
+                new PieChart.Data("Food Reservations (" + fmt(summary.getFoodReservationRevenue()) + ")", summary.getFoodReservationRevenue()),
+                new PieChart.Data("Event Reservations (" + fmt(summary.getReservationRevenue()) + ")",    summary.getReservationRevenue())
         ));
     }
-
-    // ── Export Actions ────────────────────────────────────────────────────────
 
     @FXML
     private void handleExportCSV() {
         if (!hasData()) { showError("No data loaded. Please wait for the report to load first."); return; }
-
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Save Sales Report (CSV)");
         chooser.setInitialFileName("SalesReport_" + currentStartDate + "_to_" + currentEndDate + ".csv");
-        chooser.getExtensionFilters().add(
-                new FileChooser.ExtensionFilter("CSV Files (*.csv)", "*.csv"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV Files (*.csv)", "*.csv"));
         chooser.setInitialDirectory(new File(System.getProperty("user.home")));
-
         File file = chooser.showSaveDialog(null);
         if (file == null) return;
-
         showLoading(true, "Generating CSV report...");
-
-        // Run export on background thread (file I/O)
         Thread t = new Thread(() -> {
             try {
                 File saved = csvExporter.exportToCSV(
@@ -564,18 +651,13 @@ public class SalesReportController {
                         cachedProducts, cachedIngredients, cachedPackaging,
                         cachedPayments, cachedGrossProfit, cachedMonthlyTrend,
                         currentStartDate, currentEndDate, file);
-
                 Platform.runLater(() -> {
                     showLoading(false, "");
                     showSuccess("CSV report saved to:\n" + saved.getAbsolutePath());
-                    // Open the file
                     try { java.awt.Desktop.getDesktop().open(saved); } catch (Exception ignored) {}
                 });
             } catch (Exception ex) {
-                Platform.runLater(() -> {
-                    showLoading(false, "");
-                    showError("CSV export failed: " + ex.getMessage());
-                });
+                Platform.runLater(() -> { showLoading(false, ""); showError("CSV export failed: " + ex.getMessage()); });
             }
         }, "SalesReport-ExportCSV");
         t.setDaemon(true);
@@ -585,91 +667,58 @@ public class SalesReportController {
     @FXML
     private void handleExportHTML() {
         if (!hasData()) { showError("No data loaded. Please wait for the report to load first."); return; }
-
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Save Sales Report (HTML/PDF)");
         chooser.setInitialFileName("SalesReport_" + currentStartDate + "_to_" + currentEndDate + ".html");
-        chooser.getExtensionFilters().add(
-                new FileChooser.ExtensionFilter("HTML Report (*.html)", "*.html"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("HTML Report (*.html)", "*.html"));
         chooser.setInitialDirectory(new File(System.getProperty("user.home")));
-
         File file = chooser.showSaveDialog(null);
         if (file == null) return;
-
         showLoading(true, "Generating HTML report...");
-
         Thread t = new Thread(() -> {
             try {
                 File saved = pdfExporter.exportToHTML(
                         cachedSummary, cachedOrders, cachedResSales,
                         cachedProducts, cachedIngredients, cachedPackaging,
                         cachedPayments, cachedGrossProfit, cachedResStatus,
-                        cachedMonthlyTrend,
-                        currentStartDate, currentEndDate, file);
-
+                        cachedMonthlyTrend, currentStartDate, currentEndDate, file);
                 Platform.runLater(() -> {
                     showLoading(false, "");
                     showSuccess("HTML report saved!\n\nOpen in browser and press Ctrl+P → Save as PDF\n\nFile: " + saved.getAbsolutePath());
                     try { java.awt.Desktop.getDesktop().open(saved); } catch (Exception ignored) {}
                 });
             } catch (Exception ex) {
-                Platform.runLater(() -> {
-                    showLoading(false, "");
-                    showError("HTML export failed: " + ex.getMessage());
-                });
+                Platform.runLater(() -> { showLoading(false, ""); showError("HTML export failed: " + ex.getMessage()); });
             }
         }, "SalesReport-ExportHTML");
         t.setDaemon(true);
         t.start();
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
     private void showLoading(boolean show, String message) {
-        if (loadingOverlay != null) {
-            loadingOverlay.setVisible(show);
-            loadingOverlay.setManaged(show);
-        }
-        if (lblLoading != null && message != null && !message.isEmpty()) {
-            lblLoading.setText(message);
-        }
+        if (loadingOverlay != null) { loadingOverlay.setVisible(show); loadingOverlay.setManaged(show); }
+        if (lblLoading != null && message != null && !message.isEmpty()) lblLoading.setText(message);
         if (btnRefresh != null) btnRefresh.setDisable(show);
     }
 
     private void updateLastRefreshTime() {
-        if (lblLastRefresh != null) {
-            lblLastRefresh.setText("Last refreshed: " +
-                    java.time.LocalTime.now().format(TIME_FMT));
-        }
+        if (lblLastRefresh != null)
+            lblLastRefresh.setText("Last refreshed: " + java.time.LocalTime.now().format(TIME_FMT));
     }
 
     private boolean hasData() { return cachedSummary != null; }
-
-    private void setLabel(Label label, String text) {
-        if (label != null) label.setText(text);
-    }
-
-    private String fmt(double val) {
-        return String.format("₱%,.2f", val);
-    }
+    private void setLabel(Label label, String text) { if (label != null) label.setText(text); }
+    private String fmt(double val) { return String.format("₱%,.2f", val); }
 
     private void showError(String msg) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("Sales Report");
-        alert.setHeaderText("Error");
-        alert.setContentText(msg);
-        alert.show();
+        alert.setTitle("Sales Report"); alert.setHeaderText("Error"); alert.setContentText(msg); alert.show();
     }
 
     private void showSuccess(String msg) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Export Successful");
-        alert.setHeaderText("Report Saved");
-        alert.setContentText(msg);
-        alert.show();
+        alert.setTitle("Export Successful"); alert.setHeaderText("Report Saved"); alert.setContentText(msg); alert.show();
     }
-
-    // ── Custom TableCell factories ────────────────────────────────────────────
 
     private <S> TableCell<S, Double> currencyCell() {
         return new TableCell<>() {
@@ -700,10 +749,10 @@ public class SalesReportController {
                 if (empty || val == null) { setText(null); setStyle(""); return; }
                 setText(val);
                 switch (val) {
-                    case "Completed"  -> setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
-                    case "Cancelled"  -> setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold;");
-                    case "Confirmed"  -> setStyle("-fx-text-fill: #4a6cf7; -fx-font-weight: bold;");
-                    default           -> setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
+                    case "Completed" -> setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold;");
+                    case "Cancelled" -> setStyle("-fx-text-fill: #ef4444; -fx-font-weight: bold;");
+                    case "Confirmed" -> setStyle("-fx-text-fill: #4a6cf7; -fx-font-weight: bold;");
+                    default          -> setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
                 }
             }
         };

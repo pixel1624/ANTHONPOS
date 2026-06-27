@@ -21,14 +21,14 @@ public class Ingredient {
     public Ingredient(int id, String name, double quantity, String unit,
                       double price, double priceQuantity,
                       double lowStockThreshold, String category) {
-        this.id               = new SimpleIntegerProperty(id);
-        this.name             = new SimpleStringProperty(name);
-        this.quantity         = new SimpleDoubleProperty(quantity);
-        this.unit             = new SimpleStringProperty(unit);
-        this.price            = new SimpleDoubleProperty(price);
-        this.priceQuantity    = new SimpleDoubleProperty(priceQuantity <= 0 ? 1.0 : priceQuantity);
+        this.id                = new SimpleIntegerProperty(id);
+        this.name              = new SimpleStringProperty(name);
+        this.quantity          = new SimpleDoubleProperty(quantity);
+        this.unit              = new SimpleStringProperty(unit);
+        this.price             = new SimpleDoubleProperty(price);
+        this.priceQuantity     = new SimpleDoubleProperty(priceQuantity <= 0 ? 1.0 : priceQuantity);
         this.lowStockThreshold = new SimpleDoubleProperty(lowStockThreshold);
-        this.category         = new SimpleStringProperty(category != null ? category : "");
+        this.category          = new SimpleStringProperty(category != null ? category : "");
     }
 
     /** Legacy constructor — priceQuantity defaults to 1.0, category defaults to empty. */
@@ -43,28 +43,28 @@ public class Ingredient {
         this(id, name, quantity, unit, price, 1.0, lowStockThreshold, "");
     }
 
-    public int getId()                          { return id.get(); }
-    public IntegerProperty idProperty()         { return id; }
+    public int    getId()                           { return id.get(); }
+    public IntegerProperty idProperty()             { return id; }
 
-    public String getName()                     { return name.get(); }
-    public void setName(String v)               { name.set(v); }
-    public StringProperty nameProperty()        { return name; }
+    public String getName()                         { return name.get(); }
+    public void   setName(String v)                 { name.set(v); }
+    public StringProperty nameProperty()            { return name; }
 
-    public double getQuantity()                 { return quantity.get(); }
-    public void setQuantity(double v)           { quantity.set(v); }
-    public DoubleProperty quantityProperty()    { return quantity; }
+    public double getQuantity()                     { return quantity.get(); }
+    public void   setQuantity(double v)             { quantity.set(v); }
+    public DoubleProperty quantityProperty()        { return quantity; }
 
-    public String getUnit()                     { return unit.get(); }
-    public void setUnit(String v)               { unit.set(v); }
-    public StringProperty unitProperty()        { return unit; }
+    public String getUnit()                         { return unit.get(); }
+    public void   setUnit(String v)                 { unit.set(v); }
+    public StringProperty unitProperty()            { return unit; }
 
-    public double getPrice()                    { return price.get(); }
-    public void setPrice(double v)              { price.set(v); }
-    public DoubleProperty priceProperty()       { return price; }
+    public double getPrice()                        { return price.get(); }
+    public void   setPrice(double v)                { price.set(v); }
+    public DoubleProperty priceProperty()           { return price; }
 
-    public double getPriceQuantity()            { return priceQuantity.get(); }
-    public void setPriceQuantity(double v)      { priceQuantity.set(v <= 0 ? 1.0 : v); }
-    public DoubleProperty priceQuantityProperty() { return priceQuantity; }
+    public double getPriceQuantity()                { return priceQuantity.get(); }
+    public void   setPriceQuantity(double v)        { priceQuantity.set(v <= 0 ? 1.0 : v); }
+    public DoubleProperty priceQuantityProperty()   { return priceQuantity; }
 
     /**
      * Convenience: cost per single base unit.
@@ -75,13 +75,13 @@ public class Ingredient {
         return (pq > 0) ? (price.get() / pq) : price.get();
     }
 
-    public double getLowStockThreshold()              { return lowStockThreshold.get(); }
-    public void setLowStockThreshold(double v)        { lowStockThreshold.set(v); }
-    public DoubleProperty lowStockThresholdProperty() { return lowStockThreshold; }
+    public double getLowStockThreshold()                  { return lowStockThreshold.get(); }
+    public void   setLowStockThreshold(double v)          { lowStockThreshold.set(v); }
+    public DoubleProperty lowStockThresholdProperty()     { return lowStockThreshold; }
 
-    public String getCategory()                 { return category.get(); }
-    public void setCategory(String v)           { category.set(v != null ? v : ""); }
-    public StringProperty categoryProperty()    { return category; }
+    public String getCategory()                     { return category.get(); }
+    public void   setCategory(String v)             { category.set(v != null ? v : ""); }
+    public StringProperty categoryProperty()        { return category; }
 
     public boolean isLowStock() {
         return quantity.get() <= lowStockThreshold.get();

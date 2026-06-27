@@ -11,236 +11,189 @@ import java.util.Map;
 
 public class SalesReportDAO {
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 1 — Dashboard Summary
-    // ═══════════════════════════════════════════════════════════════════════
+    private void ensureReservationFoodItemsTable() {
+        String sql = "CREATE TABLE IF NOT EXISTS reservation_food_items (" +
+                "id BIGSERIAL PRIMARY KEY, " +
+                "reservation_id INTEGER NOT NULL, " +
+                "food_id INTEGER NOT NULL, " +
+                "food_name VARCHAR(255) NOT NULL, " +
+                "quantity INTEGER NOT NULL DEFAULT 1, " +
+                "price DECIMAL(10,2) NOT NULL DEFAULT 0.00)";
+        try (Connection c = DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            System.err.println("[SalesReportDAO] reservation_food_items check: " + e.getMessage());
+        }
+    }
 
     public SalesReportModel.DashboardSummary getDashboardSummary(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         SalesReportModel.DashboardSummary s = new SalesReportModel.DashboardSummary();
-
         LocalDate today = LocalDate.now();
 
         // ── 1A. Sales Today ──
-        // Orders today
         double ordersSalesToday = 0;
-        String ordersTodaySql =
-                "SELECT COALESCE(SUM(total_amount), 0) AS rev " +
-                        "FROM orders " +
-                        "WHERE status = 'Completed' AND DATE(order_date) = ?";
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(ordersTodaySql)) {
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COALESCE(SUM(total_amount),0) FROM orders " +
+                             "WHERE status='Completed' AND DATE(order_date)=?")) {
             ps.setDate(1, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) ordersSalesToday = rs.getDouble("rev");
+            if (rs.next()) ordersSalesToday = rs.getDouble(1);
         }
-
-        // Food reservations today
         double foodResToday = 0;
-        String foodResTodaySql =
-                "SELECT COALESCE(SUM(price), 0) AS rev " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                        "AND status_of_order = 'Completed' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) = ?";
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(foodResTodaySql)) {
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COALESCE(SUM(price),0) FROM reservation " +
+                             "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
+                             "AND CAST(SUBSTRING(date,1,10) AS DATE)=?")) {
             ps.setDate(1, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) foodResToday = rs.getDouble("rev");
+            if (rs.next()) foodResToday = rs.getDouble(1);
         }
-
-        // Event reservations today
         double eventResToday = 0;
-        String eventResTodaySql =
-                "SELECT COALESCE(SUM(price), 0) AS rev " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                        "AND status_of_order = 'Completed' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) = ?";
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(eventResTodaySql)) {
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COALESCE(SUM(price),0) FROM reservation " +
+                             "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
+                             "AND CAST(SUBSTRING(date,1,10) AS DATE)=?")) {
             ps.setDate(1, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) eventResToday = rs.getDouble("rev");
+            if (rs.next()) eventResToday = rs.getDouble(1);
         }
-
         s.setTotalSalesToday(ordersSalesToday + foodResToday + eventResToday);
 
         // ── 1B. Sales This Week ──
         LocalDate weekStart = today.with(java.time.DayOfWeek.MONDAY);
-
-        double ordersWeek = 0;
-        String ordersWeekSql =
-                "SELECT COALESCE(SUM(total_amount), 0) AS rev " +
-                        "FROM orders " +
-                        "WHERE status = 'Completed' " +
-                        "AND DATE(order_date) >= ? AND DATE(order_date) <= ?";
+        double ordersWeek = 0, foodResWeek = 0, eventResWeek = 0;
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(ordersWeekSql)) {
-            ps.setDate(1, Date.valueOf(weekStart));
-            ps.setDate(2, Date.valueOf(today));
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COALESCE(SUM(total_amount),0) FROM orders " +
+                             "WHERE status='Completed' AND DATE(order_date) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(weekStart)); ps.setDate(2, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) ordersWeek = rs.getDouble("rev");
+            if (rs.next()) ordersWeek = rs.getDouble(1);
         }
-
-        double foodResWeek = 0;
-        String foodResWeekSql =
-                "SELECT COALESCE(SUM(price), 0) AS rev " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                        "AND status_of_order = 'Completed' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) >= ? " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) <= ?";
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(foodResWeekSql)) {
-            ps.setDate(1, Date.valueOf(weekStart));
-            ps.setDate(2, Date.valueOf(today));
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COALESCE(SUM(price),0) FROM reservation " +
+                             "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
+                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(weekStart)); ps.setDate(2, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) foodResWeek = rs.getDouble("rev");
+            if (rs.next()) foodResWeek = rs.getDouble(1);
         }
-
-        double eventResWeek = 0;
-        String eventResWeekSql =
-                "SELECT COALESCE(SUM(price), 0) AS rev " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                        "AND status_of_order = 'Completed' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) >= ? " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) <= ?";
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(eventResWeekSql)) {
-            ps.setDate(1, Date.valueOf(weekStart));
-            ps.setDate(2, Date.valueOf(today));
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COALESCE(SUM(price),0) FROM reservation " +
+                             "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
+                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(weekStart)); ps.setDate(2, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) eventResWeek = rs.getDouble("rev");
+            if (rs.next()) eventResWeek = rs.getDouble(1);
         }
-
         s.setTotalSalesWeek(ordersWeek + foodResWeek + eventResWeek);
 
         // ── 1C. Sales This Month ──
         LocalDate monthStart = today.withDayOfMonth(1);
-
-        double ordersMonth = 0;
-        String ordersMonthSql =
-                "SELECT COALESCE(SUM(total_amount), 0) AS rev " +
-                        "FROM orders " +
-                        "WHERE status = 'Completed' " +
-                        "AND DATE(order_date) >= ? AND DATE(order_date) <= ?";
+        double ordersMonth = 0, foodResMonth = 0, eventResMonth = 0;
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(ordersMonthSql)) {
-            ps.setDate(1, Date.valueOf(monthStart));
-            ps.setDate(2, Date.valueOf(today));
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COALESCE(SUM(total_amount),0) FROM orders " +
+                             "WHERE status='Completed' AND DATE(order_date) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(monthStart)); ps.setDate(2, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) ordersMonth = rs.getDouble("rev");
+            if (rs.next()) ordersMonth = rs.getDouble(1);
         }
-
-        double foodResMonth = 0;
-        String foodResMonthSql =
-                "SELECT COALESCE(SUM(price), 0) AS rev " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                        "AND status_of_order = 'Completed' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) >= ? " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) <= ?";
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(foodResMonthSql)) {
-            ps.setDate(1, Date.valueOf(monthStart));
-            ps.setDate(2, Date.valueOf(today));
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COALESCE(SUM(price),0) FROM reservation " +
+                             "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
+                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(monthStart)); ps.setDate(2, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) foodResMonth = rs.getDouble("rev");
+            if (rs.next()) foodResMonth = rs.getDouble(1);
         }
-
-        double eventResMonth = 0;
-        String eventResMonthSql =
-                "SELECT COALESCE(SUM(price), 0) AS rev " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                        "AND status_of_order = 'Completed' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) >= ? " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) <= ?";
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(eventResMonthSql)) {
-            ps.setDate(1, Date.valueOf(monthStart));
-            ps.setDate(2, Date.valueOf(today));
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COALESCE(SUM(price),0) FROM reservation " +
+                             "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
+                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(monthStart)); ps.setDate(2, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
-            if (rs.next()) eventResMonth = rs.getDouble("rev");
+            if (rs.next()) eventResMonth = rs.getDouble(1);
         }
-
         s.setTotalSalesMonth(ordersMonth + foodResMonth + eventResMonth);
 
-        // ── 1D. Order stats in selected date range ──
+        // ── 1D. Period regular order stats ──
+        int periodOrdersCompleted = 0;
         String orderStatsSql =
                 "SELECT " +
-                        "  COALESCE(SUM(CASE WHEN status = 'Pending'   THEN 1 ELSE 0 END), 0) AS pending, " +
-                        "  COALESCE(SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END), 0) AS completed, " +
-                        "  COALESCE(SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END), 0) AS cancelled, " +
-                        "  COALESCE(SUM(CASE WHEN status = 'Completed' THEN total_amount ELSE 0 END), 0) AS order_rev, " +
-                        "  COALESCE(AVG(CASE WHEN status = 'Completed' THEN total_amount END), 0) AS avg_order " +
-                        "FROM orders " +
-                        "WHERE DATE(order_date) BETWEEN ? AND ?";
-
+                        "  COALESCE(SUM(CASE WHEN status='Pending'   THEN 1 ELSE 0 END),0) AS pending, " +
+                        "  COALESCE(SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END),0) AS completed, " +
+                        "  COALESCE(SUM(CASE WHEN status='Cancelled' THEN 1 ELSE 0 END),0) AS cancelled, " +
+                        "  COALESCE(SUM(CASE WHEN status='Completed' THEN total_amount ELSE 0 END),0) AS order_rev, " +
+                        "  COALESCE(AVG(CASE WHEN status='Completed' THEN total_amount END),0) AS avg_order " +
+                        "FROM orders WHERE DATE(order_date) BETWEEN ? AND ?";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(orderStatsSql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 s.setOrderRevenue(rs.getDouble("order_rev"));
                 s.setAverageOrderValue(rs.getDouble("avg_order"));
                 s.setPendingOrders(rs.getInt("pending"));
-                s.setCompletedOrders(rs.getInt("completed"));
+                periodOrdersCompleted = rs.getInt("completed");
+                s.setCompletedOrders(periodOrdersCompleted);
                 s.setCancelledOrders(rs.getInt("cancelled"));
+
+                // ★ Save raw order-only counts BEFORE section 1H merges them
+                s.setRawOrderPending(rs.getInt("pending"));
+                s.setRawOrderCompleted(rs.getInt("completed"));
+                s.setRawOrderCancelled(rs.getInt("cancelled"));
             }
         }
 
-        // ── 1E. Food Reservation stats in selected date range ──
-        // KEY FIX: uses BETWEEN startDate and endDate, not just today
+        // ── 1E. Period food reservation stats ──
+        int periodFoodResCompleted = 0;
         String foodResStatsSql =
                 "SELECT " +
                         "  COALESCE(SUM(CASE WHEN status_of_order IS NULL " +
-                        "     OR UPPER(TRIM(status_of_order)) = 'PENDING' " +
-                        "     OR UPPER(TRIM(status_of_order)) = 'CONFIRMED' THEN 1 ELSE 0 END), 0) AS pending, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order) = 'Completed' THEN 1 ELSE 0 END), 0) AS completed, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order) = 'Cancelled' THEN 1 ELSE 0 END), 0) AS cancelled, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order) = 'Completed' THEN price ELSE 0 END), 0) AS food_res_rev " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?";
-
+                        "     OR UPPER(TRIM(status_of_order)) IN ('PENDING','CONFIRMED') THEN 1 ELSE 0 END),0) AS pending, " +
+                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN 1 ELSE 0 END),0) AS completed, " +
+                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Cancelled' THEN 1 ELSE 0 END),0) AS cancelled, " +
+                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN price ELSE 0 END),0) AS food_res_rev " +
+                        "FROM reservation WHERE UPPER(type_of_reservation)='FOOD' " +
+                        "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(foodResStatsSql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 s.setPendingFoodReservations(rs.getInt("pending"));
-                s.setCompletedFoodReservations(rs.getInt("completed"));
+                periodFoodResCompleted = rs.getInt("completed");
+                s.setCompletedFoodReservations(periodFoodResCompleted);
                 s.setCancelledFoodReservations(rs.getInt("cancelled"));
                 s.setFoodReservationRevenue(rs.getDouble("food_res_rev"));
             }
         }
 
-        // ── 1F. Event Reservation stats in selected date range ──
-        // KEY FIX: uses BETWEEN startDate and endDate, not just today
+        // ── 1F. Period event reservation stats ──
         String eventResStatsSql =
                 "SELECT " +
                         "  COUNT(*) AS total_res, " +
                         "  COALESCE(SUM(CASE WHEN status_of_order IS NULL " +
-                        "     OR UPPER(TRIM(status_of_order)) = 'PENDING' " +
-                        "     OR UPPER(TRIM(status_of_order)) = 'CONFIRMED' THEN 1 ELSE 0 END), 0) AS pending, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order) = 'Completed' THEN 1 ELSE 0 END), 0) AS completed, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order) = 'Cancelled' THEN 1 ELSE 0 END), 0) AS cancelled, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order) = 'Completed' THEN price ELSE 0 END), 0) AS event_res_rev " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?";
-
+                        "     OR UPPER(TRIM(status_of_order)) IN ('PENDING','CONFIRMED') THEN 1 ELSE 0 END),0) AS pending, " +
+                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN 1 ELSE 0 END),0) AS completed, " +
+                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Cancelled' THEN 1 ELSE 0 END),0) AS cancelled, " +
+                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN price ELSE 0 END),0) AS event_res_rev " +
+                        "FROM reservation WHERE UPPER(type_of_reservation)!='FOOD' " +
+                        "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(eventResStatsSql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 s.setTotalReservations(rs.getInt("total_res"));
@@ -251,160 +204,161 @@ public class SalesReportDAO {
             }
         }
 
-        // ── 1G. Combine counts ──
-        // Pending/Completed/Cancelled shown in dashboard = orders + food reservations + event reservations
-        s.setPendingOrders(s.getPendingOrders() + s.getPendingFoodReservations() + s.getPendingReservations());
-        s.setCompletedOrders(s.getCompletedOrders() + s.getCompletedFoodReservations() + s.getCompletedReservations());
-        s.setCancelledOrders(s.getCancelledOrders() + s.getCancelledFoodReservations() + s.getCancelledReservations());
+        // ── 1G. All-time counts for Business Overview KPIs ──
+        int allTimePending = 0, allTimeCompleted = 0, allTimeCancelled = 0;
+
+        try (Connection c = DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT " +
+                             "  COALESCE(SUM(CASE WHEN status='Pending'   THEN 1 ELSE 0 END),0) AS p, " +
+                             "  COALESCE(SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END),0) AS c, " +
+                             "  COALESCE(SUM(CASE WHEN status='Cancelled' THEN 1 ELSE 0 END),0) AS x " +
+                             "FROM orders")) {
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                allTimePending   += rs.getInt("p");
+                allTimeCompleted += rs.getInt("c");
+                allTimeCancelled += rs.getInt("x");
+            }
+        }
+        try (Connection c = DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT " +
+                             "  COALESCE(SUM(CASE WHEN status_of_order IS NULL " +
+                             "    OR UPPER(TRIM(status_of_order)) IN ('PENDING','CONFIRMED') THEN 1 ELSE 0 END),0) AS p, " +
+                             "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN 1 ELSE 0 END),0) AS c, " +
+                             "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Cancelled' THEN 1 ELSE 0 END),0) AS x " +
+                             "FROM reservation WHERE UPPER(type_of_reservation)='FOOD'")) {
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                allTimePending   += rs.getInt("p");
+                allTimeCompleted += rs.getInt("c");
+                allTimeCancelled += rs.getInt("x");
+            }
+        }
+        try (Connection c = DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT " +
+                             "  COALESCE(SUM(CASE WHEN status_of_order IS NULL " +
+                             "    OR UPPER(TRIM(status_of_order)) IN ('PENDING','CONFIRMED') THEN 1 ELSE 0 END),0) AS p, " +
+                             "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN 1 ELSE 0 END),0) AS c, " +
+                             "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Cancelled' THEN 1 ELSE 0 END),0) AS x " +
+                             "FROM reservation WHERE UPPER(type_of_reservation)!='FOOD'")) {
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                allTimePending   += rs.getInt("p");
+                allTimeCompleted += rs.getInt("c");
+                allTimeCancelled += rs.getInt("x");
+            }
+        }
+
+        s.setAllTimePendingTotal(allTimePending);
+        s.setAllTimeCompletedTotal(allTimeCompleted);
+        s.setAllTimeCancelledTotal(allTimeCancelled);
+
+        // ── 1H. Combine period counts ──
+        s.setPendingOrders(s.getPendingOrders() + s.getPendingFoodReservations());
+        s.setCompletedOrders(periodOrdersCompleted + periodFoodResCompleted);
+        s.setCancelledOrders(s.getCancelledOrders() + s.getCancelledFoodReservations());
         s.setTotalOrders(s.getCompletedOrders());
 
-        // ── 1H. Revenue totals ──
         s.setFoodRevenue(s.getOrderRevenue() + s.getFoodReservationRevenue());
         s.setTotalRevenue(s.getFoodRevenue() + s.getReservationRevenue());
 
         return s;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 2 — Order Sales Report
-    // ═══════════════════════════════════════════════════════════════════════
-
     public List<SalesReportModel.OrderSalesRow> getOrderSalesReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         String sql =
-                "SELECT " +
-                        "  sale_date, " +
-                        "  SUM(order_count)    AS order_count, " +
-                        "  SUM(revenue)        AS revenue, " +
-                        "  SUM(regular_orders) AS regular_orders, " +
-                        "  SUM(food_res)       AS food_res " +
+                "SELECT sale_date, " +
+                        "  SUM(order_count) AS order_count, SUM(revenue) AS revenue, " +
+                        "  SUM(regular_orders) AS regular_orders, SUM(food_res) AS food_res " +
                         "FROM (" +
-                        "  SELECT " +
-                        "    DATE(order_date)               AS sale_date, " +
-                        "    COUNT(*)                       AS order_count, " +
-                        "    COALESCE(SUM(total_amount), 0) AS revenue, " +
-                        "    COUNT(*)                       AS regular_orders, " +
-                        "    0                              AS food_res " +
-                        "  FROM orders " +
-                        "  WHERE status = 'Completed' " +
-                        "  AND DATE(order_date) BETWEEN ? AND ? " +
+                        "  SELECT DATE(order_date) AS sale_date, COUNT(*) AS order_count, " +
+                        "    COALESCE(SUM(total_amount),0) AS revenue, COUNT(*) AS regular_orders, 0 AS food_res " +
+                        "  FROM orders WHERE status='Completed' AND DATE(order_date) BETWEEN ? AND ? " +
                         "  GROUP BY DATE(order_date) " +
                         "  UNION ALL " +
-                        "  SELECT " +
-                        "    CAST(SUBSTRING(date, 1, 10) AS DATE) AS sale_date, " +
-                        "    COUNT(*)                              AS order_count, " +
-                        "    COALESCE(SUM(price), 0)               AS revenue, " +
-                        "    0                                     AS regular_orders, " +
-                        "    COUNT(*)                              AS food_res " +
-                        "  FROM reservation " +
-                        "  WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                        "  AND status_of_order = 'Completed' " +
-                        "  AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ? " +
-                        "  GROUP BY CAST(SUBSTRING(date, 1, 10) AS DATE) " +
-                        ") combined " +
-                        "GROUP BY sale_date " +
-                        "ORDER BY sale_date DESC";
+                        "  SELECT CAST(SUBSTRING(date,1,10) AS DATE) AS sale_date, COUNT(*) AS order_count, " +
+                        "    COALESCE(SUM(price),0) AS revenue, 0 AS regular_orders, COUNT(*) AS food_res " +
+                        "  FROM reservation WHERE UPPER(type_of_reservation)='FOOD' " +
+                        "  AND status_of_order='Completed' " +
+                        "  AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  GROUP BY CAST(SUBSTRING(date,1,10) AS DATE) " +
+                        ") combined GROUP BY sale_date ORDER BY sale_date DESC";
 
         List<SalesReportModel.OrderSalesRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
-            ps.setDate(3, Date.valueOf(startDate));
-            ps.setDate(4, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(3, Date.valueOf(startDate)); ps.setDate(4, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 list.add(new SalesReportModel.OrderSalesRow(
-                        rs.getString("sale_date"),
-                        rs.getInt("order_count"),
-                        rs.getDouble("revenue"),
-                        rs.getInt("regular_orders"),
-                        rs.getInt("food_res")
-                ));
+                        rs.getString("sale_date"), rs.getInt("order_count"),
+                        rs.getDouble("revenue"), rs.getInt("regular_orders"),
+                        rs.getInt("food_res")));
             }
         }
         return list;
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 3 — Reservation Sales Report (Event only)
-    // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.ReservationSalesRow> getReservationSalesReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         String sql =
-                "SELECT " +
-                        "  COALESCE(NULLIF(TRIM(package_name), ''), 'Unknown Package') AS pkg_name, " +
-                        "  COUNT(*) AS bookings, " +
-                        "  COALESCE(SUM(price), 0) AS revenue " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                        "AND status_of_order = 'Completed' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ? " +
-                        "GROUP BY COALESCE(NULLIF(TRIM(package_name), ''), 'Unknown Package') " +
+                "SELECT COALESCE(NULLIF(TRIM(package_name),''),'Unknown Package') AS pkg_name, " +
+                        "  COUNT(*) AS bookings, COALESCE(SUM(price),0) AS revenue " +
+                        "FROM reservation WHERE UPPER(type_of_reservation)!='FOOD' " +
+                        "AND status_of_order='Completed' " +
+                        "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "GROUP BY COALESCE(NULLIF(TRIM(package_name),''),'Unknown Package') " +
                         "ORDER BY revenue DESC";
 
         List<SalesReportModel.ReservationSalesRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 list.add(new SalesReportModel.ReservationSalesRow(
-                        rs.getString("pkg_name"),
-                        rs.getInt("bookings"),
-                        rs.getDouble("revenue")
-                ));
+                        rs.getString("pkg_name"), rs.getInt("bookings"), rs.getDouble("revenue")));
             }
         }
         return list;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 4 — Combined Revenue Breakdown
-    // ═══════════════════════════════════════════════════════════════════════
-
     public List<SalesReportModel.CombinedRevenueRow> getCombinedRevenue(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         List<SalesReportModel.CombinedRevenueRow> list = new ArrayList<>();
+        double orderRev = 0, foodResRev = 0, eventResRev = 0;
 
-        double orderRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                     "SELECT COALESCE(SUM(total_amount), 0) FROM orders " +
-                             "WHERE status = 'Completed' AND DATE(order_date) BETWEEN ? AND ?")) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+                     "SELECT COALESCE(SUM(total_amount),0) FROM orders " +
+                             "WHERE status='Completed' AND DATE(order_date) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) orderRev = rs.getDouble(1);
         }
-
-        double foodResRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                     "SELECT COALESCE(SUM(price), 0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                             "AND status_of_order = 'Completed' " +
-                             "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?")) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+                     "SELECT COALESCE(SUM(price),0) FROM reservation " +
+                             "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
+                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) foodResRev = rs.getDouble(1);
         }
-
-        double eventResRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                     "SELECT COALESCE(SUM(price), 0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                             "AND status_of_order = 'Completed' " +
-                             "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?")) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+                     "SELECT COALESCE(SUM(price),0) FROM reservation " +
+                             "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
+                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) eventResRev = rs.getDouble(1);
         }
@@ -417,345 +371,288 @@ public class SalesReportDAO {
         return list;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 5 — Product Performance
-    // ═══════════════════════════════════════════════════════════════════════
-
     public List<SalesReportModel.ProductPerformanceRow> getProductPerformance(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
+        ensureReservationFoodItemsTable();
+
         String sql =
-                "SELECT " +
-                        "  od.food_name, " +
-                        "  SUM(od.quantity) AS qty_sold, " +
-                        "  COALESCE(SUM(od.subtotal), 0) AS revenue " +
-                        "FROM order_details od " +
-                        "INNER JOIN orders o ON od.order_id = o.id " +
-                        "WHERE o.status = 'Completed' " +
-                        "AND DATE(o.order_date) BETWEEN ? AND ? " +
-                        "GROUP BY od.food_name " +
-                        "ORDER BY qty_sold DESC " +
-                        "LIMIT 20";
+                "SELECT food_name, SUM(qty_sold) AS qty_sold, SUM(revenue) AS revenue " +
+                        "FROM (" +
+                        "  SELECT od.food_name, SUM(od.quantity) AS qty_sold, " +
+                        "    COALESCE(SUM(od.subtotal),0) AS revenue " +
+                        "  FROM order_details od " +
+                        "  INNER JOIN orders o ON od.order_id = o.id " +
+                        "  WHERE o.status='Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
+                        "  GROUP BY od.food_name " +
+                        "  UNION ALL " +
+                        "  SELECT rfi.food_name, SUM(rfi.quantity) AS qty_sold, " +
+                        "    COALESCE(SUM(rfi.quantity * rfi.price),0) AS revenue " +
+                        "  FROM reservation_food_items rfi " +
+                        "  INNER JOIN reservation r ON rfi.reservation_id = r.id " +
+                        "  WHERE r.status_of_order='Completed' " +
+                        "  AND UPPER(r.type_of_reservation)='FOOD' " +
+                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  GROUP BY rfi.food_name " +
+                        ") combined " +
+                        "GROUP BY food_name ORDER BY qty_sold DESC LIMIT 20";
 
         List<SalesReportModel.ProductPerformanceRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(3, Date.valueOf(startDate)); ps.setDate(4, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 list.add(new SalesReportModel.ProductPerformanceRow(
-                        rs.getString("food_name"),
-                        rs.getInt("qty_sold"),
-                        rs.getDouble("revenue")
-                ));
+                        rs.getString("food_name"), rs.getInt("qty_sold"), rs.getDouble("revenue")));
             }
         }
         return list;
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 6 — Payment Method Report
-    // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.PaymentMethodRow> getPaymentMethodReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         String sql =
-                "SELECT " +
-                        "  COALESCE(NULLIF(TRIM(payment_method), ''), 'Cash') AS payment_method, " +
-                        "  COALESCE(SUM(total_amount), 0) AS revenue, " +
-                        "  COUNT(*) AS txn_count " +
-                        "FROM orders " +
-                        "WHERE status = 'Completed' " +
-                        "AND DATE(order_date) BETWEEN ? AND ? " +
-                        "GROUP BY COALESCE(NULLIF(TRIM(payment_method), ''), 'Cash') " +
-                        "ORDER BY revenue DESC";
+                "SELECT COALESCE(NULLIF(TRIM(payment_method),''),'Cash') AS payment_method, " +
+                        "  COALESCE(SUM(total_amount),0) AS revenue, COUNT(*) AS txn_count " +
+                        "FROM orders WHERE status='Completed' AND DATE(order_date) BETWEEN ? AND ? " +
+                        "GROUP BY COALESCE(NULLIF(TRIM(payment_method),''),'Cash') ORDER BY revenue DESC";
 
         List<SalesReportModel.PaymentMethodRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 list.add(new SalesReportModel.PaymentMethodRow(
-                        rs.getString("payment_method"),
-                        rs.getDouble("revenue"),
-                        rs.getInt("txn_count")
-                ));
+                        rs.getString("payment_method"), rs.getDouble("revenue"), rs.getInt("txn_count")));
             }
         }
         return list;
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 7 — Ingredient Cost Report
-    // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.IngredientCostRow> getIngredientCostReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
+        ensureReservationFoodItemsTable();
+
         String sql =
-                "SELECT " +
-                        "  i.ingredient_name, " +
-                        "  COALESCE(SUM(mi.quantity_required * od.quantity), 0) AS used_qty, " +
-                        "  i.unit, " +
-                        "  COALESCE(SUM((i.price / NULLIF(i.price_quantity, 0)) * mi.quantity_required * od.quantity), 0) AS total_cost " +
-                        "FROM order_details od " +
-                        "INNER JOIN orders o ON od.order_id = o.id " +
-                        "INNER JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
-                        "INNER JOIN inventory i ON i.id = mi.inventory_id " +
-                        "WHERE o.status = 'Completed' " +
-                        "AND DATE(o.order_date) BETWEEN ? AND ? " +
-                        "GROUP BY i.ingredient_name, i.unit " +
-                        "ORDER BY total_cost DESC";
+                "SELECT ingredient_name, SUM(used_qty) AS used_qty, unit, SUM(total_cost) AS total_cost " +
+                        "FROM (" +
+                        "  SELECT i.ingredient_name, " +
+                        "    COALESCE(SUM(mi.quantity_required * od.quantity),0) AS used_qty, i.unit, " +
+                        "    COALESCE(SUM((i.price / NULLIF(i.price_quantity,0)) * mi.quantity_required * od.quantity),0) AS total_cost " +
+                        "  FROM order_details od " +
+                        "  INNER JOIN orders o ON od.order_id = o.id " +
+                        "  INNER JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
+                        "  INNER JOIN inventory i ON i.id = mi.inventory_id " +
+                        "  WHERE o.status='Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
+                        "  GROUP BY i.ingredient_name, i.unit " +
+                        "  UNION ALL " +
+                        "  SELECT i.ingredient_name, " +
+                        "    COALESCE(SUM(mi.quantity_required * rfi.quantity),0) AS used_qty, i.unit, " +
+                        "    COALESCE(SUM((i.price / NULLIF(i.price_quantity,0)) * mi.quantity_required * rfi.quantity),0) AS total_cost " +
+                        "  FROM reservation_food_items rfi " +
+                        "  INNER JOIN reservation r ON rfi.reservation_id = r.id " +
+                        "  INNER JOIN menu_ingredients mi ON mi.food_id = rfi.food_id " +
+                        "  INNER JOIN inventory i ON i.id = mi.inventory_id " +
+                        "  WHERE r.status_of_order='Completed' " +
+                        "  AND UPPER(r.type_of_reservation)='FOOD' " +
+                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  GROUP BY i.ingredient_name, i.unit " +
+                        ") combined " +
+                        "GROUP BY ingredient_name, unit ORDER BY total_cost DESC";
 
         List<SalesReportModel.IngredientCostRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(3, Date.valueOf(startDate)); ps.setDate(4, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 list.add(new SalesReportModel.IngredientCostRow(
-                        rs.getString("ingredient_name"),
-                        rs.getDouble("used_qty"),
-                        rs.getString("unit"),
-                        rs.getDouble("total_cost")
-                ));
+                        rs.getString("ingredient_name"), rs.getDouble("used_qty"),
+                        rs.getString("unit"), rs.getDouble("total_cost")));
             }
         }
         return list;
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 8 — Packaging Cost Report
-    // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.PackagingCostRow> getPackagingCostReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         String sql =
-                "SELECT " +
-                        "  p.packaging_name, " +
-                        "  COALESCE(SUM(mp.quantity_required * od.quantity), 0) AS used_qty, " +
-                        "  p.unit, " +
-                        "  COALESCE(SUM(mp.quantity_required * od.quantity * p.price), 0) AS total_cost " +
+                "SELECT p.packaging_name, " +
+                        "  COALESCE(SUM(mp.quantity_required * od.quantity),0) AS used_qty, p.unit, " +
+                        "  COALESCE(SUM(mp.quantity_required * od.quantity * p.price),0) AS total_cost " +
                         "FROM order_details od " +
                         "INNER JOIN orders o ON od.order_id = o.id " +
                         "INNER JOIN menu_packaging mp ON mp.menu_item_name = od.food_name " +
                         "INNER JOIN packaging p ON p.id = mp.packaging_id " +
-                        "WHERE o.status = 'Completed' " +
-                        "AND DATE(o.order_date) BETWEEN ? AND ? " +
-                        "GROUP BY p.packaging_name, p.unit " +
-                        "ORDER BY total_cost DESC";
+                        "WHERE o.status='Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
+                        "GROUP BY p.packaging_name, p.unit ORDER BY total_cost DESC";
 
         List<SalesReportModel.PackagingCostRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 list.add(new SalesReportModel.PackagingCostRow(
-                        rs.getString("packaging_name"),
-                        rs.getDouble("used_qty"),
-                        rs.getString("unit"),
-                        rs.getDouble("total_cost")
-                ));
+                        rs.getString("packaging_name"), rs.getDouble("used_qty"),
+                        rs.getString("unit"), rs.getDouble("total_cost")));
             }
         }
         return list;
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 9 — Gross Profit
-    // ═══════════════════════════════════════════════════════════════════════
 
     public SalesReportModel.GrossProfit getGrossProfit(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         SalesReportModel.GrossProfit gp = new SalesReportModel.GrossProfit();
 
-        // Revenue = completed orders + completed food reservations + completed event reservations
-        double orderRev = 0;
+        double orderRev = 0, foodResRev = 0, eventResRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                     "SELECT COALESCE(SUM(total_amount), 0) FROM orders " +
-                             "WHERE status = 'Completed' AND DATE(order_date) BETWEEN ? AND ?")) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+                     "SELECT COALESCE(SUM(total_amount),0) FROM orders " +
+                             "WHERE status='Completed' AND DATE(order_date) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) orderRev = rs.getDouble(1);
         }
-
-        double foodResRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                     "SELECT COALESCE(SUM(price), 0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                             "AND status_of_order = 'Completed' " +
-                             "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?")) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+                     "SELECT COALESCE(SUM(price),0) FROM reservation " +
+                             "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
+                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) foodResRev = rs.getDouble(1);
         }
-
-        double eventResRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                     "SELECT COALESCE(SUM(price), 0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                             "AND status_of_order = 'Completed' " +
-                             "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ?")) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+                     "SELECT COALESCE(SUM(price),0) FROM reservation " +
+                             "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
+                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) eventResRev = rs.getDouble(1);
         }
-
         gp.setRevenue(orderRev + foodResRev + eventResRev);
 
-        String ingCostSql =
-                "SELECT COALESCE(SUM((i.price / NULLIF(i.price_quantity, 0)) * mi.quantity_required * od.quantity), 0) " +
-                        "FROM order_details od " +
-                        "INNER JOIN orders o ON od.order_id = o.id " +
-                        "INNER JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
-                        "INNER JOIN inventory i ON i.id = mi.inventory_id " +
-                        "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
+        ensureReservationFoodItemsTable();
 
+        String ingCostSql =
+                "SELECT COALESCE(SUM(cost),0) FROM (" +
+                        "  SELECT SUM((i.price / NULLIF(i.price_quantity,0)) * mi.quantity_required * od.quantity) AS cost " +
+                        "  FROM order_details od " +
+                        "  INNER JOIN orders o ON od.order_id=o.id " +
+                        "  INNER JOIN menu_ingredients mi ON mi.food_id=od.food_id " +
+                        "  INNER JOIN inventory i ON i.id=mi.inventory_id " +
+                        "  WHERE o.status='Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
+                        "  UNION ALL " +
+                        "  SELECT SUM((i.price / NULLIF(i.price_quantity,0)) * mi.quantity_required * rfi.quantity) AS cost " +
+                        "  FROM reservation_food_items rfi " +
+                        "  INNER JOIN reservation r ON rfi.reservation_id=r.id " +
+                        "  INNER JOIN menu_ingredients mi ON mi.food_id=rfi.food_id " +
+                        "  INNER JOIN inventory i ON i.id=mi.inventory_id " +
+                        "  WHERE r.status_of_order='Completed' AND UPPER(r.type_of_reservation)='FOOD' " +
+                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        ") t";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(ingCostSql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(3, Date.valueOf(startDate)); ps.setDate(4, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) gp.setIngredientCost(rs.getDouble(1));
         }
 
         String pkgCostSql =
-                "SELECT COALESCE(SUM(mp.quantity_required * od.quantity * p.price), 0) " +
-                        "FROM order_details od " +
-                        "INNER JOIN orders o ON od.order_id = o.id " +
-                        "INNER JOIN menu_packaging mp ON mp.menu_item_name = od.food_name " +
-                        "INNER JOIN packaging p ON p.id = mp.packaging_id " +
-                        "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
-
+                "SELECT COALESCE(SUM(mp.quantity_required * od.quantity * p.price),0) " +
+                        "FROM order_details od INNER JOIN orders o ON od.order_id=o.id " +
+                        "INNER JOIN menu_packaging mp ON mp.menu_item_name=od.food_name " +
+                        "INNER JOIN packaging p ON p.id=mp.packaging_id " +
+                        "WHERE o.status='Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(pkgCostSql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) gp.setPackagingCost(rs.getDouble(1));
         }
 
         double profit = gp.getRevenue() - gp.getIngredientCost() - gp.getPackagingCost();
         gp.setGrossProfit(profit);
-        double margin = gp.getRevenue() > 0 ? (profit / gp.getRevenue()) * 100.0 : 0.0;
-        gp.setGrossMarginPercent(margin);
+        gp.setGrossMarginPercent(
+                gp.getRevenue() > 0 ? (profit / gp.getRevenue()) * 100.0 : 0.0);
         return gp;
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 10 — Event Reservation Status Report
-    // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.ReservationStatusRow> getReservationStatusReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         String sql =
-                "SELECT " +
-                        "  COALESCE(NULLIF(TRIM(status_of_order), ''), 'Pending') AS status, " +
-                        "  COUNT(*) AS cnt " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ? " +
-                        "GROUP BY COALESCE(NULLIF(TRIM(status_of_order), ''), 'Pending') " +
-                        "ORDER BY cnt DESC";
+                "SELECT COALESCE(NULLIF(TRIM(status_of_order),''),'Pending') AS status, COUNT(*) AS cnt " +
+                        "FROM reservation WHERE UPPER(type_of_reservation)!='FOOD' " +
+                        "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "GROUP BY COALESCE(NULLIF(TRIM(status_of_order),''),'Pending') ORDER BY cnt DESC";
 
         List<SalesReportModel.ReservationStatusRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
+            while (rs.next())
                 list.add(new SalesReportModel.ReservationStatusRow(
                         rs.getString("status"), rs.getInt("cnt")));
-            }
         }
         return list;
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 11 — Food Reservation Status Report
-    // ═══════════════════════════════════════════════════════════════════════
 
     public List<SalesReportModel.ReservationStatusRow> getFoodReservationStatusReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         String sql =
-                "SELECT " +
-                        "  COALESCE(NULLIF(TRIM(status_of_order), ''), 'Pending') AS status, " +
-                        "  COUNT(*) AS cnt " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) BETWEEN ? AND ? " +
-                        "GROUP BY COALESCE(NULLIF(TRIM(status_of_order), ''), 'Pending') " +
-                        "ORDER BY cnt DESC";
+                "SELECT COALESCE(NULLIF(TRIM(status_of_order),''),'Pending') AS status, COUNT(*) AS cnt " +
+                        "FROM reservation WHERE UPPER(type_of_reservation)='FOOD' " +
+                        "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "GROUP BY COALESCE(NULLIF(TRIM(status_of_order),''),'Pending') ORDER BY cnt DESC";
 
         List<SalesReportModel.ReservationStatusRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
+            while (rs.next())
                 list.add(new SalesReportModel.ReservationStatusRow(
                         rs.getString("status"), rs.getInt("cnt")));
-            }
         }
         return list;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 12 — Monthly Trend (last 12 months)
-    // ═══════════════════════════════════════════════════════════════════════
-
     public List<SalesReportModel.MonthlyTrendRow> getMonthlyTrendReport() throws SQLException {
 
         String ordersSql =
-                "SELECT " +
-                        "  TO_CHAR(DATE_TRUNC('month', order_date), 'YYYY-MM') AS mo, " +
-                        "  COALESCE(SUM(total_amount), 0) AS revenue " +
-                        "FROM orders " +
-                        "WHERE status = 'Completed' " +
-                        "AND order_date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '11 months' " +
-                        "GROUP BY DATE_TRUNC('month', order_date) " +
-                        "ORDER BY DATE_TRUNC('month', order_date)";
+                "SELECT TO_CHAR(DATE_TRUNC('month',order_date),'YYYY-MM') AS mo, " +
+                        "  COALESCE(SUM(total_amount),0) AS revenue FROM orders " +
+                        "WHERE status='Completed' " +
+                        "AND order_date >= DATE_TRUNC('month',CURRENT_DATE) - INTERVAL '11 months' " +
+                        "GROUP BY DATE_TRUNC('month',order_date) ORDER BY DATE_TRUNC('month',order_date)";
 
         String foodResSql =
-                "SELECT " +
-                        "  TO_CHAR(DATE_TRUNC('month', CAST(SUBSTRING(date, 1, 10) AS DATE)), 'YYYY-MM') AS mo, " +
-                        "  COALESCE(SUM(price), 0) AS revenue " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) = 'FOOD' " +
-                        "AND status_of_order = 'Completed' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '11 months' " +
-                        "GROUP BY DATE_TRUNC('month', CAST(SUBSTRING(date, 1, 10) AS DATE)) " +
-                        "ORDER BY mo";
+                "SELECT TO_CHAR(DATE_TRUNC('month',CAST(SUBSTRING(date,1,10) AS DATE)),'YYYY-MM') AS mo, " +
+                        "  COALESCE(SUM(price),0) AS revenue FROM reservation " +
+                        "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
+                        "AND CAST(SUBSTRING(date,1,10) AS DATE) >= DATE_TRUNC('month',CURRENT_DATE) - INTERVAL '11 months' " +
+                        "GROUP BY DATE_TRUNC('month',CAST(SUBSTRING(date,1,10) AS DATE)) ORDER BY mo";
 
         String eventResSql =
-                "SELECT " +
-                        "  TO_CHAR(DATE_TRUNC('month', CAST(SUBSTRING(date, 1, 10) AS DATE)), 'YYYY-MM') AS mo, " +
-                        "  COALESCE(SUM(price), 0) AS revenue " +
-                        "FROM reservation " +
-                        "WHERE UPPER(type_of_reservation) != 'FOOD' " +
-                        "AND status_of_order = 'Completed' " +
-                        "AND CAST(SUBSTRING(date, 1, 10) AS DATE) >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '11 months' " +
-                        "GROUP BY DATE_TRUNC('month', CAST(SUBSTRING(date, 1, 10) AS DATE)) " +
-                        "ORDER BY mo";
+                "SELECT TO_CHAR(DATE_TRUNC('month',CAST(SUBSTRING(date,1,10) AS DATE)),'YYYY-MM') AS mo, " +
+                        "  COALESCE(SUM(price),0) AS revenue FROM reservation " +
+                        "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
+                        "AND CAST(SUBSTRING(date,1,10) AS DATE) >= DATE_TRUNC('month',CURRENT_DATE) - INTERVAL '11 months' " +
+                        "GROUP BY DATE_TRUNC('month',CAST(SUBSTRING(date,1,10) AS DATE)) ORDER BY mo";
 
         Map<String, Double> ordersMap   = new LinkedHashMap<>();
         Map<String, Double> foodResMap  = new LinkedHashMap<>();
@@ -780,37 +677,41 @@ public class SalesReportDAO {
         List<SalesReportModel.MonthlyTrendRow> list = new ArrayList<>();
         LocalDate now = LocalDate.now();
         for (int i = 11; i >= 0; i--) {
-            LocalDate mo  = now.minusMonths(i).withDayOfMonth(1);
-            String key    = String.format("%04d-%02d", mo.getYear(), mo.getMonthValue());
-            String label  = mo.getMonth().getDisplayName(
-                    java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH
-            ) + " " + mo.getYear();
+            LocalDate mo = now.minusMonths(i).withDayOfMonth(1);
+            String key   = String.format("%04d-%02d", mo.getYear(), mo.getMonthValue());
+            String label = mo.getMonth().getDisplayName(
+                    java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
+                    + " " + mo.getYear();
             list.add(new SalesReportModel.MonthlyTrendRow(
                     label,
                     ordersMap.getOrDefault(key, 0.0),
                     foodResMap.getOrDefault(key, 0.0),
-                    eventResMap.getOrDefault(key, 0.0)
-            ));
+                    eventResMap.getOrDefault(key, 0.0)));
         }
         return list;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // HELPERS
-    // ═══════════════════════════════════════════════════════════════════════
-
     public double getTotalIngredientCost(LocalDate startDate, LocalDate endDate) throws SQLException {
+        ensureReservationFoodItemsTable();
         String sql =
-                "SELECT COALESCE(SUM((i.price / NULLIF(i.price_quantity, 0)) * mi.quantity_required * od.quantity), 0) " +
-                        "FROM order_details od " +
-                        "INNER JOIN orders o ON od.order_id = o.id " +
-                        "INNER JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
-                        "INNER JOIN inventory i ON i.id = mi.inventory_id " +
-                        "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
+                "SELECT COALESCE(SUM(cost),0) FROM (" +
+                        "  SELECT SUM((i.price / NULLIF(i.price_quantity,0)) * mi.quantity_required * od.quantity) AS cost " +
+                        "  FROM order_details od INNER JOIN orders o ON od.order_id=o.id " +
+                        "  INNER JOIN menu_ingredients mi ON mi.food_id=od.food_id " +
+                        "  INNER JOIN inventory i ON i.id=mi.inventory_id " +
+                        "  WHERE o.status='Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
+                        "  UNION ALL " +
+                        "  SELECT SUM((i.price / NULLIF(i.price_quantity,0)) * mi.quantity_required * rfi.quantity) AS cost " +
+                        "  FROM reservation_food_items rfi INNER JOIN reservation r ON rfi.reservation_id=r.id " +
+                        "  INNER JOIN menu_ingredients mi ON mi.food_id=rfi.food_id " +
+                        "  INNER JOIN inventory i ON i.id=mi.inventory_id " +
+                        "  WHERE r.status_of_order='Completed' AND UPPER(r.type_of_reservation)='FOOD' " +
+                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        ") t";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(3, Date.valueOf(startDate)); ps.setDate(4, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             return rs.next() ? rs.getDouble(1) : 0.0;
         }
@@ -818,16 +719,14 @@ public class SalesReportDAO {
 
     public double getTotalPackagingCost(LocalDate startDate, LocalDate endDate) throws SQLException {
         String sql =
-                "SELECT COALESCE(SUM(mp.quantity_required * od.quantity * p.price), 0) " +
-                        "FROM order_details od " +
-                        "INNER JOIN orders o ON od.order_id = o.id " +
-                        "INNER JOIN menu_packaging mp ON mp.menu_item_name = od.food_name " +
-                        "INNER JOIN packaging p ON p.id = mp.packaging_id " +
-                        "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
+                "SELECT COALESCE(SUM(mp.quantity_required * od.quantity * p.price),0) " +
+                        "FROM order_details od INNER JOIN orders o ON od.order_id=o.id " +
+                        "INNER JOIN menu_packaging mp ON mp.menu_item_name=od.food_name " +
+                        "INNER JOIN packaging p ON p.id=mp.packaging_id " +
+                        "WHERE o.status='Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate));
-            ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             return rs.next() ? rs.getDouble(1) : 0.0;
         }

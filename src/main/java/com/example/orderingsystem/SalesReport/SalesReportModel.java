@@ -2,146 +2,127 @@ package com.example.orderingsystem.SalesReport;
 
 import javafx.beans.property.*;
 
-/**
- * SalesReportModel — JavaFX-observable data models for all Sales Report tables and charts.
- *
- * KEY CHANGES FROM ORIGINAL:
- * ─────────────────────────────────────────────────────────────────────────────
- * 1. DashboardSummary now has SEPARATE fields for:
- *    - Food Orders (regular orders table)
- *    - Food Reservations (type_of_reservation = 'Food')
- *    - Event Reservations (type_of_reservation != 'Food')
- *    - Combined Food Revenue = Orders + Food Reservations
- *    - Reservation Revenue = Event Reservations ONLY
- *
- * 2. New FoodReservationMetricsRow for Food Reservation status counters.
- * 3. New EventReservationMetricsRow for Event Reservation status counters.
- * 4. OrderSalesRow now covers both regular Orders AND Food Reservations combined.
- * 5. ReservationSalesRow covers Event Reservations ONLY.
- * 6. All JavaFX Properties preserved for TableView binding.
- * ─────────────────────────────────────────────────────────────────────────────
- */
 public class SalesReportModel {
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 1 — Dashboard Summary KPI
-    // ═══════════════════════════════════════════════════════════════════════
 
     public static class DashboardSummary {
 
-        // ── Sales Today / Week / Month ──────────────────────────────────────
-        // Includes: Completed Orders + Completed Food Reservations
         private double totalSalesToday;
         private double totalSalesWeek;
         private double totalSalesMonth;
 
-        // ── Order Counts (Orders + Food Reservations) ───────────────────────
-        // totalOrders = completed orders + completed food reservations
-        // Does NOT include event reservations, pending, or cancelled
         private int totalOrders;
-        private int pendingOrders;          // pending orders + pending food reservations
-        private int completedOrders;        // completed orders + completed food reservations
-        private int cancelledOrders;        // cancelled orders + cancelled food reservations
+        private int pendingOrders;
+        private int completedOrders;
+        private int cancelledOrders;
 
-        // ── Reservation Totals (Event only) ────────────────────────────────
-        private int  totalReservations;     // all event reservations in period
-        private int  pendingReservations;   // pending event reservations
-        private int  completedReservations; // completed event reservations
-        private int  cancelledReservations; // cancelled event reservations
+        private int  totalReservations;
+        private int  pendingReservations;
+        private int  completedReservations;
+        private int  cancelledReservations;
 
-        // ── Food Reservation Counts (separate from orders) ─────────────────
         private int pendingFoodReservations;
         private int completedFoodReservations;
         private int cancelledFoodReservations;
 
-        // ── Revenue ─────────────────────────────────────────────────────────
-        // foodRevenue = orders revenue + food reservation revenue
         private double foodRevenue;
-        // reservationRevenue = ONLY event reservation revenue
         private double reservationRevenue;
-        // foodReservationRevenue = food reservation portion of foodRevenue
         private double foodReservationRevenue;
-        // orderRevenue = regular orders portion of foodRevenue
         private double orderRevenue;
-        // totalRevenue = foodRevenue + reservationRevenue
         private double totalRevenue;
-
-        // ── Average ─────────────────────────────────────────────────────────
         private double averageOrderValue;
 
-        // ── Getters / Setters ────────────────────────────────────────────────
+        private int allTimePendingTotal;
+        private int allTimeCompletedTotal;
+        private int allTimeCancelledTotal;
 
-        public double getTotalSalesToday()        { return totalSalesToday; }
-        public void   setTotalSalesToday(double v){ totalSalesToday = v; }
+        // Raw order-table-only counts saved before DAO 1H merges them
+        private int rawOrderPending;
+        private int rawOrderCompleted;
+        private int rawOrderCancelled;
 
-        public double getTotalSalesWeek()         { return totalSalesWeek; }
-        public void   setTotalSalesWeek(double v) { totalSalesWeek = v; }
+        public double getTotalSalesToday()         { return totalSalesToday; }
+        public void   setTotalSalesToday(double v) { totalSalesToday = v; }
 
-        public double getTotalSalesMonth()        { return totalSalesMonth; }
-        public void   setTotalSalesMonth(double v){ totalSalesMonth = v; }
+        public double getTotalSalesWeek()          { return totalSalesWeek; }
+        public void   setTotalSalesWeek(double v)  { totalSalesWeek = v; }
 
-        public int    getTotalOrders()            { return totalOrders; }
-        public void   setTotalOrders(int v)       { totalOrders = v; }
+        public double getTotalSalesMonth()         { return totalSalesMonth; }
+        public void   setTotalSalesMonth(double v) { totalSalesMonth = v; }
 
-        public int    getPendingOrders()          { return pendingOrders; }
-        public void   setPendingOrders(int v)     { pendingOrders = v; }
+        public int    getTotalOrders()             { return totalOrders; }
+        public void   setTotalOrders(int v)        { totalOrders = v; }
 
-        public int    getCompletedOrders()        { return completedOrders; }
-        public void   setCompletedOrders(int v)   { completedOrders = v; }
+        public int    getPendingOrders()           { return pendingOrders; }
+        public void   setPendingOrders(int v)      { pendingOrders = v; }
 
-        public int    getCancelledOrders()        { return cancelledOrders; }
-        public void   setCancelledOrders(int v)   { cancelledOrders = v; }
+        public int    getCompletedOrders()         { return completedOrders; }
+        public void   setCompletedOrders(int v)    { completedOrders = v; }
 
-        public int    getTotalReservations()      { return totalReservations; }
-        public void   setTotalReservations(int v) { totalReservations = v; }
+        public int    getCancelledOrders()         { return cancelledOrders; }
+        public void   setCancelledOrders(int v)    { cancelledOrders = v; }
 
-        public int    getPendingReservations()    { return pendingReservations; }
+        public int    getTotalReservations()       { return totalReservations; }
+        public void   setTotalReservations(int v)  { totalReservations = v; }
+
+        public int    getPendingReservations()     { return pendingReservations; }
         public void   setPendingReservations(int v){ pendingReservations = v; }
 
-        public int    getCompletedReservations()  { return completedReservations; }
+        public int    getCompletedReservations()   { return completedReservations; }
         public void   setCompletedReservations(int v){ completedReservations = v; }
 
-        public int    getCancelledReservations()  { return cancelledReservations; }
+        public int    getCancelledReservations()   { return cancelledReservations; }
         public void   setCancelledReservations(int v){ cancelledReservations = v; }
 
-        public int    getPendingFoodReservations()  { return pendingFoodReservations; }
+        public int    getPendingFoodReservations()    { return pendingFoodReservations; }
         public void   setPendingFoodReservations(int v){ pendingFoodReservations = v; }
 
-        public int    getCompletedFoodReservations(){ return completedFoodReservations; }
+        public int    getCompletedFoodReservations()  { return completedFoodReservations; }
         public void   setCompletedFoodReservations(int v){ completedFoodReservations = v; }
 
-        public int    getCancelledFoodReservations(){ return cancelledFoodReservations; }
+        public int    getCancelledFoodReservations()  { return cancelledFoodReservations; }
         public void   setCancelledFoodReservations(int v){ cancelledFoodReservations = v; }
 
-        public double getFoodRevenue()            { return foodRevenue; }
-        public void   setFoodRevenue(double v)    { foodRevenue = v; }
+        public double getFoodRevenue()             { return foodRevenue; }
+        public void   setFoodRevenue(double v)     { foodRevenue = v; }
 
-        public double getReservationRevenue()     { return reservationRevenue; }
+        public double getReservationRevenue()      { return reservationRevenue; }
         public void   setReservationRevenue(double v){ reservationRevenue = v; }
 
-        public double getFoodReservationRevenue() { return foodReservationRevenue; }
+        public double getFoodReservationRevenue()  { return foodReservationRevenue; }
         public void   setFoodReservationRevenue(double v){ foodReservationRevenue = v; }
 
-        public double getOrderRevenue()           { return orderRevenue; }
-        public void   setOrderRevenue(double v)   { orderRevenue = v; }
+        public double getOrderRevenue()            { return orderRevenue; }
+        public void   setOrderRevenue(double v)    { orderRevenue = v; }
 
-        public double getTotalRevenue()           { return totalRevenue; }
-        public void   setTotalRevenue(double v)   { totalRevenue = v; }
+        public double getTotalRevenue()            { return totalRevenue; }
+        public void   setTotalRevenue(double v)    { totalRevenue = v; }
 
-        public double getAverageOrderValue()      { return averageOrderValue; }
+        public double getAverageOrderValue()       { return averageOrderValue; }
         public void   setAverageOrderValue(double v){ averageOrderValue = v; }
-    }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 2 — Order Sales Row
-    // Covers: Completed Orders + Completed Food Reservations (Orders tab)
-    // ═══════════════════════════════════════════════════════════════════════
+        public int    getAllTimePendingTotal()      { return allTimePendingTotal; }
+        public void   setAllTimePendingTotal(int v){ allTimePendingTotal = v; }
+
+        public int    getAllTimeCompletedTotal()    { return allTimeCompletedTotal; }
+        public void   setAllTimeCompletedTotal(int v){ allTimeCompletedTotal = v; }
+
+        public int    getAllTimeCancelledTotal()    { return allTimeCancelledTotal; }
+        public void   setAllTimeCancelledTotal(int v){ allTimeCancelledTotal = v; }
+
+        public int    getRawOrderPending()         { return rawOrderPending; }
+        public void   setRawOrderPending(int v)    { rawOrderPending = v; }
+
+        public int    getRawOrderCompleted()       { return rawOrderCompleted; }
+        public void   setRawOrderCompleted(int v)  { rawOrderCompleted = v; }
+
+        public int    getRawOrderCancelled()       { return rawOrderCancelled; }
+        public void   setRawOrderCancelled(int v)  { rawOrderCancelled = v; }
+    }
 
     public static class OrderSalesRow {
         private final StringProperty  date        = new SimpleStringProperty();
         private final IntegerProperty orderCount  = new SimpleIntegerProperty();
         private final DoubleProperty  revenue     = new SimpleDoubleProperty();
-        // Breakdown columns for transparency
         private final IntegerProperty regularOrderCount = new SimpleIntegerProperty();
         private final IntegerProperty foodResCount      = new SimpleIntegerProperty();
 
@@ -154,26 +135,17 @@ public class SalesReportModel {
             this.foodResCount.set(foodResCount);
         }
 
-        public String  getDate()                   { return date.get(); }
-        public StringProperty dateProperty()       { return date; }
-
-        public int     getOrderCount()             { return orderCount.get(); }
-        public IntegerProperty orderCountProperty(){ return orderCount; }
-
-        public double  getRevenue()                { return revenue.get(); }
-        public DoubleProperty revenueProperty()    { return revenue; }
-
-        public int     getRegularOrderCount()      { return regularOrderCount.get(); }
+        public String  getDate()                    { return date.get(); }
+        public StringProperty dateProperty()        { return date; }
+        public int     getOrderCount()              { return orderCount.get(); }
+        public IntegerProperty orderCountProperty() { return orderCount; }
+        public double  getRevenue()                 { return revenue.get(); }
+        public DoubleProperty revenueProperty()     { return revenue; }
+        public int     getRegularOrderCount()       { return regularOrderCount.get(); }
         public IntegerProperty regularOrderCountProperty(){ return regularOrderCount; }
-
-        public int     getFoodResCount()           { return foodResCount.get(); }
+        public int     getFoodResCount()            { return foodResCount.get(); }
         public IntegerProperty foodResCountProperty(){ return foodResCount; }
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 3 — Reservation Sales Row
-    // Covers: Event Reservations ONLY (Reservation tab)
-    // ═══════════════════════════════════════════════════════════════════════
 
     public static class ReservationSalesRow {
         private final StringProperty  packageName = new SimpleStringProperty();
@@ -186,20 +158,13 @@ public class SalesReportModel {
             this.revenue.set(revenue);
         }
 
-        public String  getPackageName()               { return packageName.get(); }
-        public StringProperty packageNameProperty()   { return packageName; }
-
-        public int     getBookings()                  { return bookings.get(); }
-        public IntegerProperty bookingsProperty()     { return bookings; }
-
-        public double  getRevenue()                   { return revenue.get(); }
-        public DoubleProperty revenueProperty()       { return revenue; }
+        public String  getPackageName()              { return packageName.get(); }
+        public StringProperty packageNameProperty()  { return packageName; }
+        public int     getBookings()                 { return bookings.get(); }
+        public IntegerProperty bookingsProperty()    { return bookings; }
+        public double  getRevenue()                  { return revenue.get(); }
+        public DoubleProperty revenueProperty()      { return revenue; }
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 4 — Combined Revenue Row
-    // Shows breakdown: Orders | Food Reservations | Event Reservations | TOTAL
-    // ═══════════════════════════════════════════════════════════════════════
 
     public static class CombinedRevenueRow {
         private final StringProperty source  = new SimpleStringProperty();
@@ -212,14 +177,9 @@ public class SalesReportModel {
 
         public String  getSource()              { return source.get(); }
         public StringProperty sourceProperty()  { return source; }
-
         public double  getRevenue()             { return revenue.get(); }
         public DoubleProperty revenueProperty() { return revenue; }
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 5 — Product Performance Row
-    // ═══════════════════════════════════════════════════════════════════════
 
     public static class ProductPerformanceRow {
         private final StringProperty  foodName     = new SimpleStringProperty();
@@ -234,17 +194,11 @@ public class SalesReportModel {
 
         public String  getFoodName()                  { return foodName.get(); }
         public StringProperty foodNameProperty()      { return foodName; }
-
         public int     getQuantitySold()              { return quantitySold.get(); }
         public IntegerProperty quantitySoldProperty() { return quantitySold; }
-
         public double  getRevenue()                   { return revenue.get(); }
         public DoubleProperty revenueProperty()       { return revenue; }
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 6 — Payment Method Row
-    // ═══════════════════════════════════════════════════════════════════════
 
     public static class PaymentMethodRow {
         private final StringProperty  paymentMethod = new SimpleStringProperty();
@@ -257,19 +211,13 @@ public class SalesReportModel {
             this.count.set(count);
         }
 
-        public String  getPaymentMethod()               { return paymentMethod.get(); }
-        public StringProperty paymentMethodProperty()   { return paymentMethod; }
-
-        public double  getRevenue()                     { return revenue.get(); }
-        public DoubleProperty revenueProperty()         { return revenue; }
-
-        public int     getCount()                       { return count.get(); }
-        public IntegerProperty countProperty()          { return count; }
+        public String  getPaymentMethod()             { return paymentMethod.get(); }
+        public StringProperty paymentMethodProperty() { return paymentMethod; }
+        public double  getRevenue()                   { return revenue.get(); }
+        public DoubleProperty revenueProperty()       { return revenue; }
+        public int     getCount()                     { return count.get(); }
+        public IntegerProperty countProperty()        { return count; }
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 7 — Ingredient Cost Row
-    // ═══════════════════════════════════════════════════════════════════════
 
     public static class IngredientCostRow {
         private final StringProperty ingredient   = new SimpleStringProperty();
@@ -286,20 +234,13 @@ public class SalesReportModel {
 
         public String  getIngredient()               { return ingredient.get(); }
         public StringProperty ingredientProperty()   { return ingredient; }
-
         public double  getUsedQuantity()             { return usedQuantity.get(); }
         public DoubleProperty usedQuantityProperty() { return usedQuantity; }
-
         public String  getUnit()                     { return unit.get(); }
         public StringProperty unitProperty()         { return unit; }
-
         public double  getCost()                     { return cost.get(); }
         public DoubleProperty costProperty()         { return cost; }
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 8 — Packaging Cost Row
-    // ═══════════════════════════════════════════════════════════════════════
 
     public static class PackagingCostRow {
         private final StringProperty packagingItem = new SimpleStringProperty();
@@ -316,48 +257,32 @@ public class SalesReportModel {
 
         public String  getPackagingItem()                { return packagingItem.get(); }
         public StringProperty packagingItemProperty()    { return packagingItem; }
-
         public double  getUsedQuantity()                 { return usedQuantity.get(); }
         public DoubleProperty usedQuantityProperty()     { return usedQuantity; }
-
         public String  getUnit()                         { return unit.get(); }
         public StringProperty unitProperty()             { return unit; }
-
         public double  getCost()                         { return cost.get(); }
         public DoubleProperty costProperty()             { return cost; }
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 9 — Gross Profit
-    // ═══════════════════════════════════════════════════════════════════════
-
     public static class GrossProfit {
-        private double revenue;          // food orders + food reservations
+        private double revenue;
         private double ingredientCost;
         private double packagingCost;
         private double grossProfit;
         private double grossMarginPercent;
 
-        public double getRevenue()                 { return revenue; }
-        public void   setRevenue(double v)         { revenue = v; }
-
-        public double getIngredientCost()          { return ingredientCost; }
-        public void   setIngredientCost(double v)  { ingredientCost = v; }
-
-        public double getPackagingCost()           { return packagingCost; }
-        public void   setPackagingCost(double v)   { packagingCost = v; }
-
-        public double getGrossProfit()             { return grossProfit; }
-        public void   setGrossProfit(double v)     { grossProfit = v; }
-
-        public double getGrossMarginPercent()          { return grossMarginPercent; }
-        public void   setGrossMarginPercent(double v)  { grossMarginPercent = v; }
+        public double getRevenue()                { return revenue; }
+        public void   setRevenue(double v)        { revenue = v; }
+        public double getIngredientCost()         { return ingredientCost; }
+        public void   setIngredientCost(double v) { ingredientCost = v; }
+        public double getPackagingCost()          { return packagingCost; }
+        public void   setPackagingCost(double v)  { packagingCost = v; }
+        public double getGrossProfit()            { return grossProfit; }
+        public void   setGrossProfit(double v)    { grossProfit = v; }
+        public double getGrossMarginPercent()         { return grossMarginPercent; }
+        public void   setGrossMarginPercent(double v) { grossMarginPercent = v; }
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 10 — Reservation Status Row
-    // Used for BOTH Food and Event reservation status breakdowns
-    // ═══════════════════════════════════════════════════════════════════════
 
     public static class ReservationStatusRow {
         private final StringProperty  status = new SimpleStringProperty();
@@ -368,16 +293,11 @@ public class SalesReportModel {
             this.count.set(count);
         }
 
-        public String  getStatus()               { return status.get(); }
-        public StringProperty statusProperty()   { return status; }
-
-        public int     getCount()                { return count.get(); }
-        public IntegerProperty countProperty()   { return count; }
+        public String  getStatus()             { return status.get(); }
+        public StringProperty statusProperty() { return status; }
+        public int     getCount()              { return count.get(); }
+        public IntegerProperty countProperty() { return count; }
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 11 — Monthly Trend Row (last 12 months)
-    // ═══════════════════════════════════════════════════════════════════════
 
     public static class MonthlyTrendRow {
         private final StringProperty month                   = new SimpleStringProperty();
@@ -386,7 +306,6 @@ public class SalesReportModel {
         private final DoubleProperty eventReservationRevenue = new SimpleDoubleProperty();
         private final DoubleProperty totalRevenue            = new SimpleDoubleProperty();
 
-        // Legacy alias kept for existing chart code compatibility
         public MonthlyTrendRow(String month, double foodRevenue, double reservationRevenue) {
             this.month.set(month);
             this.orderRevenue.set(foodRevenue);
@@ -395,7 +314,6 @@ public class SalesReportModel {
             this.totalRevenue.set(foodRevenue + reservationRevenue);
         }
 
-        // Full constructor
         public MonthlyTrendRow(String month, double orderRevenue,
                                double foodResRevenue, double eventResRevenue) {
             this.month.set(month);
@@ -407,29 +325,17 @@ public class SalesReportModel {
 
         public String  getMonth()                              { return month.get(); }
         public StringProperty monthProperty()                  { return month; }
-
-        // Legacy alias used by original chart code
         public double  getFoodRevenue()                        { return orderRevenue.get() + foodReservationRevenue.get(); }
-
         public double  getOrderRevenue()                       { return orderRevenue.get(); }
         public DoubleProperty orderRevenueProperty()           { return orderRevenue; }
-
         public double  getFoodReservationRevenue()             { return foodReservationRevenue.get(); }
         public DoubleProperty foodReservationRevenueProperty() { return foodReservationRevenue; }
-
-        // Legacy alias
         public double  getReservationRevenue()                 { return eventReservationRevenue.get(); }
-
         public double  getEventReservationRevenue()            { return eventReservationRevenue.get(); }
         public DoubleProperty eventReservationRevenueProperty(){ return eventReservationRevenue; }
-
         public double  getTotalRevenue()                       { return totalRevenue.get(); }
         public DoubleProperty totalRevenueProperty()           { return totalRevenue; }
     }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // SECTION 12 — Date Range Filter
-    // ═══════════════════════════════════════════════════════════════════════
 
     public enum DateRangeType { TODAY, THIS_WEEK, THIS_MONTH, CUSTOM }
 

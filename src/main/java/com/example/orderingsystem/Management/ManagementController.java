@@ -131,13 +131,29 @@ public class ManagementController {
     @FXML private Label kpiPending, kpiCompleted, kpiCancelled;
     @FXML private Label kpiFoodRevenue, kpiResRevenue, kpiTotalRevenue;
 
+    // ── Regular Order KPIs ────────────────────────────────────────────────
+    @FXML private Label kpiRegularOrderCount;
+    @FXML private Label kpiRegularOrderRevenue;
+    @FXML private Label kpiRegularOrderPending;
+    @FXML private Label kpiRegularOrderCompleted;
+    @FXML private Label kpiRegularOrderCancelled;
+    @FXML private Label kpiRegularOrderAvg;
+
     // ── Food Reservation KPIs ─────────────────────────────────────────────
-    @FXML private Label kpiFoodResPending, kpiFoodResCompleted, kpiFoodResCancelled;
+    @FXML private Label kpiFoodResCount;
     @FXML private Label kpiFoodResRevenue;
+    @FXML private Label kpiFoodResPending;
+    @FXML private Label kpiFoodResCompleted;
+    @FXML private Label kpiFoodResCancelled;
+    @FXML private Label kpiFoodResAvg;
 
     // ── Event Reservation KPIs ────────────────────────────────────────────
-    @FXML private Label kpiEventResPending, kpiEventResCompleted, kpiEventResCancelled;
+    @FXML private Label kpiEventResCount;
     @FXML private Label kpiEventResRevenue;
+    @FXML private Label kpiEventResPending;
+    @FXML private Label kpiEventResCompleted;
+    @FXML private Label kpiEventResCancelled;
+    @FXML private Label kpiEventResAvg;
 
     // ── Sales Report — Order Sales Table ─────────────────────────────────
     @FXML private TableView<SalesReportModel.OrderSalesRow> orderSalesTable;
@@ -245,8 +261,6 @@ public class ManagementController {
     private final ObservableList<SalesReportModel.ReservationStatusRow> resStatusList     = FXCollections.observableArrayList();
     private final ObservableList<SalesReportModel.ReservationStatusRow> foodResStatusList = FXCollections.observableArrayList();
 
-    // ── Rich color palettes ────────────────────────────────────────────────
-    // 20 distinct vibrant colors for bar chart (best sellers — one per food item)
     private static final String[] BAR_COLORS = {
             "#3b82f6", "#22c55e", "#f97316", "#a855f7", "#ef4444",
             "#14b8a6", "#f59e0b", "#ec4899", "#06b6d4", "#84cc16",
@@ -254,29 +268,13 @@ public class ManagementController {
             "#d946ef", "#65a30d", "#f43f5e", "#7c3aed", "#0891b2"
     };
 
-    // Payment method colors — fixed semantic colors
     private static final String[] PAYMENT_COLORS = {
-            "#14b8a6",  // Cash — teal
-            "#3b82f6",  // GCash — blue
-            "#a855f7",  // Card — purple
-            "#f59e0b",  // Others — amber
-            "#ef4444",  // 5th method — red
-            "#22c55e",  // 6th — green
-            "#f97316"   // 7th — orange
+            "#14b8a6", "#3b82f6", "#a855f7", "#f59e0b", "#ef4444", "#22c55e", "#f97316"
     };
 
-    // Revenue source — 3 fixed colors
     private static final String[] REVENUE_SOURCE_COLORS = {
-            "#3b82f6",  // Regular Orders — blue
-            "#22c55e",  // Food Reservations — green
-            "#f97316"   // Event Reservations — orange
+            "#3b82f6", "#22c55e", "#f97316"
     };
-
-    // Reservation status — semantic colors
-    private static final String[] RES_STATUS_COLORS_MAP_ORDER =
-            new String[]{"Completed", "Pending", "Confirmed", "Cancelled"};
-    private static final String[] RES_STATUS_COLORS_MAP_COLOR =
-            new String[]{"#22c55e", "#f59e0b", "#3b82f6", "#ef4444"};
 
     private static final DateTimeFormatter FORMATTER   = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final DateTimeFormatter DISPLAY_FMT = DateTimeFormatter.ofPattern("MMM dd, yyyy");
@@ -1164,26 +1162,61 @@ public class ManagementController {
 
     private void applyDashboard(SalesReportModel.DashboardSummary s) {
         if (s == null) return;
+
+        // ── Business Overview KPIs ────────────────────────────────────────────
         setLabel(kpiSalesToday,  fmtCurrency(s.getTotalSalesToday()));
         setLabel(kpiSalesWeek,   fmtCurrency(s.getTotalSalesWeek()));
         setLabel(kpiSalesMonth,  fmtCurrency(s.getTotalSalesMonth()));
         setLabel(kpiTotalOrders,       String.valueOf(s.getTotalOrders()));
         setLabel(kpiTotalReservations, String.valueOf(s.getTotalReservations()));
         setLabel(kpiAvgOrder,          fmtCurrency(s.getAverageOrderValue()));
-        setLabel(kpiCompleted, String.valueOf(s.getCompletedOrders()));
-        setLabel(kpiPending,   String.valueOf(s.getPendingOrders()));
-        setLabel(kpiCancelled, String.valueOf(s.getCancelledOrders()));
+        setLabel(kpiCompleted, String.valueOf(s.getAllTimeCompletedTotal()));
+        setLabel(kpiPending,   String.valueOf(s.getAllTimePendingTotal()));
+        setLabel(kpiCancelled, String.valueOf(s.getAllTimeCancelledTotal()));
         setLabel(kpiFoodRevenue,  fmtCurrency(s.getFoodRevenue()));
         setLabel(kpiResRevenue,   fmtCurrency(s.getReservationRevenue()));
         setLabel(kpiTotalRevenue, fmtCurrency(s.getTotalRevenue()));
+
+        // ── Regular Order KPIs ────────────────────────────────────────────────
+        int regCompleted  = s.getRawOrderCompleted();
+        int regPending    = s.getRawOrderPending();
+        int regCancelled  = s.getRawOrderCancelled();
+        int regTotal      = regCompleted; // ← completed only
+        double regRevenue = s.getOrderRevenue();
+        double regAvg     = regCompleted > 0 ? regRevenue / regCompleted : 0.0;
+
+        setLabel(kpiRegularOrderCount,     String.valueOf(regTotal));
+        setLabel(kpiRegularOrderRevenue,   fmtCurrency(regRevenue));
+        setLabel(kpiRegularOrderPending,   String.valueOf(regPending));
+        setLabel(kpiRegularOrderCompleted, String.valueOf(regCompleted));
+        setLabel(kpiRegularOrderCancelled, String.valueOf(regCancelled));
+        setLabel(kpiRegularOrderAvg,       fmtCurrency(regAvg));
+
+        // ── Food Reservation KPIs ─────────────────────────────────────────────
+        int foodTotal      = s.getCompletedFoodReservations(); // ← completed only
+        double foodRevenue = s.getFoodReservationRevenue();
+        double foodAvg     = s.getCompletedFoodReservations() > 0
+                ? foodRevenue / s.getCompletedFoodReservations() : 0.0;
+
+        setLabel(kpiFoodResCount,     String.valueOf(foodTotal));
         setLabel(kpiFoodResPending,   String.valueOf(s.getPendingFoodReservations()));
         setLabel(kpiFoodResCompleted, String.valueOf(s.getCompletedFoodReservations()));
         setLabel(kpiFoodResCancelled, String.valueOf(s.getCancelledFoodReservations()));
-        setLabel(kpiFoodResRevenue,   fmtCurrency(s.getFoodReservationRevenue()));
+        setLabel(kpiFoodResRevenue,   fmtCurrency(foodRevenue));
+        setLabel(kpiFoodResAvg,       fmtCurrency(foodAvg));
+
+        // ── Event Reservation KPIs ────────────────────────────────────────────
+        int eventTotal      = s.getCompletedReservations(); // ← completed only
+        double eventRevenue = s.getReservationRevenue();
+        double eventAvg     = s.getCompletedReservations() > 0
+                ? eventRevenue / s.getCompletedReservations() : 0.0;
+
+        setLabel(kpiEventResCount,     String.valueOf(eventTotal));
         setLabel(kpiEventResPending,   String.valueOf(s.getPendingReservations()));
         setLabel(kpiEventResCompleted, String.valueOf(s.getCompletedReservations()));
         setLabel(kpiEventResCancelled, String.valueOf(s.getCancelledReservations()));
-        setLabel(kpiEventResRevenue,   fmtCurrency(s.getReservationRevenue()));
+        setLabel(kpiEventResRevenue,   fmtCurrency(eventRevenue));
+        setLabel(kpiEventResAvg,       fmtCurrency(eventAvg));
     }
 
     private void applyOrderSales(List<SalesReportModel.OrderSalesRow> rows) {
@@ -1246,7 +1279,7 @@ public class ManagementController {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // SALES REPORT — Charts  ★ FIXED COLOR METHODS ★
+    // SALES REPORT — Charts
     // ══════════════════════════════════════════════════════════════════════
 
     private void updateCharts(SalesReportService.AllReportData data) {
@@ -1257,7 +1290,6 @@ public class ManagementController {
         updateRevenueSourcePieChart(data.summary);
     }
 
-    /** Monthly trend line chart — 3 series with fixed distinct colors */
     private void updateRevenueLineChart(List<SalesReportModel.MonthlyTrendRow> rows) {
         if (revenueLineChart == null || rows == null) return;
         revenueLineChart.getData().clear();
@@ -1274,18 +1306,13 @@ public class ManagementController {
 
         revenueLineChart.getData().addAll(ordersSeries, foodResSeries, eventResSeries);
 
-        // Apply colors after scene renders
         Platform.runLater(() -> {
-            applyLineSeriesColor(revenueLineChart, 0, "#3b82f6");  // blue  — Orders
-            applyLineSeriesColor(revenueLineChart, 1, "#22c55e");  // green — Food Res
-            applyLineSeriesColor(revenueLineChart, 2, "#f97316");  // orange — Event Res
+            applyLineSeriesColor(revenueLineChart, 0, "#3b82f6");
+            applyLineSeriesColor(revenueLineChart, 1, "#22c55e");
+            applyLineSeriesColor(revenueLineChart, 2, "#f97316");
         });
     }
 
-    /**
-     * Best Seller bar chart — each bar gets a UNIQUE color from BAR_COLORS palette.
-     * Works by styling individual data-point nodes after render.
-     */
     private void updateBestSellerBarChart(List<SalesReportModel.ProductPerformanceRow> rows) {
         if (bestSellerBarChart == null || rows == null) return;
         bestSellerBarChart.getData().clear();
@@ -1300,7 +1327,6 @@ public class ManagementController {
 
         bestSellerBarChart.getData().add(series);
 
-        // Color each bar node individually after JavaFX renders it
         Platform.runLater(() -> {
             for (int i = 0; i < series.getData().size(); i++) {
                 XYChart.Data<String, Number> dataPoint = series.getData().get(i);
@@ -1313,17 +1339,12 @@ public class ManagementController {
                     );
                 }
             }
-            // Also hide the series legend default color dot by making the series line transparent
             if (series.getNode() != null) {
                 series.getNode().setStyle("-fx-stroke: transparent;");
             }
         });
     }
 
-    /**
-     * Payment method pie chart — each slice gets a fixed semantic color.
-     * Uses a retry mechanism because JavaFX may not have laid out nodes yet.
-     */
     private void updatePaymentPieChart(List<SalesReportModel.PaymentMethodRow> rows) {
         if (paymentPieChart == null || rows == null) return;
 
@@ -1335,13 +1356,9 @@ public class ManagementController {
         paymentPieChart.setData(slices);
         paymentPieChart.setLabelsVisible(true);
 
-        // Retry coloring up to 5 times with increasing delay to handle late node creation
         applyPieColorsWithRetry(paymentPieChart, slices, PAYMENT_COLORS, 1, 5);
     }
 
-    /**
-     * Revenue source pie chart — 3 fixed colors for Orders / Food Res / Event Res.
-     */
     private void updateRevenueSourcePieChart(SalesReportModel.DashboardSummary summary) {
         if (revenueSourcePieChart == null || summary == null) return;
 
@@ -1356,9 +1373,6 @@ public class ManagementController {
         applyPieColorsWithRetry(revenueSourcePieChart, slices, REVENUE_SOURCE_COLORS, 1, 5);
     }
 
-    /**
-     * Reservation status pie chart — semantic colors per status value.
-     */
     private void updateResStatusPieChart(List<SalesReportModel.ReservationStatusRow> rows) {
         if (resStatusPieChart == null || rows == null) return;
 
@@ -1369,17 +1383,9 @@ public class ManagementController {
         resStatusPieChart.setData(slices);
         resStatusPieChart.setLabelsVisible(true);
 
-        // Build a color list matching the actual status order in the data
         Platform.runLater(() -> colorResStatusPie(resStatusPieChart, slices, rows, 1, 5));
     }
 
-    // ── Color Helper Methods ──────────────────────────────────────────────
-
-    /**
-     * Applies colors to a pie chart with retry logic.
-     * JavaFX creates slice nodes asynchronously; we retry a few times with
-     * short delays until all nodes exist.
-     */
     private void applyPieColorsWithRetry(PieChart chart,
                                          ObservableList<PieChart.Data> slices,
                                          String[] palette,
@@ -1395,7 +1401,6 @@ public class ManagementController {
                 String color = palette[i % palette.length];
                 slices.get(i).getNode().setStyle("-fx-pie-color: " + color + ";");
             }
-            // If nodes weren't ready yet, schedule another attempt
             if (!allNodesReady && attempt < maxAttempts) {
                 new Timeline(new KeyFrame(Duration.millis(80 * attempt), e ->
                         applyPieColorsWithRetry(chart, slices, palette, attempt + 1, maxAttempts)
@@ -1404,9 +1409,6 @@ public class ManagementController {
         });
     }
 
-    /**
-     * Colors reservation status pie slices using semantic status→color mapping.
-     */
     private void colorResStatusPie(PieChart chart,
                                    ObservableList<PieChart.Data> slices,
                                    List<SalesReportModel.ReservationStatusRow> rows,
@@ -1426,7 +1428,6 @@ public class ManagementController {
         }
     }
 
-    /** Returns a semantic color for a reservation/order status string. */
     private String getStatusColor(String status) {
         if (status == null) return "#f59e0b";
         return switch (status.trim()) {
@@ -1438,22 +1439,16 @@ public class ManagementController {
         };
     }
 
-    /**
-     * Applies stroke + fill color to a LineChart series and all its data-point symbols.
-     */
     private void applyLineSeriesColor(LineChart<String, Number> chart, int seriesIndex, String hexColor) {
         try {
             if (seriesIndex >= chart.getData().size()) return;
             XYChart.Series<String, Number> series = chart.getData().get(seriesIndex);
-
-            // Color the line stroke
             if (series.getNode() != null) {
                 series.getNode().setStyle(
                         "-fx-stroke: " + hexColor + ";" +
                                 "-fx-stroke-width: 2.5px;"
                 );
             }
-            // Color each data point symbol (the circle/square on the line)
             for (XYChart.Data<String, Number> dp : series.getData()) {
                 if (dp.getNode() != null) {
                     dp.getNode().setStyle(

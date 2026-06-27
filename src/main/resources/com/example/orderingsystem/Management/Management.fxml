@@ -157,7 +157,6 @@
                                    style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
                             <Label text="All reservations — pending, confirmed, completed, and cancelled with full details and actions"
                                    style="-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-padding: 2 0 12 0;"/>
-                            <!-- Filter Row 1 -->
                             <HBox spacing="10" alignment="CENTER_LEFT" style="-fx-padding: 0 0 8 0;">
                                 <TextField fx:id="rhSearchName" promptText="🔍  Search by client name..."
                                            prefHeight="36" prefWidth="200"
@@ -348,7 +347,7 @@
                                         style="-fx-background-color: #0f0f1a; -fx-border-color: transparent;">
                                 <VBox spacing="0" style="-fx-background-color: #0f0f1a;">
 
-                                    <!-- KPI SECTION 1: Business Overview -->
+                                    <!-- ═══ KPI SECTION 1: Business Overview ═══ -->
                                     <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 20 24 4 24;">
                                         <Label text="📈  Business Overview"
                                                style="-fx-font-size: 14px; -fx-font-weight: bold;
@@ -406,12 +405,6 @@
                                                 <Label text="All statuses" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
                                             </VBox>
                                             <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
-                                                <Label text="AVG ORDER VALUE" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                <Label fx:id="kpiAvgOrder" text="₱0.00"
-                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 2 0 0 0;"/>
-                                                <Label text="Completed orders" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
-                                            </VBox>
-                                            <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: #1a1a2e; -fx-background-radius: 10; -fx-padding: 12 14;">
                                                 <Label text="COMPLETED" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
                                                 <Label fx:id="kpiCompleted" text="0"
                                                        style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
@@ -453,8 +446,66 @@
                                         </HBox>
                                     </VBox>
 
-                                    <!-- KPI SECTION 2: Food Reservation Metrics -->
+                                    <!-- ═══ KPI SECTION 2: Regular Orders Metrics ═══ -->
                                     <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 4 24 4 24;">
+                                        <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 0 0 8 0;">
+                                            <Label text="🛒" style="-fx-font-size: 16px;"/>
+                                            <Label text="Regular Order Metrics"
+                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;"/>
+                                            <Label text="(Pending = all unresolved · Completed/Cancelled = within selected period)"
+                                                   style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                        </HBox>
+                                        <HBox spacing="12">
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #0a0e1f; -fx-border-color: #4a6cf7;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="TOTAL REGULAR ORDERS" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiRegularOrderCount" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="All statuses in period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                            </VBox>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #0a0e1f; -fx-border-color: #4a6cf7;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="PENDING ORDERS" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiRegularOrderPending" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Awaiting completion" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                            </VBox>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #0a0e1f; -fx-border-color: #4a6cf7;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="COMPLETED ORDERS" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiRegularOrderCompleted" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="In selected period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                            </VBox>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #0a0e1f; -fx-border-color: #4a6cf7;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="CANCELLED ORDERS" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiRegularOrderCancelled" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="In selected period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                            </VBox>
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #0a0e1f; -fx-border-color: #4a6cf7;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="ORDER REVENUE" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiRegularOrderRevenue" text="₱0.00"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="Completed in period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                            </VBox>
+                                        </HBox>
+                                    </VBox>
+
+                                    <!-- ═══ KPI SECTION 3: Food Reservation Metrics ═══ -->
+                                    <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 12 24 4 24;">
                                         <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 0 0 8 0;">
                                             <Label text="🍽" style="-fx-font-size: 16px;"/>
                                             <Label text="Food Reservation Metrics"
@@ -463,6 +514,15 @@
                                                    style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
                                         </HBox>
                                         <HBox spacing="12">
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #0d1f14; -fx-border-color: #22c55e;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="TOTAL FOOD RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiFoodResCount" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="All statuses in period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                            </VBox>
                                             <VBox HBox.hgrow="ALWAYS"
                                                   style="-fx-background-color: #0d1f14; -fx-border-color: #22c55e;
                                                          -fx-border-width: 1; -fx-border-radius: 8;
@@ -502,7 +562,7 @@
                                         </HBox>
                                     </VBox>
 
-                                    <!-- KPI SECTION 3: Event Reservation Metrics -->
+                                    <!-- ═══ KPI SECTION 4: Event Reservation Metrics ═══ -->
                                     <VBox style="-fx-background-color: #0f0f1a; -fx-padding: 12 24 16 24;">
                                         <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 0 0 8 0;">
                                             <Label text="📅" style="-fx-font-size: 16px;"/>
@@ -512,6 +572,15 @@
                                                    style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
                                         </HBox>
                                         <HBox spacing="12">
+                                            <VBox HBox.hgrow="ALWAYS"
+                                                  style="-fx-background-color: #1e0f00; -fx-border-color: #f97316;
+                                                         -fx-border-width: 1; -fx-border-radius: 8;
+                                                         -fx-background-radius: 8; -fx-padding: 12 14;">
+                                                <Label text="TOTAL EVENT RES." style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
+                                                <Label fx:id="kpiEventResCount" text="0"
+                                                       style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #e2e8f0; -fx-padding: 2 0 0 0;"/>
+                                                <Label text="All statuses in period" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                            </VBox>
                                             <VBox HBox.hgrow="ALWAYS"
                                                   style="-fx-background-color: #1e0f00; -fx-border-color: #f97316;
                                                          -fx-border-width: 1; -fx-border-radius: 8;
@@ -551,10 +620,11 @@
                                         </HBox>
                                     </VBox>
 
-                                    <!-- REPORT SUB-TABS -->
+                                    <!-- ═══ REPORT SUB-TABS ═══ -->
                                     <TabPane tabClosingPolicy="UNAVAILABLE"
                                              style="-fx-background-color: #0f0f1a; -fx-tab-min-width: 100px;">
 
+                                        <!-- ── Orders Tab ── -->
                                         <Tab text="🛒  Orders">
                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
                                                 <HBox spacing="16" alignment="CENTER_LEFT">
@@ -596,6 +666,7 @@
                                             </VBox>
                                         </Tab>
 
+                                        <!-- ── Reservations Tab ── -->
                                         <Tab text="📅  Reservations">
                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
                                                 <HBox spacing="16" alignment="CENTER_LEFT">
@@ -671,6 +742,7 @@
                                             </VBox>
                                         </Tab>
 
+                                        <!-- ── Products Tab ── -->
                                         <Tab text="🏆  Products">
                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
                                                 <Label text="Product Performance — Top Sellers &amp; Revenue"
@@ -704,6 +776,7 @@
                                             </VBox>
                                         </Tab>
 
+                                        <!-- ── Costs Tab ── -->
                                         <Tab text="🧂  Costs">
                                             <VBox spacing="12" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
                                                 <Label text="Ingredient Cost Report"
@@ -743,6 +816,7 @@
                                             </VBox>
                                         </Tab>
 
+                                        <!-- ── Profit Tab ── -->
                                         <Tab text="💰  Profit">
                                             <VBox spacing="16" style="-fx-padding: 24 28; -fx-background-color: #0f0f1a;">
                                                 <Label text="Gross Profit Analysis"
@@ -803,6 +877,7 @@
                                             </VBox>
                                         </Tab>
 
+                                        <!-- ── Charts Tab ── -->
                                         <Tab text="📉  Charts">
                                             <ScrollPane fitToWidth="true"
                                                         style="-fx-background-color: #0f0f1a; -fx-border-color: transparent;">
@@ -835,11 +910,14 @@
                                                                  -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
                                                         <Label text="Best Sellers — Quantity Sold (Top 10)"
                                                                style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
-                                                        <BarChart fx:id="bestSellerBarChart" prefHeight="260"
+                                                        <Label text="Each bar is individually colored for easy identification"
+                                                               style="-fx-font-size: 10px; -fx-text-fill: #4b5563; -fx-padding: 0 0 4 0;"/>
+                                                        <BarChart fx:id="bestSellerBarChart" prefHeight="280"
                                                                   legendVisible="false"
+                                                                  animated="false"
                                                                   style="-fx-background-color: transparent;">
-                                                            <xAxis><CategoryAxis label="Food Item"/></xAxis>
-                                                            <yAxis><NumberAxis label="Quantity Sold"/></yAxis>
+                                                            <xAxis><CategoryAxis label="Food Item" style="-fx-tick-label-font-size: 10px;"/></xAxis>
+                                                            <yAxis><NumberAxis label="Quantity Sold" style="-fx-tick-label-font-size: 10px;"/></yAxis>
                                                         </BarChart>
                                                     </VBox>
 
@@ -848,30 +926,40 @@
                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
                                                                      -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
                                                             <Label text="Payment Method Distribution"
-                                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
+                                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 4 0;"/>
+                                                            <Label text="Teal=Cash  Blue=GCash  Purple=Card"
+                                                                   style="-fx-font-size: 9px; -fx-text-fill: #4b5563; -fx-padding: 0 0 4 0;"/>
                                                             <PieChart fx:id="paymentPieChart" prefHeight="240"
                                                                       legendVisible="false"
-                                                                      style="-fx-background-color: transparent;" labelsVisible="true"/>
+                                                                      animated="false"
+                                                                      style="-fx-background-color: transparent;"
+                                                                      labelsVisible="true"/>
                                                         </VBox>
                                                         <VBox HBox.hgrow="ALWAYS"
                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
                                                                      -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
                                                             <Label text="Revenue Source"
-                                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
+                                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 4 0;"/>
                                                             <Label text="Blue=Orders  Green=Food Res.  Orange=Event Res."
                                                                    style="-fx-font-size: 9px; -fx-text-fill: #4b5563; -fx-padding: 0 0 4 0;"/>
                                                             <PieChart fx:id="revenueSourcePieChart" prefHeight="240"
                                                                       legendVisible="false"
-                                                                      style="-fx-background-color: transparent;" labelsVisible="true"/>
+                                                                      animated="false"
+                                                                      style="-fx-background-color: transparent;"
+                                                                      labelsVisible="true"/>
                                                         </VBox>
                                                         <VBox HBox.hgrow="ALWAYS"
                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
                                                                      -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
                                                             <Label text="Event Reservation Status"
-                                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
+                                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 4 0;"/>
+                                                            <Label text="Green=Completed  Amber=Pending  Blue=Confirmed  Red=Cancelled"
+                                                                   style="-fx-font-size: 9px; -fx-text-fill: #4b5563; -fx-padding: 0 0 4 0;"/>
                                                             <PieChart fx:id="resStatusPieChart" prefHeight="240"
                                                                       legendVisible="false"
-                                                                      style="-fx-background-color: transparent;" labelsVisible="true"/>
+                                                                      animated="false"
+                                                                      style="-fx-background-color: transparent;"
+                                                                      labelsVisible="true"/>
                                                         </VBox>
                                                     </HBox>
 
