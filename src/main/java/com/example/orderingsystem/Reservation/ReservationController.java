@@ -68,10 +68,7 @@ public class ReservationController {
     private String customOrderSummary = "";
     private int selectedPackageMaxGuests = 0;
 
-    // Tracks selected food items with qty (for reference)
     private final Map<Integer, Integer> selectedFoodIdsWithQty = new HashMap<>();
-
-    // NEW: Tracks full food item details for saving to reservation_food_items
     private final List<ReservationDAO.FoodItem> selectedFoodItemsList = new ArrayList<>();
 
     private static final Pattern TIME_PATTERN =
@@ -483,6 +480,11 @@ public class ReservationController {
             alert.show(); return;
         }
 
+        // FIX: Clear previous selections BEFORE opening the dialog
+        // so reopening the dialog always starts fresh
+        selectedFoodIdsWithQty.clear();
+        selectedFoodItemsList.clear();
+
         Stage dialog = new Stage();
         dialog.initModality(Modality.APPLICATION_MODAL);
         dialog.setTitle("Create Your Order");
@@ -540,8 +542,9 @@ public class ReservationController {
             StringBuilder summaryBuilder = new StringBuilder();
             double finalTotal = 0.0;
 
+            // FIX: Clear again here to ensure only this dialog session's selections are saved
             selectedFoodIdsWithQty.clear();
-            selectedFoodItemsList.clear(); // Clear previous selection
+            selectedFoodItemsList.clear();
 
             for (Map.Entry<CheckBox, FoodReservationMenuDAO.MenuItem> entry : checkBoxesMap.entrySet()) {
                 CheckBox cb = entry.getKey();
@@ -550,7 +553,6 @@ public class ReservationController {
                     summaryBuilder.append("• ").append(item.name).append("\n");
                     finalTotal += item.price;
                     selectedFoodIdsWithQty.merge(item.foodId, 1, Integer::sum);
-                    // NEW: track full item details for saving
                     selectedFoodItemsList.add(
                             new ReservationDAO.FoodItem(item.foodId, item.name, item.price, 1));
                 }
@@ -724,6 +726,10 @@ public class ReservationController {
                 .replaceAll("(?i)(AM|PM)", " $1").replaceAll("\\s+", " ").trim();
         String dateTime = date.format(DateTimeFormatter.ISO_LOCAL_DATE) + " " + normalizedTime;
 
+        // FIX: Capture a snapshot of selectedFoodItemsList BEFORE calling addReservation
+        // to prevent any race condition or accidental clearing mid-save
+        List<ReservationDAO.FoodItem> itemsToSave = new ArrayList<>(selectedFoodItemsList);
+
         int reservationId = reservationDAO.addReservation(
                 name, contact, "Food", dateTime, selectedPackageNumber,
                 0, address, paymentMethod, notes,
@@ -731,9 +737,9 @@ public class ReservationController {
                 paymentType, amountPaid, balance);
 
         if (reservationId > 0) {
-            // NEW: Save individual food items for product performance reporting
-            if (!selectedFoodItemsList.isEmpty()) {
-                reservationDAO.saveReservationFoodItems(reservationId, selectedFoodItemsList);
+            // FIX: Use the snapshot, not the live list (which resetAll() below will clear)
+            if (!itemsToSave.isEmpty()) {
+                reservationDAO.saveReservationFoodItems(reservationId, itemsToSave);
             }
             showAlert(Alert.AlertType.INFORMATION, "Success", "Food reservation added successfully!");
             handleClear();
@@ -772,7 +778,7 @@ public class ReservationController {
         selectedPackagePrice = 0;  selectedPackageMaxGuests = 0;
         customOrderSummary = "";
         selectedFoodIdsWithQty.clear();
-        selectedFoodItemsList.clear(); // NEW: clear food items list on reset
+        selectedFoodItemsList.clear();
     }
 
     private void showAlert(Alert.AlertType type, String title, String message) {

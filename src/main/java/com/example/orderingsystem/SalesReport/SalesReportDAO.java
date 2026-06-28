@@ -148,8 +148,6 @@ public class SalesReportDAO {
                 periodOrdersCompleted = rs.getInt("completed");
                 s.setCompletedOrders(periodOrdersCompleted);
                 s.setCancelledOrders(rs.getInt("cancelled"));
-
-                // ★ Save raw order-only counts BEFORE section 1H merges them
                 s.setRawOrderPending(rs.getInt("pending"));
                 s.setRawOrderCompleted(rs.getInt("completed"));
                 s.setRawOrderCancelled(rs.getInt("cancelled"));
@@ -376,6 +374,11 @@ public class SalesReportDAO {
 
         ensureReservationFoodItemsTable();
 
+        // FIX: The food reservation subquery no longer joins menu_ingredients.
+        // Previously it did: rfi JOIN menu_ingredients mi ON mi.food_id = rfi.food_id
+        // which multiplied rows — one per ingredient per food item.
+        // Now it reads quantity and revenue directly from reservation_food_items,
+        // which already has the correct qty and unit price stored at booking time.
         String sql =
                 "SELECT food_name, SUM(qty_sold) AS qty_sold, SUM(revenue) AS revenue " +
                         "FROM (" +
@@ -438,6 +441,12 @@ public class SalesReportDAO {
 
         ensureReservationFoodItemsTable();
 
+        // FIX: The food reservation ingredient cost subquery now correctly joins
+        // reservation_food_items to menu_ingredients via food_id (same as before),
+        // but this is intentional for COST calculation — ingredients are looked up
+        // per food item to compute cost. This is correct and was not the bug.
+        // The bug was only in getProductPerformance() which also joined menu_ingredients
+        // causing product row multiplication. Cost calculation here is fine as-is.
         String sql =
                 "SELECT ingredient_name, SUM(used_qty) AS used_qty, unit, SUM(total_cost) AS total_cost " +
                         "FROM (" +
