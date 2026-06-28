@@ -9,24 +9,38 @@ public class Packaging {
     private final DoubleProperty  quantity;
     private final StringProperty  unit;
     private final DoubleProperty  price;
+    /**
+     * The denominator for the price ratio.
+     * e.g. price=50, priceQuantity=100 means ₱50 per 100 pcs.
+     * Defaults to 1.0 (meaning price is per 1 unit).
+     */
+    private final DoubleProperty  priceQuantity;
     private final DoubleProperty  lowStockThreshold;
-    private final StringProperty  category;   // ← NEW
+    private final StringProperty  category;
 
     public Packaging(int id, String name, double quantity, String unit,
-                     double price, double lowStockThreshold, String category) {
-        this.id               = new SimpleIntegerProperty(id);
-        this.name             = new SimpleStringProperty(name);
-        this.quantity         = new SimpleDoubleProperty(quantity);
-        this.unit             = new SimpleStringProperty(unit);
-        this.price            = new SimpleDoubleProperty(price);
+                     double price, double priceQuantity,
+                     double lowStockThreshold, String category) {
+        this.id                = new SimpleIntegerProperty(id);
+        this.name              = new SimpleStringProperty(name);
+        this.quantity          = new SimpleDoubleProperty(quantity);
+        this.unit              = new SimpleStringProperty(unit);
+        this.price             = new SimpleDoubleProperty(price);
+        this.priceQuantity     = new SimpleDoubleProperty(priceQuantity <= 0 ? 1.0 : priceQuantity);
         this.lowStockThreshold = new SimpleDoubleProperty(lowStockThreshold);
-        this.category         = new SimpleStringProperty(category != null ? category : "");
+        this.category          = new SimpleStringProperty(category != null ? category : "");
     }
 
-    /** Legacy constructor — category defaults to empty. */
+    /** Legacy constructor — priceQuantity defaults to 1.0. */
+    public Packaging(int id, String name, double quantity, String unit,
+                     double price, double lowStockThreshold, String category) {
+        this(id, name, quantity, unit, price, 1.0, lowStockThreshold, category);
+    }
+
+    /** Legacy constructor — priceQuantity and category default. */
     public Packaging(int id, String name, double quantity, String unit,
                      double price, double lowStockThreshold) {
-        this(id, name, quantity, unit, price, lowStockThreshold, "");
+        this(id, name, quantity, unit, price, 1.0, lowStockThreshold, "");
     }
 
     public int getId()                          { return id.get(); }
@@ -48,6 +62,19 @@ public class Packaging {
     public void setPrice(double v)              { price.set(v); }
     public DoubleProperty priceProperty()       { return price; }
 
+    public double getPriceQuantity()              { return priceQuantity.get(); }
+    public void setPriceQuantity(double v)        { priceQuantity.set(v <= 0 ? 1.0 : v); }
+    public DoubleProperty priceQuantityProperty() { return priceQuantity; }
+
+    /**
+     * Convenience: cost per single base unit.
+     * e.g. ₱50 per 100 pcs → 0.50 ₱/pc
+     */
+    public double getPricePerUnit() {
+        double pq = priceQuantity.get();
+        return (pq > 0) ? (price.get() / pq) : price.get();
+    }
+
     public double getLowStockThreshold()              { return lowStockThreshold.get(); }
     public void setLowStockThreshold(double v)        { lowStockThreshold.set(v); }
     public DoubleProperty lowStockThresholdProperty() { return lowStockThreshold; }
@@ -60,3 +87,4 @@ public class Packaging {
         return quantity.get() <= lowStockThreshold.get();
     }
 }
+

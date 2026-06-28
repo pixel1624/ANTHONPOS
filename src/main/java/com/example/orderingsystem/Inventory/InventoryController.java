@@ -1094,26 +1094,57 @@ public class InventoryController implements MainController.Refreshable {
         TextField        tfQuantity  = new TextField();
         ComboBox<String> cbUnit      = new ComboBox<>(FXCollections.observableArrayList("pcs", "boxes", "rolls", "packs", "sets", "bags"));
         TextField        tfPrice     = new TextField();
+        TextField        tfPriceQty  = new TextField();
         TextField        tfThreshold = new TextField();
         ComboBox<String> cbCategory  = buildCategoryCombo(CategoryDAO.Type.PACKAGING);
         cbUnit.setPromptText("Select unit");
+        tfPriceQty.setPromptText("e.g. 100");
+
+        // Price ratio hint — shows e.g. "= ₱0.50 per pc"
+        Label lblPriceHint = new Label();
+        lblPriceHint.setStyle("-fx-text-fill: #1976d2; -fx-font-size: 10px; -fx-font-style: italic;");
+        Runnable updatePriceHint = () -> {
+            try {
+                double price    = Double.parseDouble(tfPrice.getText().trim());
+                double priceQty = Double.parseDouble(tfPriceQty.getText().trim());
+                String unit     = cbUnit.getValue() != null ? cbUnit.getValue() : "";
+                if (priceQty <= 0) { lblPriceHint.setText(""); return; }
+                lblPriceHint.setText(String.format("= ₱%.4f per %s", price / priceQty, unit));
+            } catch (NumberFormatException e) { lblPriceHint.setText(""); }
+        };
 
         if (existing != null) {
             tfName.setText(existing.getName());
             tfQuantity.setText(String.valueOf(existing.getQuantity()));
             cbUnit.setValue(existing.getUnit());
             tfPrice.setText(String.valueOf(existing.getPrice()));
+            tfPriceQty.setText(String.valueOf(existing.getPriceQuantity()));
             tfThreshold.setText(String.valueOf(existing.getLowStockThreshold()));
             cbCategory.setValue(existing.getCategory().isBlank() ? null : existing.getCategory());
+        } else {
+            tfPriceQty.setText("1");
         }
 
+        // Price ratio row — [₱ ___] per [___] [unit]
+        Label lblUnitEcho = new Label(cbUnit.getValue() != null ? cbUnit.getValue() : "unit");
+        lblUnitEcho.setStyle("-fx-font-weight: bold;");
+        cbUnit.valueProperty().addListener((o, a, b) -> {
+            lblUnitEcho.setText(b != null ? b : "unit");
+            updatePriceHint.run();
+        });
+        tfPrice.setPrefWidth(90);
+        tfPriceQty.setPrefWidth(70);
+        HBox priceRatioRow = new HBox(6, tfPrice, new Label("per"), tfPriceQty, lblUnitEcho);
+        priceRatioRow.setAlignment(Pos.CENTER_LEFT);
+
         GridPane grid = buildFormGrid();
-        grid.add(new Label("Packaging / Utensil:"),  0, 0); grid.add(tfName,      1, 0);
-        grid.add(new Label("Category:"),             0, 1); grid.add(cbCategory,  1, 1);
-        grid.add(new Label("Quantity:"),             0, 2); grid.add(tfQuantity,  1, 2);
-        grid.add(new Label("Unit:"),                 0, 3); grid.add(cbUnit,      1, 3);
-        grid.add(new Label("Unit Cost (₱):"),        0, 4); grid.add(tfPrice,     1, 4);
-        grid.add(new Label("Low Stock Alert At:"),   0, 5); grid.add(tfThreshold, 1, 5);
+        grid.add(new Label("Packaging / Utensil:"),  0, 0); grid.add(tfName,        1, 0);
+        grid.add(new Label("Category:"),             0, 1); grid.add(cbCategory,    1, 1);
+        grid.add(new Label("Quantity:"),             0, 2); grid.add(tfQuantity,    1, 2);
+        grid.add(new Label("Unit:"),                 0, 3); grid.add(cbUnit,        1, 3);
+        grid.add(new Label("Price (₱):"),            0, 4); grid.add(priceRatioRow, 1, 4);
+        grid.add(new Label(""),                      0, 5); grid.add(lblPriceHint,  1, 5);
+        grid.add(new Label("Low Stock Alert At:"),   0, 6); grid.add(tfThreshold,   1, 6);
         dialog.getDialogPane().setContent(grid);
 
         Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
@@ -1121,12 +1152,14 @@ public class InventoryController implements MainController.Refreshable {
         Runnable validate = () -> okButton.setDisable(
                 tfName.getText().isBlank()     || tfQuantity.getText().isBlank() ||
                 cbUnit.getValue() == null      || tfPrice.getText().isBlank()    ||
-                tfThreshold.getText().isBlank());
+                tfPriceQty.getText().isBlank() || tfThreshold.getText().isBlank());
         tfName.textProperty().addListener((o, a, b)      -> validate.run());
         tfQuantity.textProperty().addListener((o, a, b)  -> validate.run());
         cbUnit.valueProperty().addListener((o, a, b)     -> validate.run());
-        tfPrice.textProperty().addListener((o, a, b)     -> validate.run());
+        tfPrice.textProperty().addListener((o, a, b)     -> { validate.run(); updatePriceHint.run(); });
+        tfPriceQty.textProperty().addListener((o, a, b)  -> { validate.run(); updatePriceHint.run(); });
         tfThreshold.textProperty().addListener((o, a, b) -> validate.run());
+        updatePriceHint.run();
 
         dialog.setResultConverter(btn -> {
             if (btn != ButtonType.OK) return null;
@@ -1137,13 +1170,14 @@ public class InventoryController implements MainController.Refreshable {
                         Double.parseDouble(tfQuantity.getText().trim()),
                         cbUnit.getValue(),
                         Double.parseDouble(tfPrice.getText().trim()),
+                        Double.parseDouble(tfPriceQty.getText().trim()),
                         Double.parseDouble(tfThreshold.getText().trim()),
                         cbCategory.getValue()
                 );
                 Integer catId = resolveId(CategoryDAO.Type.PACKAGING, cbCategory.getValue());
                 return new PackagingResult(pkg, catId);
             } catch (NumberFormatException e) {
-                showError("Invalid input", "Quantity, Unit Cost, and Low Stock values must be numbers.");
+                showError("Invalid input", "Quantity, Price, Price Quantity, and Low Stock values must be numbers.");
                 return null;
             } catch (SQLException e) {
                 showError("DB error", e.getMessage());

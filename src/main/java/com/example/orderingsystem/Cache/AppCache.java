@@ -296,6 +296,7 @@ public class AppCache {
         List<Packaging> fresh = new ArrayList<>();
         String sql =
                 "SELECT p.id, p.packaging_name, p.quantity, p.unit, p.price, " +
+                        "       COALESCE(p.price_quantity, 1) AS price_quantity, " +
                         "       p.low_stock_threshold, COALESCE(c.name, '') AS category " +
                         "FROM packaging p " +
                         "LEFT JOIN packaging_categories c ON c.id = p.category_id " +
@@ -307,7 +308,8 @@ public class AppCache {
                 fresh.add(new Packaging(
                         rs.getInt("id"), rs.getString("packaging_name"),
                         rs.getDouble("quantity"), rs.getString("unit"),
-                        rs.getDouble("price"), rs.getDouble("low_stock_threshold"),
+                        rs.getDouble("price"), rs.getDouble("price_quantity"),
+                        rs.getDouble("low_stock_threshold"),
                         rs.getString("category")
                 ));
             }
