@@ -11,25 +11,22 @@ import java.util.List;
 public class OrderDAO {
 
     // ── SAVE ORDER ────────────────────────────────────────────────────────────
-    /**
-     * Saves the order, its line items, and the selected packaging for each item
-     * in a single transaction.  Returns the new order ID, or -1 on failure.
-     */
     public static int saveOrder(ObservableList<CartItem> cartItems, double totalAmount,
                                 String customerName, String notes,
                                 String paymentMethod, String gcashReference,
-                                double amountReceived, double changeAmount) {
+                                double amountReceived, double changeAmount,
+                                String phoneNumber, String location, String deliveryTime) {
 
         String orderSql =
                 "INSERT INTO orders(customer_name, order_date, total_amount, status, notes, " +
-                        "payment_method, gcash_reference, amount_received, change_amount) " +
-                        "VALUES(?,?,?,?,?,?,?,?,?)";
+                        "payment_method, gcash_reference, amount_received, change_amount, " +
+                        "phone_number, location, delivery_time, delivered) " +
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)";
 
         String detailSql =
                 "INSERT INTO order_details(order_id, food_id, food_name, quantity, price, subtotal) " +
                         "VALUES (?,?,?,?,?,?)";
 
-        // Each row records: which order, which packaging item, and how many units
         String packagingSql =
                 "INSERT INTO order_packaging(order_id, packaging_id, quantity) VALUES (?,?,?)";
 
@@ -38,7 +35,6 @@ public class OrderDAO {
 
             int orderId;
 
-            // 1. Insert the order header
             try (PreparedStatement stmt = conn.prepareStatement(orderSql, Statement.RETURN_GENERATED_KEYS)) {
                 stmt.setString(1, customerName);
                 stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
@@ -49,6 +45,10 @@ public class OrderDAO {
                 stmt.setString(7, (gcashReference == null || gcashReference.isEmpty()) ? null : gcashReference);
                 stmt.setDouble(8, amountReceived);
                 stmt.setDouble(9, changeAmount);
+                stmt.setString(10, (phoneNumber == null || phoneNumber.isEmpty()) ? null : phoneNumber);
+                stmt.setString(11, (location == null || location.isEmpty()) ? null : location);
+                stmt.setString(12, (deliveryTime == null || deliveryTime.isEmpty()) ? null : deliveryTime);
+                stmt.setBoolean(13, false);
                 stmt.executeUpdate();
 
                 ResultSet rs = stmt.getGeneratedKeys();
@@ -56,7 +56,6 @@ public class OrderDAO {
                 else { conn.rollback(); return -1; }
             }
 
-            // 2. Insert order_details rows
             try (PreparedStatement stmt = conn.prepareStatement(detailSql)) {
                 for (CartItem item : cartItems) {
                     stmt.setInt(1, orderId);
@@ -70,7 +69,6 @@ public class OrderDAO {
                 stmt.executeBatch();
             }
 
-            // 3. Insert order_packaging rows (only if packaging was selected)
             try (PreparedStatement stmt = conn.prepareStatement(packagingSql)) {
                 boolean hasBatch = false;
                 for (CartItem item : cartItems) {
@@ -78,8 +76,6 @@ public class OrderDAO {
                     for (SelectedPackaging sp : item.getSelectedPackaging()) {
                         stmt.setInt(1, orderId);
                         stmt.setInt(2, sp.getId());
-                        // Multiply packaging qty by food qty
-                        // (e.g. 2 burgers × 1 box each = 2 boxes total)
                         stmt.setDouble(3, sp.getQuantity() * item.getQuantity());
                         stmt.addBatch();
                         hasBatch = true;
@@ -97,12 +93,25 @@ public class OrderDAO {
         }
     }
 
+    // ── MARK DELIVERED ────────────────────────────────────────────────────────
+    public static void markDelivered(int orderId) {
+        String sql = "UPDATE orders SET delivered = TRUE WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, orderId);
+            stmt.executeUpdate();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
     // ── GET ALL ORDERS ────────────────────────────────────────────────────────
     public static List<Order> getAllOrders() {
         List<Order> orders = new ArrayList<>();
         String sql =
                 "SELECT id, customer_name, order_date, total_amount, status, notes, " +
-                        "payment_method, gcash_reference, amount_received, change_amount " +
+                        "payment_method, gcash_reference, amount_received, change_amount, " +
+                        "phone_number, location, delivery_time, delivered " +
                         "FROM orders ORDER BY order_date DESC";
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -120,7 +129,11 @@ public class OrderDAO {
                         rs.getString("payment_method"),
                         rs.getString("gcash_reference"),
                         rs.getDouble("amount_received"),
-                        rs.getDouble("change_amount")
+                        rs.getDouble("change_amount"),
+                        rs.getString("phone_number"),
+                        rs.getString("location"),
+                        rs.getString("delivery_time"),
+                        rs.getBoolean("delivered")
                 ));
             }
 
@@ -197,11 +210,6 @@ public class OrderDAO {
     }
 
     // ── DEDUCT PACKAGING BY ORDER ID ─────────────────────────────────────────
-    /**
-     * Reads order_packaging for this order and deducts each entry from the
-     * packaging table.  Called alongside deductInventoryByOrderId when an
-     * order is marked Complete.
-     */
     public static void deductPackagingByOrderId(int orderId) {
         String selectSql =
                 "SELECT packaging_id, quantity FROM order_packaging WHERE order_id = ?";

@@ -118,6 +118,10 @@
                                         <TableColumn fx:id="orderGcashCol"    text="GCash Ref"  prefWidth="100"/>
                                         <TableColumn fx:id="orderReceivedCol" text="Received"   prefWidth="80"/>
                                         <TableColumn fx:id="orderChangeCol"   text="Change"     prefWidth="75"/>
+                                        <TableColumn fx:id="orderPhoneCol"    text="Phone"    prefWidth="105"/>
+                                        <TableColumn fx:id="orderLocationCol" text="Location" prefWidth="130"/>
+                                        <TableColumn fx:id="orderDeliveryCol" text="Deliver At" prefWidth="85"/>
+                                        <TableColumn fx:id="orderDeliveredCol" text="Delivered" prefWidth="80"/>
                                         <TableColumn fx:id="orderActionsCol"  text="Actions"    prefWidth="200"/>
                                     </columns>
                                     <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>

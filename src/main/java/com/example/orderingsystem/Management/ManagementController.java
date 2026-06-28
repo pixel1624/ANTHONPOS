@@ -102,6 +102,10 @@ public class ManagementController {
     @FXML private TableColumn<ResHistoryRow, String>  rhNotesCol;
     @FXML private TableColumn<ResHistoryRow, String>  rhContactCol;
     @FXML private TableColumn<ResHistoryRow, Void>    rhActionsCol;
+    @FXML private TableColumn<Order, String>  orderPhoneCol;
+    @FXML private TableColumn<Order, String>  orderLocationCol;
+    @FXML private TableColumn<Order, String>  orderDeliveryCol;
+    @FXML private TableColumn<Order, String>  orderDeliveredCol;
 
     @FXML private TextField        rhSearchName;
     @FXML private DatePicker       rhDatePicker;
@@ -469,6 +473,51 @@ public class ManagementController {
                 setText(String.format("₱%.2f", v)); setStyle("-fx-text-fill: #f59e0b;");
             }
         });
+        if (orderPhoneCol != null) {
+            orderPhoneCol.setCellValueFactory(data -> new SimpleStringProperty(nullToEmpty(data.getValue().getPhoneNumber())));
+            orderPhoneCol.setCellFactory(col -> new TableCell<>() {
+                @Override protected void updateItem(String v, boolean empty) {
+                    super.updateItem(v, empty);
+                    if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                    setText(v); setStyle("-fx-text-fill: #e2e8f0;");
+                }
+            });
+        }
+        if (orderLocationCol != null) {
+            orderLocationCol.setCellValueFactory(data -> new SimpleStringProperty(nullToEmpty(data.getValue().getLocation())));
+            orderLocationCol.setCellFactory(col -> new TableCell<>() {
+                @Override protected void updateItem(String v, boolean empty) {
+                    super.updateItem(v, empty);
+                    if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                    setText(v); setStyle("-fx-text-fill: #e2e8f0;");
+                    setWrapText(true);
+                }
+            });
+        }
+        if (orderDeliveryCol != null) {
+            orderDeliveryCol.setCellValueFactory(data -> new SimpleStringProperty(nullToEmpty(data.getValue().getDeliveryTime())));
+            orderDeliveryCol.setCellFactory(col -> new TableCell<>() {
+                @Override protected void updateItem(String v, boolean empty) {
+                    super.updateItem(v, empty);
+                    if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
+                    setText(v); setStyle("-fx-text-fill: #7c3aed; -fx-font-weight: bold;");
+                }
+            });
+        }
+        if (orderDeliveredCol != null) {
+            orderDeliveredCol.setCellValueFactory(data ->
+                    new SimpleStringProperty(data.getValue().isDelivered() ? "✅ Yes" : "🚚 No"));
+            orderDeliveredCol.setCellFactory(col -> new TableCell<>() {
+                @Override protected void updateItem(String v, boolean empty) {
+                    super.updateItem(v, empty);
+                    if (empty || v == null) { setText(null); return; }
+                    setText(v);
+                    setStyle(v.startsWith("✅")
+                            ? "-fx-text-fill: #22c55e; -fx-font-weight: bold;"
+                            : "-fx-text-fill: #d97706; -fx-font-weight: bold;");
+                }
+            });
+        }
         orderActionsCol.setCellFactory(col -> new TableCell<>() {
             private final Button completeBtn = new Button("Complete");
             private final Button cancelBtn   = new Button("Cancel");

@@ -145,6 +145,16 @@ public class AppCache {
             updateStatusInList(activeOrders, orderId, newStatus);
         });
     }
+    public void updateOrderDeliveredInCache(int orderId, boolean delivered) {
+        activeOrders.stream()
+                .filter(o -> o.getId() == orderId)
+                .findFirst()
+                .ifPresent(o -> o.setDelivered(delivered));
+    }
+
+    public void removeOrderFromCache(int orderId) {
+        activeOrders.removeIf(o -> o.getId() == orderId);
+    }
 
     private void updateStatusInList(ObservableList<Order> list, int orderId, String newStatus) {
         for (int i = 0; i < list.size(); i++) {
@@ -156,12 +166,6 @@ public class AppCache {
         }
     }
 
-    public void removeOrderFromCache(int orderId) {
-        runOnFx(() -> {
-            orders.removeIf(o -> o.getId() == orderId);
-            activeOrders.removeIf(o -> o.getId() == orderId);
-        });
-    }
 
     // ═════════════════════════════════════════════════════════════════════════
     // Categories

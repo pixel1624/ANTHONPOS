@@ -50,6 +50,12 @@ public class OrderController {
     @FXML private TextField customerNameField;
     @FXML private TextArea  orderNotesField;
 
+    // NEW fields
+    @FXML private TextField phoneNumberField;
+    @FXML private TextField locationField;
+    // deliveryTimeField replaced by time-picker button display
+    private String selectedDeliveryTime = "";
+
     @FXML private ToggleGroup paymentToggleGroup;
     @FXML private RadioButton cashRadio;
     @FXML private RadioButton gcashRadio;
@@ -59,10 +65,12 @@ public class OrderController {
     @FXML private Label       changeLabel;
     @FXML private TextField   gcashReferenceField;
 
+    // Time picker display button — created programmatically
+    private Button timePickerBtn;
+
     private final ObservableList<CartItem> cartItems = FXCollections.observableArrayList();
     private Category currentCategory;
 
-    // Packaging column — created programmatically so it works without changing the FXML column list
     private TableColumn<CartItem, Void> cartPackagingCol;
 
     @FXML
@@ -73,6 +81,7 @@ public class OrderController {
         foodItemsPane.setVisible(false);
         setupPaymentToggle();
         listenToCategoryChanges();
+        setupPhoneNumberField();
     }
 
     private void listenToCategoryChanges() {
@@ -80,6 +89,118 @@ public class OrderController {
                 (ListChangeListener<Category>) change ->
                         Platform.runLater(this::loadCategories)
         );
+    }
+
+    // ── Phone number validation ───────────────────────────────────────────────
+
+    private void setupPhoneNumberField() {
+        if (phoneNumberField == null) return;
+        // Only allow digits, max 11
+        phoneNumberField.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal == null) return;
+            String digits = newVal.replaceAll("[^0-9]", "");
+            if (digits.length() > 11) digits = digits.substring(0, 11);
+            if (!digits.equals(newVal)) {
+                phoneNumberField.setText(digits);
+            }
+        });
+    }
+
+    // ── Time picker ───────────────────────────────────────────────────────────
+
+    /**
+     * Opens a modal time-picker dialog (hour spinner : minute spinner + AM/PM).
+     * Called from the FXML button's onAction or programmatically.
+     */
+    @FXML
+    private void handleSelectTime() {
+        Stage dialog = new Stage();
+        dialog.initModality(Modality.APPLICATION_MODAL);
+        dialog.setTitle("Select Time");
+        dialog.setResizable(false);
+
+        // Hour spinner 1–12
+        Spinner<Integer> hourSpinner = new Spinner<>(1, 12, 7);
+        hourSpinner.setEditable(true);
+        hourSpinner.setPrefWidth(90);
+        hourSpinner.getEditor().setStyle("-fx-font-size: 16px; -fx-alignment: center;");
+
+        // Minute spinner 0–59 step 1
+        Spinner<Integer> minSpinner = new Spinner<>(0, 59, 0, 1);
+        minSpinner.setEditable(true);
+        minSpinner.setPrefWidth(90);
+        minSpinner.getEditor().setStyle("-fx-font-size: 16px; -fx-alignment: center;");
+
+        // AM / PM toggle
+        ToggleGroup amPmGroup = new ToggleGroup();
+        ToggleButton amBtn = new ToggleButton("AM");
+        ToggleButton pmBtn = new ToggleButton("PM");
+        amBtn.setToggleGroup(amPmGroup);
+        pmBtn.setToggleGroup(amPmGroup);
+        amBtn.setSelected(true);
+
+        String toggleActive   = "-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+                "-fx-font-weight: bold; -fx-font-size: 14px; " +
+                "-fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;";
+        String toggleInactive = "-fx-background-color: #e5e7eb; -fx-text-fill: #374151; " +
+                "-fx-font-weight: bold; -fx-font-size: 14px; " +
+                "-fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;";
+
+        amBtn.setStyle(toggleActive);
+        pmBtn.setStyle(toggleInactive);
+
+        amPmGroup.selectedToggleProperty().addListener((obs, o, n) -> {
+            if (n == amBtn) { amBtn.setStyle(toggleActive);   pmBtn.setStyle(toggleInactive); }
+            else            { pmBtn.setStyle(toggleActive);   amBtn.setStyle(toggleInactive); }
+        });
+
+        Label colon = new Label(":");
+        colon.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+
+        HBox spinnerRow = new HBox(8, hourSpinner, colon, minSpinner, amBtn, pmBtn);
+        spinnerRow.setAlignment(Pos.CENTER);
+
+        Button setBtn = new Button("Set Time");
+        setBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+                "-fx-font-weight: bold; -fx-font-size: 14px; " +
+                "-fx-background-radius: 10; -fx-padding: 10 30; -fx-cursor: hand;");
+        setBtn.setMaxWidth(Double.MAX_VALUE);
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151; " +
+                "-fx-font-size: 13px; -fx-background-radius: 10; " +
+                "-fx-padding: 10 20; -fx-cursor: hand;");
+
+        setBtn.setOnAction(e -> {
+            int hour   = hourSpinner.getValue();
+            int minute = minSpinner.getValue();
+            String amPm = (amPmGroup.getSelectedToggle() == amBtn) ? "AM" : "PM";
+            selectedDeliveryTime = String.format("%d:%02d %s", hour, minute, amPm);
+            if (timePickerBtn != null) {
+                timePickerBtn.setText("🕐  " + selectedDeliveryTime);
+                timePickerBtn.setStyle(
+                        "-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+                                "-fx-font-weight: bold; -fx-font-size: 13px; " +
+                                "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 14;");
+            }
+            dialog.close();
+        });
+
+        cancelBtn.setOnAction(e -> dialog.close());
+
+        HBox btnRow = new HBox(10, setBtn, cancelBtn);
+        btnRow.setAlignment(Pos.CENTER);
+        HBox.setHgrow(setBtn, Priority.ALWAYS);
+
+        Label title = new Label("Select Time");
+        title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+
+        VBox layout = new VBox(18, title, spinnerRow, btnRow);
+        layout.setStyle("-fx-padding: 28; -fx-background-color: white; -fx-alignment: center;");
+        layout.setPrefWidth(360);
+
+        dialog.setScene(new Scene(layout));
+        dialog.showAndWait();
     }
 
     // ── Payment ───────────────────────────────────────────────────────────────
@@ -296,9 +417,6 @@ public class OrderController {
     }
 
     private void addToCart(MenuItem item) {
-        // Only merge into an existing row if it has the same food AND no packaging.
-        // Rows with packaging are treated as distinct entries (different serving style),
-        // so clicking the card again always creates a fresh unpackaged row for that food.
         Optional<CartItem> existing = cartItems.stream()
                 .filter(ci -> ci.getId() == item.getId() && !ci.hasPackaging())
                 .findFirst();
@@ -321,7 +439,6 @@ public class OrderController {
         cartNameCol.setCellValueFactory(data ->
                 new SimpleStringProperty(data.getValue().getName()));
 
-        // Qty column with ± buttons
         cartQtyCol.setCellValueFactory(data ->
                 new SimpleIntegerProperty(data.getValue().getQuantity()).asObject());
         cartQtyCol.setCellFactory(col -> new TableCell<>() {
@@ -386,9 +503,9 @@ public class OrderController {
             {
                 btn.setStyle(
                         "-fx-background-color: transparent;" +
-                        "-fx-font-size: 16px;" +
-                        "-fx-cursor: hand;" +
-                        "-fx-padding: 2 4;");
+                                "-fx-font-size: 16px;" +
+                                "-fx-cursor: hand;" +
+                                "-fx-padding: 2 4;");
                 btn.setTooltip(new Tooltip("Select packaging / utensils"));
                 btn.setOnAction(e -> {
                     CartItem item = getTableView().getItems().get(getIndex());
@@ -399,20 +516,19 @@ public class OrderController {
                 super.updateItem(v, empty);
                 if (empty) { setGraphic(null); return; }
                 CartItem item = getTableView().getItems().get(getIndex());
-                // Tint the button green if packaging has been selected
                 if (item.hasPackaging()) {
                     btn.setStyle(
                             "-fx-background-color: #dcfce7;" +
-                            "-fx-background-radius: 6;" +
-                            "-fx-font-size: 15px;" +
-                            "-fx-cursor: hand;" +
-                            "-fx-padding: 2 4;");
+                                    "-fx-background-radius: 6;" +
+                                    "-fx-font-size: 15px;" +
+                                    "-fx-cursor: hand;" +
+                                    "-fx-padding: 2 4;");
                 } else {
                     btn.setStyle(
                             "-fx-background-color: transparent;" +
-                            "-fx-font-size: 16px;" +
-                            "-fx-cursor: hand;" +
-                            "-fx-padding: 2 4;");
+                                    "-fx-font-size: 16px;" +
+                                    "-fx-cursor: hand;" +
+                                    "-fx-padding: 2 4;");
                 }
                 setGraphic(btn);
             }
@@ -442,9 +558,6 @@ public class OrderController {
                 List<SelectedPackaging> result = ctrl.getResult();
                 cartItem.setSelectedPackaging(result);
 
-                // If the cashier cleared all packaging from this row, check whether
-                // another unpackaged row for the same food already exists.
-                // If so, merge this row into that one and remove the duplicate.
                 if (!cartItem.hasPackaging()) {
                     Optional<CartItem> sibling = cartItems.stream()
                             .filter(ci -> ci != cartItem
@@ -463,25 +576,6 @@ public class OrderController {
             ex.printStackTrace();
             new Alert(Alert.AlertType.ERROR, "Could not open packaging dialog.").show();
         }
-    }
-
-    /** Show a read-only popup summarising the packaging on a cart item. */
-    private void showPackagingSummary(CartItem cartItem) {
-        if (!cartItem.hasPackaging()) {
-            new Alert(Alert.AlertType.INFORMATION,
-                    "No packaging selected for " + cartItem.getName() + ".").show();
-            return;
-        }
-        StringBuilder sb = new StringBuilder("Packaging for " + cartItem.getName() + ":\n\n");
-        for (SelectedPackaging sp : cartItem.getSelectedPackaging()) {
-            sb.append(String.format("  • %s — %.0f %s%n",
-                    sp.getName(), sp.getQuantity(), sp.getUnit()));
-        }
-        Alert a = new Alert(Alert.AlertType.INFORMATION);
-        a.setTitle("Packaging Summary");
-        a.setHeaderText(cartItem.getName());
-        a.setContentText(sb.toString());
-        a.showAndWait();
     }
 
     private void updateTotal() {
@@ -513,9 +607,38 @@ public class OrderController {
             return;
         }
 
-        String notes         = orderNotesField.getText().trim();
-        double total         = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
-        boolean isCash       = cashRadio.isSelected();
+        // ── Packaging check: all cart items must have packaging ───────────────
+        List<String> unpackaged = cartItems.stream()
+                .filter(ci -> !ci.hasPackaging())
+                .map(CartItem::getName)
+                .collect(Collectors.toList());
+
+        if (!unpackaged.isEmpty()) {
+            StringBuilder msg = new StringBuilder(
+                    "⚠️  Please select packaging for all items before placing the order.\n\n" +
+                            "Missing packaging:\n");
+            unpackaged.forEach(n -> msg.append("  • ").append(n).append("\n"));
+            Alert a = new Alert(Alert.AlertType.WARNING);
+            a.setTitle("Packaging Required");
+            a.setHeaderText("All items must have packaging selected!");
+            a.setContentText(msg.toString());
+            a.showAndWait();
+            return;
+        }
+
+        // ── Optional phone validation ─────────────────────────────────────────
+        String phone = (phoneNumberField != null) ? phoneNumberField.getText().trim() : "";
+        if (!phone.isEmpty() && phone.length() != 11) {
+            new Alert(Alert.AlertType.WARNING,
+                    "Phone number must be exactly 11 digits (e.g. 09XXXXXXXXX).").show();
+            return;
+        }
+
+        String location     = (locationField != null) ? locationField.getText().trim() : "";
+        String deliveryTime = selectedDeliveryTime;
+        String notes        = orderNotesField.getText().trim();
+        double total        = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+        boolean isCash      = cashRadio.isSelected();
         String paymentMethod = isCash ? "Cash" : "GCash";
 
         double amountReceived = 0;
@@ -576,6 +699,9 @@ public class OrderController {
         // Build order summary
         StringBuilder summary = new StringBuilder("Order Summary:\n\n");
         summary.append("Customer : ").append(customerName).append("\n");
+        if (!phone.isEmpty())        summary.append("Phone    : ").append(phone).append("\n");
+        if (!location.isEmpty())     summary.append("Location : ").append(location).append("\n");
+        if (!deliveryTime.isEmpty()) summary.append("Time     : ").append(deliveryTime).append("\n");
         summary.append("Payment  : ").append(paymentMethod).append("\n");
         if (isCash) {
             summary.append(String.format("Received : ₱%.2f%n", amountReceived));
@@ -605,19 +731,33 @@ public class OrderController {
         final double finalAmountReceived = amountReceived;
         final double finalChangeAmount   = changeAmount;
         final String finalGcashRef       = gcashReference;
+        final String finalPhone          = phone;
+        final String finalLocation       = location;
+        final String finalDeliveryTime   = deliveryTime;
 
         confirm.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
                 int orderId = OrderDAO.saveOrder(
                         cartItems, total, customerName, notes,
                         paymentMethod, finalGcashRef,
-                        finalAmountReceived, finalChangeAmount);
+                        finalAmountReceived, finalChangeAmount,
+                        finalPhone, finalLocation, finalDeliveryTime);
 
                 if (orderId > 0) {
                     cartItems.clear();
                     updateTotal();
                     customerNameField.clear();
                     orderNotesField.clear();
+                    if (phoneNumberField != null) phoneNumberField.clear();
+                    if (locationField != null)    locationField.clear();
+                    selectedDeliveryTime = "";
+                    if (timePickerBtn != null) {
+                        timePickerBtn.setText("🕐  Select Time  ▾");
+                        timePickerBtn.setStyle(
+                                "-fx-background-color: #e5e7eb; -fx-text-fill: #374151; " +
+                                        "-fx-font-weight: bold; -fx-font-size: 13px; " +
+                                        "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 14;");
+                    }
                     amountReceivedField.clear();
                     gcashReferenceField.clear();
                     recalcChange();
@@ -666,6 +806,8 @@ public class OrderController {
 
         double total  = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
         String notes  = orderNotesField.getText().trim();
+        String phone  = (phoneNumberField != null) ? phoneNumberField.getText().trim() : "";
+        String loc    = (locationField != null) ? locationField.getText().trim() : "";
         boolean isCash = cashRadio.isSelected();
         String paymentMethod = isCash ? "Cash" : "GCash";
 
@@ -683,7 +825,7 @@ public class OrderController {
         }
 
         String receiptText = buildReceiptText(customerName, total, notes, paymentMethod,
-                amountReceived, changeAmount, gcashRef);
+                amountReceived, changeAmount, gcashRef, phone, loc, selectedDeliveryTime);
 
         javafx.scene.text.Text printText = new javafx.scene.text.Text(receiptText);
         printText.setFont(Font.font("Monospace", 12));
@@ -723,7 +865,8 @@ public class OrderController {
 
     private String buildReceiptText(String customerName, double total, String notes,
                                     String paymentMethod, double amountReceived,
-                                    double changeAmount, String gcashRef) {
+                                    double changeAmount, String gcashRef,
+                                    String phone, String location, String deliveryTime) {
         StringBuilder sb = new StringBuilder();
         String line  = "================================\n";
         String dline = "--------------------------------\n";
@@ -732,6 +875,9 @@ public class OrderController {
                 .append("              Receipt            \n")
                 .append(line);
         sb.append(String.format("Customer : %s%n", customerName));
+        if (!phone.isEmpty())        sb.append(String.format("Phone    : %s%n", phone));
+        if (!location.isEmpty())     sb.append(String.format("Location : %s%n", location));
+        if (!deliveryTime.isEmpty()) sb.append(String.format("Time     : %s%n", deliveryTime));
         sb.append(String.format("Date     : %s%n",
                 java.time.LocalDateTime.now().format(
                         DateTimeFormatter.ofPattern("MMM dd, yyyy  HH:mm"))));

@@ -196,7 +196,11 @@ public class HomeController {
             List<Reservation> todayFood = getTodayFoodReservations();
             javafx.application.Platform.runLater(() -> {
                 orderMonitorList.getChildren().clear();
-                List<Order> orders = AppCache.getInstance().getActiveOrders();
+
+                // Filter out completed/cancelled from cache
+                List<Order> orders = new ArrayList<>(AppCache.getInstance().getActiveOrders());
+                orders.removeIf(o -> "Completed".equals(o.getStatus()) || "Cancelled".equals(o.getStatus()));
+
                 boolean hasContent = false;
 
                 if (!todayFood.isEmpty()) {
@@ -284,6 +288,7 @@ public class HomeController {
     private void updateStats() {
         long todayOrders = AppCache.getInstance().getActiveOrders().stream()
                 .filter(o -> o.getOrderDate().toLocalDate().equals(LocalDate.now()))
+                .filter(o -> !"Completed".equals(o.getStatus()) && !"Cancelled".equals(o.getStatus()))
                 .count();
         if (ordersCountLabel != null) ordersCountLabel.setText(String.valueOf(todayOrders));
 
@@ -312,7 +317,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Regular order card
+    // Regular order card — FIXED deliver button + all info shown
     // ═══════════════════════════════════════════════════════════════
 
     private VBox createOrderCard(Order o) {
@@ -327,6 +332,7 @@ public class HomeController {
 
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm");
 
+        // ── Header row ────────────────────────────────────────────────────────────
         HBox headerRow = new HBox(8);
         headerRow.setAlignment(Pos.CENTER_LEFT);
         Label orderIdLabel = new Label("Order #" + o.getId());
@@ -335,17 +341,21 @@ public class HomeController {
         Label statusChip = buildStatusChip(o.getStatus() == null ? "Pending" : o.getStatus());
         headerRow.getChildren().addAll(orderIdLabel, statusChip);
 
+        // ── Customer ──────────────────────────────────────────────────────────────
         String customer = (o.getCustomerName() == null || o.getCustomerName().isBlank())
                 ? "Unknown" : o.getCustomerName();
         Label customerLabel = new Label("👤  " + customer);
         customerLabel.setStyle("-fx-font-size: 12; -fx-font-weight: bold; -fx-text-fill: #374151;");
 
+        // ── Date ──────────────────────────────────────────────────────────────────
         Label dateLabel = new Label("🕐  " + o.getOrderDate().format(fmt));
         dateLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280;");
 
+        // ── Total ─────────────────────────────────────────────────────────────────
         Label totalLabel = new Label(String.format("💰  Total: ₱%.2f", o.getTotalAmount()));
         totalLabel.setStyle("-fx-font-size: 12; -fx-font-weight: bold; -fx-text-fill: #059669;");
 
+        // ── Payment ───────────────────────────────────────────────────────────────
         String pm = (o.getPaymentMethod() == null || o.getPaymentMethod().isBlank())
                 ? "Cash" : o.getPaymentMethod();
         String pmColor = "GCash".equalsIgnoreCase(pm) ? "#4a6cf7" : "#374151";
@@ -356,6 +366,17 @@ public class HomeController {
 
         card.getChildren().addAll(headerRow, customerLabel, dateLabel, totalLabel, paymentLabel);
 
+        // ── Cash details ──────────────────────────────────────────────────────────
+        if ("Cash".equalsIgnoreCase(pm)) {
+            if (o.getAmountReceived() > 0) {
+                Label receivedLabel = new Label(String.format("💵  Received: ₱%.2f  |  Change: ₱%.2f",
+                        o.getAmountReceived(), o.getChangeAmount()));
+                receivedLabel.setStyle("-fx-font-size: 10; -fx-text-fill: #6b7280;");
+                card.getChildren().add(receivedLabel);
+            }
+        }
+
+        // ── GCash ref ─────────────────────────────────────────────────────────────
         if ("GCash".equalsIgnoreCase(pm) &&
                 o.getGcashReference() != null && !o.getGcashReference().isBlank()) {
             Label gcashRef = new Label("🔖  Ref: " + o.getGcashReference());
@@ -363,6 +384,29 @@ public class HomeController {
             card.getChildren().add(gcashRef);
         }
 
+        // ── Phone ─────────────────────────────────────────────────────────────────
+        if (o.getPhoneNumber() != null && !o.getPhoneNumber().isBlank()) {
+            Label phoneLabel = new Label("📞  " + o.getPhoneNumber());
+            phoneLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #374151;");
+            card.getChildren().add(phoneLabel);
+        }
+
+        // ── Location ──────────────────────────────────────────────────────────────
+        if (o.getLocation() != null && !o.getLocation().isBlank()) {
+            Label locLabel = new Label("📍  " + o.getLocation());
+            locLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #374151;");
+            locLabel.setWrapText(true);
+            card.getChildren().add(locLabel);
+        }
+
+        // ── Delivery time ─────────────────────────────────────────────────────────
+        if (o.getDeliveryTime() != null && !o.getDeliveryTime().isBlank()) {
+            Label timeLabel = new Label("⏰  Deliver at: " + o.getDeliveryTime());
+            timeLabel.setStyle("-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #7c3aed;");
+            card.getChildren().add(timeLabel);
+        }
+
+        // ── Notes ─────────────────────────────────────────────────────────────────
         if (o.getNotes() != null && !o.getNotes().isBlank()) {
             Label notesLabel = new Label("📝  " + o.getNotes());
             notesLabel.setStyle(
@@ -371,39 +415,87 @@ public class HomeController {
             card.getChildren().add(notesLabel);
         }
 
+        // ── Delivered badge ───────────────────────────────────────────────────────
+        // Read delivered state from the CACHE object (same reference)
+        boolean alreadyDelivered = o.isDelivered();
+        Label deliveredBadge = new Label(alreadyDelivered ? "✅  Delivered" : "🚚  Not yet delivered");
+        deliveredBadge.setStyle(alreadyDelivered
+                ? "-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #16a34a;"
+                : "-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #d97706;");
+        card.getChildren().add(deliveredBadge);
+
+        // ── Buttons ───────────────────────────────────────────────────────────────
         HBox buttons = new HBox(6);
         buttons.setAlignment(Pos.CENTER_LEFT);
-        Button viewBtn = new Button("View Items");
-        styleBtn(viewBtn, "#000000");
-        viewBtn.setOnAction(e -> showOrderItemsWindow(o));
 
+        Button viewBtn     = new Button("View Items");
+        Button deliverBtn  = new Button(alreadyDelivered ? "✅ Delivered" : "🚚 Deliver");
         Button completeBtn = new Button("Complete");
+        Button cancelBtn   = new Button("Cancel");
+
+        styleBtn(viewBtn, "#000000");
+        styleBtn(deliverBtn, alreadyDelivered ? "#16a34a" : "#f59e0b");
         styleBtn(completeBtn, "green");
-        Button cancelBtn = new Button("Cancel");
         styleBtn(cancelBtn, "red");
 
         boolean isDone = "Completed".equals(o.getStatus()) || "Cancelled".equals(o.getStatus());
-        if (isDone) { completeBtn.setDisable(true); cancelBtn.setDisable(true); }
+
+        if (isDone) {
+            completeBtn.setDisable(true);
+            cancelBtn.setDisable(true);
+            deliverBtn.setDisable(true);
+        } else {
+            if (!alreadyDelivered) {
+                completeBtn.setDisable(true);
+                completeBtn.setTooltip(new Tooltip("Mark as Delivered first before completing."));
+            }
+            if (alreadyDelivered) {
+                deliverBtn.setDisable(true);
+            }
+        }
+
+        viewBtn.setOnAction(e -> showOrderItemsWindow(o));
+
+        deliverBtn.setOnAction(e -> {
+            if (o.isDelivered()) return;
+            OrderDAO.markDelivered(o.getId());
+            // Update BOTH the local object AND the cache object
+            o.setDelivered(true);
+            AppCache.getInstance().updateOrderDeliveredInCache(o.getId(), true);
+            deliveredBadge.setText("✅  Delivered");
+            deliveredBadge.setStyle(
+                    "-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #16a34a;");
+            styleBtn(deliverBtn, "#16a34a");
+            deliverBtn.setText("✅ Delivered");
+            deliverBtn.setDisable(true);
+            completeBtn.setDisable(false);
+            completeBtn.setTooltip(null);
+        });
 
         completeBtn.setOnAction(e -> {
+            if (!o.isDelivered()) {
+                new Alert(Alert.AlertType.WARNING,
+                        "Please mark the order as Delivered before completing it.").show();
+                return;
+            }
             OrderDAO.updateOrderStatus(o.getId(), "Completed");
             OrderDAO.deductInventoryByOrderId(o.getId());
             OrderDAO.deductPackagingByOrderId(o.getId());
-            AppCache.getInstance().updateOrderStatusInCache(o.getId(), "Completed");
+            // Remove from cache so it disappears from monitor immediately
+            AppCache.getInstance().removeOrderFromCache(o.getId());
             BackgroundRefreshService.getInstance().forceRefreshInventory();
-            updateChip(statusChip, "Completed");
-            completeBtn.setDisable(true); cancelBtn.setDisable(true);
             updateStats();
+            // Card will be removed by the ListChangeListener triggering rebuildOrderMonitor
         });
+
         cancelBtn.setOnAction(e -> {
             OrderDAO.updateOrderStatus(o.getId(), "Cancelled");
-            AppCache.getInstance().updateOrderStatusInCache(o.getId(), "Cancelled");
-            updateChip(statusChip, "Cancelled");
-            completeBtn.setDisable(true); cancelBtn.setDisable(true);
+            // Remove from cache so it disappears from monitor immediately
+            AppCache.getInstance().removeOrderFromCache(o.getId());
             updateStats();
         });
 
-        buttons.getChildren().addAll(viewBtn, completeBtn, cancelBtn);
+        buttons.getChildren().addAll(viewBtn, deliverBtn, completeBtn, cancelBtn);
         card.getChildren().add(buttons);
         return card;
     }
@@ -577,7 +669,6 @@ public class HomeController {
         s.showAndWait();
     }
 
-    // ── CHANGED: now deducts inventory and shows low stock alert ─────────────
     private void doCompleteFoodReservation(Reservation r, Label statusChip,
                                            VBox card, Button completeBtn, Button cancelBtn,
                                            boolean settleBalance) {
@@ -599,26 +690,18 @@ public class HomeController {
                     ps.executeUpdate();
                 }
 
-                // ── NEW: deduct inventory ingredients ────────────────────────
                 deductInventoryForFoodReservation(r.customOrder);
-
-                // ── NEW: check low stock after deduction ─────────────────────
                 List<String> lowStock = getLowStockAfterReservation(r.customOrder);
 
                 javafx.application.Platform.runLater(() -> {
                     r.status = "Completed";
                     r.completedDate = LocalDate.now().toString();
-                    updateChip(statusChip, "Completed");
-                    card.setStyle("-fx-background-color: #f0fdf4; -fx-border-color: #96F3B6;" +
-                            "-fx-border-width: 4; -fx-padding: 12;" +
-                            "-fx-border-radius: 10; -fx-background-radius: 10;");
-                    completeBtn.setDisable(true);
-                    cancelBtn.setDisable(true);
                     updateStats();
                     loadReservationDates();
                     BackgroundRefreshService.getInstance().forceRefreshInventory();
+                    // Trigger a full rebuild of the order monitor to remove completed card
+                    rebuildOrderMonitor();
 
-                    // ── NEW: show low stock alert if any ─────────────────────
                     if (!lowStock.isEmpty()) {
                         showLowStockAlert(lowStock);
                     }
@@ -646,13 +729,9 @@ public class HomeController {
                 javafx.application.Platform.runLater(() -> {
                     r.status = "Cancelled";
                     r.completedDate = LocalDate.now().toString();
-                    updateChip(statusChip, "Cancelled");
-                    card.setStyle("-fx-background-color: #fff5f5; -fx-border-color: #FECACA;" +
-                            "-fx-border-width: 4; -fx-padding: 12;" +
-                            "-fx-border-radius: 10; -fx-background-radius: 10;");
-                    completeBtn.setDisable(true);
-                    cancelBtn.setDisable(true);
                     updateStats();
+                    // Rebuild to remove cancelled card from monitor
+                    rebuildOrderMonitor();
                 });
             } catch (SQLException e) {
                 e.printStackTrace();
@@ -665,10 +744,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // NEW: Inventory deduction for food reservations
-    // Parses customOrder (e.g. "• Sinigang\n• Adobo"), looks up each
-    // food by name in the foods table, then deducts via menu_ingredients
-    // exactly the same way the ordering module does.
+    // Inventory deduction for food reservations
     // ═══════════════════════════════════════════════════════════════
 
     private void deductInventoryForFoodReservation(String customOrder) {
@@ -693,11 +769,9 @@ public class HomeController {
                 boolean hasBatch = false;
 
                 for (String line : lines) {
-                    // Strip bullet characters (•, -, *) that the reservation dialog adds
                     String foodName = line.trim().replaceAll("^[•\\-\\*]+\\s*", "");
                     if (foodName.isEmpty()) continue;
 
-                    // Look up food_id by name
                     findFood.setString(1, foodName);
                     ResultSet foodRs = findFood.executeQuery();
                     if (!foodRs.next()) {
@@ -708,11 +782,10 @@ public class HomeController {
                     int foodId = foodRs.getInt("id");
                     foodRs.close();
 
-                    // Each reservation item counts as 1 serving
                     lookup.setInt(1, foodId);
                     ResultSet ingRs = lookup.executeQuery();
                     while (ingRs.next()) {
-                        double amountToDeduct = ingRs.getDouble("quantity_required"); // × 1 serving
+                        double amountToDeduct = ingRs.getDouble("quantity_required");
                         int    inventoryId    = ingRs.getInt("inventory_id");
                         deduct.setDouble(1, amountToDeduct);
                         deduct.setInt(2, inventoryId);
@@ -737,10 +810,7 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // NEW: Low stock check after reservation completion.
-    // Mirrors the same logic used in OrderController before placing
-    // an order — checks which inventory items linked to the ordered
-    // foods are now at or below their low_stock_threshold.
+    // Low stock check after reservation completion
     // ═══════════════════════════════════════════════════════════════
 
     private List<String> getLowStockAfterReservation(String customOrder) {
@@ -755,7 +825,6 @@ public class HomeController {
         }
         if (foodNames.isEmpty()) return lowStockNames;
 
-        // Build IN clause for name lookup
         StringBuilder placeholders = new StringBuilder();
         for (int i = 0; i < foodNames.size(); i++) {
             if (i > 0) placeholders.append(", ");
@@ -785,10 +854,6 @@ public class HomeController {
         }
         return lowStockNames;
     }
-
-    // ═══════════════════════════════════════════════════════════════
-    // NEW: Show low stock alert — same style as the ordering module
-    // ═══════════════════════════════════════════════════════════════
 
     private void showLowStockAlert(List<String> lowStockItems) {
         StringBuilder warning = new StringBuilder(
@@ -958,6 +1023,15 @@ public class HomeController {
         Label addrDisp = new Label("Addr: " + r.address);
         addrDisp.setStyle("-fx-font-size: 11; -fx-text-fill: #9ca3af;");
 
+        // Contact
+        if (r.contact != null && !r.contact.isBlank()) {
+            Label contactDisp = new Label("📞  " + r.contact);
+            contactDisp.setStyle("-fx-font-size: 11; -fx-text-fill: #374151;");
+            card.getChildren().addAll(typeLabel, nameDisp, dateDisp, pkgDisp, addrDisp, contactDisp);
+        } else {
+            card.getChildren().addAll(typeLabel, nameDisp, dateDisp, pkgDisp, addrDisp);
+        }
+
         String statusText  = (r.status == null || r.status.isEmpty()) ? "Pending" : r.status;
         Label statusDisp   = new Label("* " + statusText);
         String statusColor = "Completed".equals(r.status) ? "#16a34a"
@@ -977,6 +1051,8 @@ public class HomeController {
             paymentDisp.setStyle(
                     "-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #16a34a;");
         }
+
+        card.getChildren().addAll(statusDisp, paymentDisp);
 
         VBox editPane = new VBox(6);
         editPane.setVisible(false);
@@ -1051,8 +1127,6 @@ public class HomeController {
                     ok = true;
                 } catch (SQLException ex) { ex.printStackTrace(); }
 
-                // ── NEW: if status changed TO Completed and this is a Food
-                //         reservation, deduct inventory + check low stock ──────
                 List<String> lowStock = new ArrayList<>();
                 boolean shouldDeduct = ok
                         && "Completed".equals(fs)
@@ -1099,13 +1173,17 @@ public class HomeController {
                                 editPane.setManaged(false);
                                 editStatusMsg.setText("");
                                 anyEditOpen.set(false);
+
+                                // If completed or cancelled, refresh the list to remove
+                                if ("Completed".equals(fs) || "Cancelled".equals(fs)) {
+                                    loadReservations();
+                                }
                             });
                         }).start();
 
                         updateStats();
                         loadReservationDates();
 
-                        // ── NEW: show low stock alert after save ──────────────
                         if (deducted && !ls.isEmpty()) {
                             showLowStockAlert(ls);
                         }
@@ -1177,9 +1255,7 @@ public class HomeController {
                 markAsCancelled(r, statusDisp, cancelBtn, doneBtn));
 
         buttons.getChildren().addAll(infoBtn, editBtn, doneBtn, cancelBtn);
-        card.getChildren().addAll(
-                typeLabel, nameDisp, dateDisp, pkgDisp, addrDisp,
-                statusDisp, paymentDisp, editPane, buttons);
+        card.getChildren().addAll(editPane, buttons);
         return card;
     }
 
@@ -1598,7 +1674,6 @@ public class HomeController {
         t.start();
     }
 
-    // ── CHANGED: now deducts inventory and shows low stock alert ─────────────
     private void markAsCompleted(Reservation r, Label statusLabel,
                                  Button completeBtn, Button cancelBtn) {
         Thread t = new Thread(() -> {
@@ -1610,7 +1685,6 @@ public class HomeController {
                 ps.setInt(2, r.id);
                 ps.executeUpdate();
 
-                // ── NEW: deduct inventory only for Food reservations ──────────
                 List<String> lowStock = new ArrayList<>();
                 if ("Food".equalsIgnoreCase(r.type)
                         && r.customOrder != null
@@ -1631,8 +1705,9 @@ public class HomeController {
                     cancelBtn.setDisable(true);
                     updateStats();
                     loadReservationDates();
+                    // Refresh reservation list to remove completed item
+                    loadReservations();
 
-                    // ── NEW: show low stock alert if any ─────────────────────
                     if (!ls.isEmpty()) {
                         showLowStockAlert(ls);
                     }
@@ -1667,6 +1742,8 @@ public class HomeController {
                     completeBtn.setDisable(true);
                     updateStats();
                     loadReservationDates();
+                    // Refresh reservation list to remove cancelled item
+                    loadReservations();
                 });
             } catch (SQLException e) {
                 e.printStackTrace();
