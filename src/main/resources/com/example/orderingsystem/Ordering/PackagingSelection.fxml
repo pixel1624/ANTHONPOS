@@ -1,87 +1,53 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<VBox spacing="0"
-      prefWidth="520" prefHeight="600"
-      style="-fx-background-color: white;"
-      xmlns="http://javafx.com/javafx/17.0.12"
-      xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="com.example.orderingsystem.Order.PackagingSelectionController">
+<VBox prefHeight="600" prefWidth="520" spacing="0" style="-fx-background-color: white;" stylesheets="@Order.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Order.PackagingSelectionController">
 
     <!-- Header -->
-    <HBox alignment="CENTER_LEFT" spacing="10"
-          style="-fx-background-color: #111111; -fx-padding: 14 20;">
-        <Label fx:id="headerLabel"
-               text="Select Packaging"
-               style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;" />
+    <HBox alignment="CENTER_LEFT" spacing="10" style="-fx-background-color: #111111; -fx-padding: 14 20;">
+        <Label fx:id="headerLabel" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;" text="Select Packaging" />
         <Region HBox.hgrow="ALWAYS" />
-        <Label fx:id="itemNameLabel"
-               text=""
-               style="-fx-font-size: 13px; -fx-text-fill: #aaaaaa;" />
+        <Label fx:id="itemNameLabel" style="-fx-font-size: 13px; -fx-text-fill: #aaaaaa;" text="" />
     </HBox>
 
     <!-- Search bar -->
-    <HBox style="-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 1 0; -fx-padding: 10 16;">
-        <TextField fx:id="searchField"
-                   promptText="Search packaging..."
-                   style="-fx-background-radius: 8; -fx-border-color: #d1d5db; -fx-border-radius: 8; -fx-padding: 6 10; -fx-font-size: 13px;"
-                   HBox.hgrow="ALWAYS" />
+    <HBox style="-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 1 0; -fx-padding: 10 16; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);">
+        <TextField fx:id="searchField" promptText="Search packaging..." style="-fx-background-radius: 8; -fx-border-color: #d1d5db; -fx-border-radius: 8; -fx-padding: 6 10; -fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" HBox.hgrow="ALWAYS" />
     </HBox>
 
     <!-- Category filter strip -->
-    <ScrollPane hbarPolicy="AS_NEEDED" vbarPolicy="NEVER" fitToHeight="true"
-                style="-fx-background: #f9fafb; -fx-background-color: #f9fafb;
-                       -fx-border-color: #e5e7eb; -fx-border-width: 0 0 1 0;">
-        <HBox fx:id="categoryFilterBox" spacing="6"
-              style="-fx-padding: 8 16; -fx-background-color: #f9fafb;"
-              alignment="CENTER_LEFT" />
+    <ScrollPane fitToHeight="true" hbarPolicy="AS_NEEDED" prefHeight="45.0" prefWidth="520.0" style="-fx-background: #f9fafb; -fx-background-color: #f9fafb;                        -fx-border-color: #e5e7eb; -fx-border-width: 0 0 1 0;" vbarPolicy="NEVER">
+        <HBox fx:id="categoryFilterBox" alignment="CENTER_LEFT" spacing="6" style="-fx-padding: 8 16; -fx-background-color: #f9fafb;" />
     </ScrollPane>
 
     <!-- Packaging list table -->
-    <TableView fx:id="packagingTable"
-               VBox.vgrow="ALWAYS"
-               style="-fx-font-size: 13px; -fx-background-color: white;">
+    <TableView fx:id="packagingTable" style="-fx-font-size: 13px; -fx-background-color: white;" VBox.vgrow="ALWAYS">
         <columns>
-            <TableColumn fx:id="nameCol"     text="Packaging"  prefWidth="180" />
-            <TableColumn fx:id="stockCol"    text="In Stock"   prefWidth="90"  />
-            <TableColumn fx:id="unitCol"     text="Unit"       prefWidth="70"  />
-            <TableColumn fx:id="qtyInputCol" text="Qty to Use" prefWidth="120" />
+            <TableColumn fx:id="nameCol" prefWidth="180" style="-fx-background-color: transparent;" text="Packaging" />
+            <TableColumn fx:id="stockCol" prefWidth="90" style="-fx-background-color: transparent;" text="In Stock" />
+            <TableColumn fx:id="unitCol" prefWidth="70" style="-fx-background-color: transparent;" text="Unit" />
+            <TableColumn fx:id="qtyInputCol" prefWidth="120" style="-fx-background-color: transparent;" text="Qty to Use" />
         </columns>
         <columnResizePolicy>
             <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
         </columnResizePolicy>
         <placeholder>
-            <Label text="No packaging items found." style="-fx-text-fill: #888;" />
+            <Label style="-fx-text-fill: #888;" text="No packaging items found." />
         </placeholder>
     </TableView>
 
     <!-- Selected summary bar -->
-    <HBox alignment="CENTER_LEFT" spacing="8"
-          style="-fx-background-color: #f0fdf4; -fx-border-color: #86efac; -fx-border-width: 1 0 0 0; -fx-padding: 8 16;">
-        <Label text="Selected:" style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #166534;" />
-        <Label fx:id="selectionSummaryLabel"
-               text="None"
-               style="-fx-font-size: 12px; -fx-text-fill: #166534;"
-               wrapText="true" />
+    <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-background-color: #5CFF7F; -fx-border-color: #00D12D; -fx-border-width: 1 0 1 0; -fx-padding: 8 16;">
+        <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: black;" text="Selected:" />
+        <Label fx:id="selectionSummaryLabel" style="-fx-font-size: 12px; -fx-text-fill: black;" text="None" wrapText="true" />
     </HBox>
 
     <!-- Footer buttons -->
-    <HBox alignment="CENTER_RIGHT" spacing="10"
-          style="-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb; -fx-border-width: 1 0 0 0; -fx-padding: 12 16;">
-        <Button fx:id="clearBtn"
-                text="Clear All"
-                onAction="#handleClear"
-                style="-fx-background-color: #fee2e2; -fx-text-fill: #991b1b; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 18;" />
-        <Button fx:id="cancelBtn"
-                text="Cancel"
-                onAction="#handleCancel"
-                style="-fx-background-color: #e5e7eb; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 18;" />
-        <Button fx:id="confirmBtn"
-                text="Confirm"
-                onAction="#handleConfirm"
-                style="-fx-background-color: #16a34a; -fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 18;" />
+    <HBox alignment="CENTER_RIGHT" spacing="10" style="-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb; -fx-border-width: 1 0 0 0; -fx-padding: 12 16;">
+        <Button fx:id="clearBtn" onAction="#handleClear" style="-fx-background-color: red; -fx-text-fill: black; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 18;" styleClass="nav-button-clear-all" text="Clear All" />
+        <Button fx:id="cancelBtn" onAction="#handleCancel" style="-fx-background-color: #e5e7eb; -fx-text-fill: #374151; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 18; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" text="Cancel" />
+        <Button fx:id="confirmBtn" onAction="#handleConfirm" style="-fx-background-color: green; -fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 18;" styleClass="nav-button-confirm" text="Confirm" />
     </HBox>
 </VBox>
