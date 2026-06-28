@@ -45,8 +45,22 @@ public class CookwareDAO {
         return list;
     }
 
+    // ── Duplicate check ───────────────────────────────────────────────────────
+    private boolean nameAndBatchExists(String name, String batchNo, int excludeId) throws SQLException {
+        String sql = "SELECT 1 FROM cookware WHERE LOWER(cookware_name) = LOWER(?) AND LOWER(batch_no) = LOWER(?) AND id <> ? LIMIT 1";
+        try (Connection conn      = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, name);
+            ps.setString(2, batchNo != null ? batchNo : "");
+            ps.setInt(3, excludeId);
+            return ps.executeQuery().next();
+        }
+    }
+
     // ── CREATE ────────────────────────────────────────────────────────────────
-    public void addCookware(Cookware c, Integer categoryId) throws SQLException {
+    public void addCookware(Cookware c, Integer categoryId) throws SQLException, DuplicateNameException {
+        if (nameAndBatchExists(c.getName(), c.getBatchNo(), -1))
+            throw new DuplicateNameException("A cookware item named \"" + c.getName() + "\" with batch no. \"" + c.getBatchNo() + "\" already exists.");
         String sql = "INSERT INTO cookware " +
                      "(cookware_name, date_bought, batch_no, depreciation_months, " +
                      " purchase_cost, quantity, condition, notes, category_id) " +
@@ -68,10 +82,12 @@ public class CookwareDAO {
     }
 
     /** Legacy overload — no category. */
-    public void addCookware(Cookware c) throws SQLException { addCookware(c, null); }
+    public void addCookware(Cookware c) throws SQLException, DuplicateNameException { addCookware(c, null); }
 
     // ── UPDATE ────────────────────────────────────────────────────────────────
-    public void updateCookware(Cookware c, Integer categoryId) throws SQLException {
+    public void updateCookware(Cookware c, Integer categoryId) throws SQLException, DuplicateNameException {
+        if (nameAndBatchExists(c.getName(), c.getBatchNo(), c.getId()))
+            throw new DuplicateNameException("A cookware item named \"" + c.getName() + "\" with batch no. \"" + c.getBatchNo() + "\" already exists.");
         String sql = "UPDATE cookware SET " +
                      "cookware_name=?, date_bought=?, batch_no=?, " +
                      "depreciation_months=?, purchase_cost=?, quantity=?, " +
@@ -95,7 +111,7 @@ public class CookwareDAO {
     }
 
     /** Legacy overload — sets category to NULL. */
-    public void updateCookware(Cookware c) throws SQLException { updateCookware(c, null); }
+    public void updateCookware(Cookware c) throws SQLException, DuplicateNameException { updateCookware(c, null); }
 
     // ── DELETE ────────────────────────────────────────────────────────────────
     public void deleteCookware(int id) throws SQLException {

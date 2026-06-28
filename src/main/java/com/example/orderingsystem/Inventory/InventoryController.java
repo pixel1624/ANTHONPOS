@@ -373,10 +373,16 @@ public class InventoryController implements MainController.Refreshable {
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { ingredientDao.addIngredient(result.ingredient, result.categoryId); }
+                    catch (DuplicateNameException e) { throw new RuntimeException("DUPLICATE:" + e.getMessage()); }
                     catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 () -> { AppCache.getInstance().invalidateIngredients(); loadIngredients(); },
-                ex -> showError("Failed to add ingredient", ex.getMessage())
+                ex -> {
+                    String msg = ex.getMessage();
+                    if (msg != null && msg.startsWith("DUPLICATE:"))
+                        showDuplicateError(msg.substring("DUPLICATE:".length()));
+                    else showError("Failed to add ingredient", msg);
+                }
         ));
     }
 
@@ -386,6 +392,7 @@ public class InventoryController implements MainController.Refreshable {
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { ingredientDao.updateIngredient(result.ingredient, result.categoryId); }
+                    catch (DuplicateNameException e) { throw new RuntimeException("DUPLICATE:" + e.getMessage()); }
                     catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 () -> {
@@ -394,7 +401,12 @@ public class InventoryController implements MainController.Refreshable {
                     AppCache.getInstance().updateIngredientInCache(result.ingredient);
                     refreshIngredientStatus();
                 },
-                ex -> showError("Failed to update ingredient", ex.getMessage())
+                ex -> {
+                    String msg = ex.getMessage();
+                    if (msg != null && msg.startsWith("DUPLICATE:"))
+                        showDuplicateError(msg.substring("DUPLICATE:".length()));
+                    else showError("Failed to update ingredient", msg);
+                }
         ));
     }
 
@@ -428,10 +440,16 @@ public class InventoryController implements MainController.Refreshable {
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { packagingDao.addPackaging(result.packaging, result.categoryId); }
+                    catch (DuplicateNameException e) { throw new RuntimeException("DUPLICATE:" + e.getMessage()); }
                     catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 () -> { AppCache.getInstance().invalidatePackaging(); loadPackaging(); },
-                ex -> showError("Failed to add packaging", ex.getMessage())
+                ex -> {
+                    String msg = ex.getMessage();
+                    if (msg != null && msg.startsWith("DUPLICATE:"))
+                        showDuplicateError(msg.substring("DUPLICATE:".length()));
+                    else showError("Failed to add packaging", msg);
+                }
         ));
     }
 
@@ -441,6 +459,7 @@ public class InventoryController implements MainController.Refreshable {
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { packagingDao.updatePackaging(result.packaging, result.categoryId); }
+                    catch (DuplicateNameException e) { throw new RuntimeException("DUPLICATE:" + e.getMessage()); }
                     catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 () -> {
@@ -449,7 +468,12 @@ public class InventoryController implements MainController.Refreshable {
                     AppCache.getInstance().invalidatePackaging();
                     refreshPackagingStatus();
                 },
-                ex -> showError("Failed to update packaging", ex.getMessage())
+                ex -> {
+                    String msg = ex.getMessage();
+                    if (msg != null && msg.startsWith("DUPLICATE:"))
+                        showDuplicateError(msg.substring("DUPLICATE:".length()));
+                    else showError("Failed to update packaging", msg);
+                }
         ));
     }
 
@@ -483,10 +507,16 @@ public class InventoryController implements MainController.Refreshable {
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { cookwareDao.addCookware(result.cookware, result.categoryId); }
+                    catch (DuplicateNameException e) { throw new RuntimeException("DUPLICATE:" + e.getMessage()); }
                     catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 this::loadCookware,
-                ex -> showError("Failed to add cookware", ex.getMessage())
+                ex -> {
+                    String msg = ex.getMessage();
+                    if (msg != null && msg.startsWith("DUPLICATE:"))
+                        showDuplicateError(msg.substring("DUPLICATE:".length()));
+                    else showError("Failed to add cookware", msg);
+                }
         ));
     }
 
@@ -496,6 +526,7 @@ public class InventoryController implements MainController.Refreshable {
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { cookwareDao.updateCookware(result.cookware, result.categoryId); }
+                    catch (DuplicateNameException e) { throw new RuntimeException("DUPLICATE:" + e.getMessage()); }
                     catch (SQLException e) { throw new RuntimeException(e); }
                 },
                 () -> {
@@ -503,7 +534,12 @@ public class InventoryController implements MainController.Refreshable {
                     if (idx >= 0) cookwareMaster.set(idx, result.cookware);
                     refreshCookwareStatus();
                 },
-                ex -> showError("Failed to update cookware", ex.getMessage())
+                ex -> {
+                    String msg = ex.getMessage();
+                    if (msg != null && msg.startsWith("DUPLICATE:"))
+                        showDuplicateError(msg.substring("DUPLICATE:".length()));
+                    else showError("Failed to update cookware", msg);
+                }
         ));
     }
 
@@ -1424,6 +1460,14 @@ public class InventoryController implements MainController.Refreshable {
         alert.setTitle("Error");
         alert.setHeaderText(header);
         alert.setContentText(content);
+        alert.show();
+    }
+
+    private void showDuplicateError(String message) {
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        alert.setTitle("Duplicate Item");
+        alert.setHeaderText("Item already exists");
+        alert.setContentText(message);
         alert.show();
     }
 

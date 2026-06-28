@@ -37,9 +37,30 @@ public class InventoryDAO {
         return list;
     }
 
+    // ── Duplicate check ───────────────────────────────────────────────────────
+
+    /**
+     * Returns true if another row (excluding {@code excludeId}) already has this
+     * name (case-insensitive) in the inventory table.
+     *
+     * @param name      name to check
+     * @param excludeId id to exclude from the check (pass -1 for add operations)
+     */
+    private boolean nameExists(String name, int excludeId) throws SQLException {
+        String sql = "SELECT 1 FROM inventory WHERE LOWER(ingredient_name) = LOWER(?) AND id <> ? LIMIT 1";
+        try (Connection conn      = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, name);
+            ps.setInt(2, excludeId);
+            return ps.executeQuery().next();
+        }
+    }
+
     // ── CREATE ────────────────────────────────────────────────────────────────
 
-    public void addIngredient(Ingredient i, Integer categoryId) throws SQLException {
+    public void addIngredient(Ingredient i, Integer categoryId) throws SQLException, DuplicateNameException {
+        if (nameExists(i.getName(), -1))
+            throw new DuplicateNameException("An ingredient named \"" + i.getName() + "\" already exists.");
         String sql = "INSERT INTO inventory " +
                 "(ingredient_name, quantity, unit, price, price_quantity, low_stock_threshold, category_id) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?)";
@@ -58,7 +79,7 @@ public class InventoryDAO {
     }
 
     /** Legacy overload — no category. */
-    public void addIngredient(Ingredient i) throws SQLException {
+    public void addIngredient(Ingredient i) throws SQLException, DuplicateNameException {
         addIngredient(i, null);
     }
 
@@ -68,8 +89,12 @@ public class InventoryDAO {
      * Updates the ingredient in inventory, then propagates the name change to
      * food_ingredients and menu_ingredients so recipe costing stays in sync automatically.
      */
-    public void updateIngredient(Ingredient i, Integer categoryId) throws SQLException {
-        // 1. Get old name before updating (needed for propagation)
+    public void updateIngredient(Ingredient i, Integer categoryId) throws SQLException, DuplicateNameException {
+        // 1. Reject if another ingredient already has this name
+        if (nameExists(i.getName(), i.getId()))
+            throw new DuplicateNameException("An ingredient named \"" + i.getName() + "\" already exists.");
+
+        // 2. Get old name before updating (needed for propagation)
         String oldName = getIngredientNameById(i.getId());
 
         // 2. Update inventory
@@ -96,7 +121,7 @@ public class InventoryDAO {
     }
 
     /** Legacy overload — keeps category unchanged (sets to NULL). */
-    public void updateIngredient(Ingredient i) throws SQLException {
+    public void updateIngredient(Ingredient i) throws SQLException, DuplicateNameException {
         updateIngredient(i, null);
     }
 

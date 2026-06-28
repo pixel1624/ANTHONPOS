@@ -45,9 +45,23 @@ public class PackagingDAO {
         return list;
     }
 
+    // ── Duplicate check ───────────────────────────────────────────────────────
+
+    private boolean nameExists(String name, int excludeId) throws SQLException {
+        String sql = "SELECT 1 FROM packaging WHERE LOWER(packaging_name) = LOWER(?) AND id <> ? LIMIT 1";
+        try (Connection conn      = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, name);
+            ps.setInt(2, excludeId);
+            return ps.executeQuery().next();
+        }
+    }
+
     // ── CREATE ────────────────────────────────────────────────────────────────
 
-    public void addPackaging(Packaging p, Integer categoryId) throws SQLException {
+    public void addPackaging(Packaging p, Integer categoryId) throws SQLException, DuplicateNameException {
+        if (nameExists(p.getName(), -1))
+            throw new DuplicateNameException("A packaging item named \"" + p.getName() + "\" already exists.");
         String sql = "INSERT INTO packaging " +
                      "(packaging_name, quantity, unit, price, low_stock_threshold, category_id) " +
                      "VALUES (?, ?, ?, ?, ?, ?)";
@@ -64,11 +78,13 @@ public class PackagingDAO {
         }
     }
 
-    public void addPackaging(Packaging p) throws SQLException { addPackaging(p, null); }
+    public void addPackaging(Packaging p) throws SQLException, DuplicateNameException { addPackaging(p, null); }
 
     // ── UPDATE ────────────────────────────────────────────────────────────────
 
-    public void updatePackaging(Packaging p, Integer categoryId) throws SQLException {
+    public void updatePackaging(Packaging p, Integer categoryId) throws SQLException, DuplicateNameException {
+        if (nameExists(p.getName(), p.getId()))
+            throw new DuplicateNameException("A packaging item named \"" + p.getName() + "\" already exists.");
         String sql = "UPDATE packaging SET packaging_name=?, quantity=?, unit=?, " +
                      "price=?, low_stock_threshold=?, category_id=? WHERE id=?";
         try (Connection conn      = DatabaseConnection.getConnection();
@@ -85,7 +101,7 @@ public class PackagingDAO {
         }
     }
 
-    public void updatePackaging(Packaging p) throws SQLException { updatePackaging(p, null); }
+    public void updatePackaging(Packaging p) throws SQLException, DuplicateNameException { updatePackaging(p, null); }
 
     // ── DELETE ────────────────────────────────────────────────────────────────
 
