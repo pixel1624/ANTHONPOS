@@ -25,6 +25,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -34,9 +35,7 @@ import javafx.scene.chart.PieChart;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -49,6 +48,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -714,26 +714,52 @@ public class ManagementController {
                 setText(v); setStyle("-fx-text-fill: #e2e8f0;");
             }
         });
+
+        // ── Actions Column — with View Items for Food reservations ────────
         rhActionsCol.setCellFactory(col -> new TableCell<>() {
+            private final Button viewBtn     = new Button("🍽 Items");
             private final Button completeBtn = new Button("Complete");
             private final Button cancelBtn   = new Button("Cancel");
             private final Button deleteBtn   = new Button("Delete");
-            private final HBox   box         = new HBox(4, completeBtn, cancelBtn, deleteBtn);
+            private final HBox   box         = new HBox(4, viewBtn, completeBtn, cancelBtn, deleteBtn);
             {
                 box.setAlignment(Pos.CENTER);
-                completeBtn.setStyle("-fx-background-color:#22c55e;-fx-text-fill:white;-fx-font-size:10px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
-                cancelBtn.setStyle("-fx-background-color:#f59e0b;-fx-text-fill:white;-fx-font-size:10px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
-                deleteBtn.setStyle("-fx-background-color:#ef4444;-fx-text-fill:white;-fx-font-size:10px;-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
+                viewBtn.setStyle(
+                        "-fx-background-color:#7c3aed;-fx-text-fill:white;-fx-font-size:10px;" +
+                                "-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;" +
+                                "-fx-font-weight:bold;");
+                completeBtn.setStyle(
+                        "-fx-background-color:#22c55e;-fx-text-fill:white;-fx-font-size:10px;" +
+                                "-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
+                cancelBtn.setStyle(
+                        "-fx-background-color:#f59e0b;-fx-text-fill:white;-fx-font-size:10px;" +
+                                "-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
+                deleteBtn.setStyle(
+                        "-fx-background-color:#ef4444;-fx-text-fill:white;-fx-font-size:10px;" +
+                                "-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;");
+
+                viewBtn.setOnAction(e -> {
+                    int idx = getIndex();
+                    if (idx < 0 || idx >= getTableView().getItems().size()) return;
+                    ResHistoryRow row = getTableView().getItems().get(idx);
+                    showReservationItems(row.id, row.name, row.packageDisplay, row.price);
+                });
                 completeBtn.setOnAction(e -> {
-                    ResHistoryRow row = getTableView().getItems().get(getIndex());
+                    int idx = getIndex();
+                    if (idx < 0 || idx >= getTableView().getItems().size()) return;
+                    ResHistoryRow row = getTableView().getItems().get(idx);
                     updateReservationStatus(row.id, "Completed");
                 });
                 cancelBtn.setOnAction(e -> {
-                    ResHistoryRow row = getTableView().getItems().get(getIndex());
+                    int idx = getIndex();
+                    if (idx < 0 || idx >= getTableView().getItems().size()) return;
+                    ResHistoryRow row = getTableView().getItems().get(idx);
                     updateReservationStatus(row.id, "Cancelled");
                 });
                 deleteBtn.setOnAction(e -> {
-                    ResHistoryRow row = getTableView().getItems().get(getIndex());
+                    int idx = getIndex();
+                    if (idx < 0 || idx >= getTableView().getItems().size()) return;
+                    ResHistoryRow row = getTableView().getItems().get(idx);
                     Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
                             "Delete reservation for " + row.name + "?", ButtonType.YES, ButtonType.NO);
                     confirm.showAndWait().ifPresent(r -> {
@@ -743,7 +769,15 @@ public class ManagementController {
             }
             @Override protected void updateItem(Void item, boolean empty) {
                 super.updateItem(item, empty);
-                setGraphic(empty ? null : box);
+                if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+                    setGraphic(null);
+                    return;
+                }
+                ResHistoryRow row = getTableView().getItems().get(getIndex());
+                boolean isFood = "Food".equalsIgnoreCase(row.type);
+                viewBtn.setVisible(isFood);
+                viewBtn.setManaged(isFood);
+                setGraphic(box);
             }
         });
 
@@ -757,6 +791,213 @@ public class ManagementController {
         }
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // VIEW RESERVATION FOOD ITEMS DIALOG
+    // ══════════════════════════════════════════════════════════════════════
+
+    /**
+     * Simple data holder for a food item row in the reservation items dialog.
+     */
+    /**
+     * Queries reservation_food_items for the given reservation and shows
+     * a styled dialog listing each food item with quantity, price, and subtotal.
+     */
+    private void showReservationItems(int reservationId,
+                                      String clientName,
+                                      String packageDisplay,
+                                      double reservationTotal) {
+
+        // ── Fetch items from DB ───────────────────────────────────────────
+        List<ResFoodItemRow> items = new ArrayList<>();
+
+        String sql = "SELECT food_name, quantity, price, (quantity * price) AS subtotal " +
+                "FROM reservation_food_items WHERE reservation_id = ? " +
+                "ORDER BY food_name ASC";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, reservationId);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                items.add(new ResFoodItemRow(
+                        rs.getString("food_name"),
+                        rs.getInt("quantity"),
+                        rs.getDouble("price"),
+                        rs.getDouble("subtotal")
+                ));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            Alert err = new Alert(Alert.AlertType.ERROR);
+            err.setTitle("Error");
+            err.setHeaderText(null);
+            err.setContentText("Failed to load items for this reservation.\n" + e.getMessage());
+            err.show();
+            return;
+        }
+
+        // ── Build dialog stage ────────────────────────────────────────────
+        Stage stage = new Stage();
+        stage.initModality(Modality.APPLICATION_MODAL);
+        stage.setTitle("Food Items — " + clientName + "  (#" + reservationId + ")");
+        stage.setResizable(true);
+        stage.setMinWidth(560);
+        stage.setMinHeight(400);
+
+        // ── Header ────────────────────────────────────────────────────────
+        Label titleLbl = new Label("🍽  Food Reservation Items");
+        titleLbl.setStyle(
+                "-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
+
+        Label clientLbl = new Label("Client:  " + clientName);
+        clientLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
+
+        Label packageLbl = new Label("Order:  " + (packageDisplay == null || packageDisplay.isBlank() || "—".equals(packageDisplay)
+                ? "Custom Food Order" : packageDisplay));
+        packageLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
+
+        Label idLbl = new Label("Reservation ID:  #" + reservationId);
+        idLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #4b5563;");
+
+        VBox headerBox = new VBox(4, titleLbl, clientLbl, packageLbl, idLbl);
+        headerBox.setStyle(
+                "-fx-background-color: #1a1a2e; -fx-padding: 16 20; " +
+                        "-fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;");
+
+        // ── TableView ─────────────────────────────────────────────────────
+        ObservableList<ResFoodItemRow> rows = FXCollections.observableArrayList(items);
+
+        TableView<ResFoodItemRow> table = new TableView<>(rows);
+        table.setStyle(
+                "-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; " +
+                        "-fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;");
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
+        Label placeholder = new Label("No food items were recorded for this reservation.");
+        placeholder.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 13px;");
+        table.setPlaceholder(placeholder);
+
+        // Item Name column
+        TableColumn<ResFoodItemRow, String> nameCol = new TableColumn<>("Item");
+        nameCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().name));
+        nameCol.setPrefWidth(220);
+        nameCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); setStyle(""); return; }
+                setText(v);
+                setStyle("-fx-text-fill: #e2e8f0;");
+            }
+        });
+
+        // Quantity column
+        TableColumn<ResFoodItemRow, Integer> qtyCol = new TableColumn<>("Qty");
+        qtyCol.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().quantity).asObject());
+        qtyCol.setPrefWidth(60);
+        qtyCol.setStyle("-fx-alignment: CENTER;");
+        qtyCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Integer v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); setStyle(""); return; }
+                setText(String.valueOf(v));
+                setStyle("-fx-text-fill: #e2e8f0; -fx-alignment: CENTER;");
+            }
+        });
+
+        // Unit Price column
+        TableColumn<ResFoodItemRow, Double> priceCol = new TableColumn<>("Unit Price");
+        priceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().price).asObject());
+        priceCol.setPrefWidth(110);
+        priceCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); setStyle(""); return; }
+                setText(String.format("₱%,.2f", v));
+                setStyle("-fx-text-fill: #a78bfa; -fx-alignment: CENTER-RIGHT;");
+            }
+        });
+
+        // Subtotal column
+        TableColumn<ResFoodItemRow, Double> subtotalCol = new TableColumn<>("Subtotal");
+        subtotalCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().subtotal).asObject());
+        subtotalCol.setPrefWidth(120);
+        subtotalCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Double v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); setStyle(""); return; }
+                setText(String.format("₱%,.2f", v));
+                setStyle("-fx-text-fill: #22c55e; -fx-font-weight: bold; -fx-alignment: CENTER-RIGHT;");
+            }
+        });
+
+        table.getColumns().addAll(nameCol, qtyCol, priceCol, subtotalCol);
+        VBox.setVgrow(table, Priority.ALWAYS);
+
+        // ── Summary footer ────────────────────────────────────────────────
+        double computedTotal = items.stream().mapToDouble(r -> r.subtotal).sum();
+        int    totalQty      = items.stream().mapToInt(r -> r.quantity).sum();
+
+        Label itemCountLbl = new Label(items.size() + " item" + (items.size() != 1 ? "s" : "") +
+                "   ·   " + totalQty + " unit" + (totalQty != 1 ? "s" : "") + " total");
+        itemCountLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Label computedTotalLbl = new Label("Items Total:  " + String.format("₱%,.2f", computedTotal));
+        computedTotalLbl.setStyle(
+                "-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #22c55e;");
+
+        HBox summaryRow = new HBox(itemCountLbl, spacer, computedTotalLbl);
+        summaryRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Show reservation total from the main table if it differs (e.g. partial orders)
+        VBox summaryBox = new VBox(6, summaryRow);
+        if (reservationTotal > 0 && Math.abs(reservationTotal - computedTotal) > 0.01) {
+            Label resTotalLbl = new Label(
+                    "Reservation Total (with fees/adjustments):  " +
+                            String.format("₱%,.2f", reservationTotal));
+            resTotalLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #f59e0b;");
+            summaryBox.getChildren().add(resTotalLbl);
+        }
+        summaryBox.setStyle(
+                "-fx-background-color: #1a1a2e; -fx-padding: 14 18; " +
+                        "-fx-border-color: #2d2d4e; -fx-border-width: 1 0 0 0;");
+
+        // ── Close button ──────────────────────────────────────────────────
+        Button closeBtn = new Button("Close");
+        closeBtn.setPrefWidth(120);
+        closeBtn.setPrefHeight(38);
+        closeBtn.setStyle(
+                "-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+                        "-fx-font-size: 13px; -fx-font-weight: bold; " +
+                        "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 24;");
+        closeBtn.setOnAction(e -> stage.close());
+
+        HBox btnRow = new HBox(closeBtn);
+        btnRow.setAlignment(Pos.CENTER_RIGHT);
+        btnRow.setStyle("-fx-padding: 12 18;");
+
+        // ── Layout ────────────────────────────────────────────────────────
+        VBox tableWrap = new VBox(table);
+        tableWrap.setStyle("-fx-padding: 16 18 0 18; -fx-background-color: #0f0f1a;");
+        VBox.setVgrow(tableWrap, Priority.ALWAYS);
+        VBox.setVgrow(table, Priority.ALWAYS);
+
+        VBox root = new VBox(headerBox, tableWrap, summaryBox, btnRow);
+        root.setStyle("-fx-background-color: #0f0f1a;");
+        VBox.setVgrow(tableWrap, Priority.ALWAYS);
+
+        Scene scene = new Scene(root, 580, 500);
+        scene.setOnKeyPressed(ev -> { if (ev.getCode() == KeyCode.ESCAPE) stage.close(); });
+        stage.setScene(scene);
+        stage.showAndWait();
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // RESERVATION HISTORY — DB Operations
+    // ══════════════════════════════════════════════════════════════════════
+
     private void updateReservationStatus(int id, String status) {
         String sql = "UPDATE reservation SET status_of_order = ?" +
                 (status.equals("Completed") ? ", completed_date = CURRENT_DATE" : "") +
@@ -766,11 +1007,7 @@ public class ManagementController {
             stmt.setString(1, status);
             stmt.setInt(2, id);
             stmt.executeUpdate();
-            String name         = rhSearchName != null ? rhSearchName.getText().trim() : null;
-            String date         = (rhDatePicker != null && rhDatePicker.getValue() != null) ? rhDatePicker.getValue().toString() : null;
-            String type         = (rhTypeFilter != null && !"All".equals(rhTypeFilter.getValue())) ? rhTypeFilter.getValue() : null;
-            String statusFilter = (rhStatusFilter != null && !"All".equals(rhStatusFilter.getValue())) ? rhStatusFilter.getValue() : null;
-            loadResHistory(name, date, type, statusFilter);
+            reloadResHistWithCurrentFilters();
         } catch (SQLException e) {
             System.err.println("[updateReservationStatus] Error: " + e.getMessage());
             e.printStackTrace();
@@ -783,29 +1020,34 @@ public class ManagementController {
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, id);
             stmt.executeUpdate();
-            String name         = rhSearchName != null ? rhSearchName.getText().trim() : null;
-            String date         = (rhDatePicker != null && rhDatePicker.getValue() != null) ? rhDatePicker.getValue().toString() : null;
-            String type         = (rhTypeFilter != null && !"All".equals(rhTypeFilter.getValue())) ? rhTypeFilter.getValue() : null;
-            String statusFilter = (rhStatusFilter != null && !"All".equals(rhStatusFilter.getValue())) ? rhStatusFilter.getValue() : null;
-            loadResHistory(name, date, type, statusFilter);
+            reloadResHistWithCurrentFilters();
         } catch (SQLException e) {
             System.err.println("[deleteReservation] Error: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
+    /** Re-applies whatever filter is currently active and refreshes the table. */
+    private void reloadResHistWithCurrentFilters() {
+        String name         = rhSearchName  != null ? rhSearchName.getText().trim() : null;
+        String date         = (rhDatePicker  != null && rhDatePicker.getValue()  != null) ? rhDatePicker.getValue().toString()  : null;
+        String type         = (rhTypeFilter  != null && !"All".equals(rhTypeFilter.getValue()))   ? rhTypeFilter.getValue()   : null;
+        String statusFilter = (rhStatusFilter != null && !"All".equals(rhStatusFilter.getValue())) ? rhStatusFilter.getValue() : null;
+        loadResHistory(name, date, type, statusFilter);
+    }
+
     @FXML private void handleResHistSearch() {
-        String name   = rhSearchName != null ? rhSearchName.getText().trim() : null;
-        String date   = (rhDatePicker != null && rhDatePicker.getValue() != null) ? rhDatePicker.getValue().toString() : null;
-        String type   = (rhTypeFilter != null && !"All".equals(rhTypeFilter.getValue())) ? rhTypeFilter.getValue() : null;
+        String name   = rhSearchName  != null ? rhSearchName.getText().trim() : null;
+        String date   = (rhDatePicker  != null && rhDatePicker.getValue()  != null) ? rhDatePicker.getValue().toString()  : null;
+        String type   = (rhTypeFilter  != null && !"All".equals(rhTypeFilter.getValue()))   ? rhTypeFilter.getValue()   : null;
         String status = (rhStatusFilter != null && !"All".equals(rhStatusFilter.getValue())) ? rhStatusFilter.getValue() : null;
         loadResHistory(name, date, type, status);
     }
 
     @FXML private void handleResHistClear() {
-        if (rhSearchName  != null) rhSearchName.clear();
-        if (rhDatePicker  != null) rhDatePicker.setValue(null);
-        if (rhTypeFilter  != null) rhTypeFilter.setValue("All");
+        if (rhSearchName   != null) rhSearchName.clear();
+        if (rhDatePicker   != null) rhDatePicker.setValue(null);
+        if (rhTypeFilter   != null) rhTypeFilter.setValue("All");
         if (rhStatusFilter != null) rhStatusFilter.setValue("All");
         loadResHistory(null, null, null, null);
     }
@@ -881,7 +1123,7 @@ public class ManagementController {
             headerRow.setAlignment(Pos.CENTER_LEFT);
             Label nameLabel = new Label(pkg.packageName);
             nameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
-            javafx.scene.layout.HBox.setHgrow(nameLabel, javafx.scene.layout.Priority.ALWAYS);
+            HBox.setHgrow(nameLabel, Priority.ALWAYS);
             Label priceLabel = new Label("₱" + String.format("%,.2f", pkg.price));
             priceLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
             headerRow.getChildren().addAll(nameLabel, priceLabel);
@@ -893,7 +1135,7 @@ public class ManagementController {
             descLabel.setWrapText(true);
             HBox btnRow = new HBox(8);
             btnRow.setAlignment(Pos.CENTER_RIGHT);
-            btnRow.setPadding(new javafx.geometry.Insets(6, 0, 0, 0));
+            btnRow.setPadding(new Insets(6, 0, 0, 0));
             Button editBtn = new Button("Edit");
             editBtn.setStyle("-fx-background-color: #2d2d4e; -fx-text-fill: #f59e0b; -fx-font-size: 12px;" +
                     "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: #f59e0b;" +
@@ -1211,8 +1453,6 @@ public class ManagementController {
 
     private void applyDashboard(SalesReportModel.DashboardSummary s) {
         if (s == null) return;
-
-        // ── Business Overview KPIs ────────────────────────────────────────────
         setLabel(kpiSalesToday,  fmtCurrency(s.getTotalSalesToday()));
         setLabel(kpiSalesWeek,   fmtCurrency(s.getTotalSalesWeek()));
         setLabel(kpiSalesMonth,  fmtCurrency(s.getTotalSalesMonth()));
@@ -1226,11 +1466,10 @@ public class ManagementController {
         setLabel(kpiResRevenue,   fmtCurrency(s.getReservationRevenue()));
         setLabel(kpiTotalRevenue, fmtCurrency(s.getTotalRevenue()));
 
-        // ── Regular Order KPIs ────────────────────────────────────────────────
         int regCompleted  = s.getRawOrderCompleted();
         int regPending    = s.getRawOrderPending();
         int regCancelled  = s.getRawOrderCancelled();
-        int regTotal      = regCompleted; // ← completed only
+        int regTotal      = regCompleted;
         double regRevenue = s.getOrderRevenue();
         double regAvg     = regCompleted > 0 ? regRevenue / regCompleted : 0.0;
 
@@ -1241,8 +1480,7 @@ public class ManagementController {
         setLabel(kpiRegularOrderCancelled, String.valueOf(regCancelled));
         setLabel(kpiRegularOrderAvg,       fmtCurrency(regAvg));
 
-        // ── Food Reservation KPIs ─────────────────────────────────────────────
-        int foodTotal      = s.getCompletedFoodReservations(); // ← completed only
+        int foodTotal      = s.getCompletedFoodReservations();
         double foodRevenue = s.getFoodReservationRevenue();
         double foodAvg     = s.getCompletedFoodReservations() > 0
                 ? foodRevenue / s.getCompletedFoodReservations() : 0.0;
@@ -1254,8 +1492,7 @@ public class ManagementController {
         setLabel(kpiFoodResRevenue,   fmtCurrency(foodRevenue));
         setLabel(kpiFoodResAvg,       fmtCurrency(foodAvg));
 
-        // ── Event Reservation KPIs ────────────────────────────────────────────
-        int eventTotal      = s.getCompletedReservations(); // ← completed only
+        int eventTotal      = s.getCompletedReservations();
         double eventRevenue = s.getReservationRevenue();
         double eventAvg     = s.getCompletedReservations() > 0
                 ? eventRevenue / s.getCompletedReservations() : 0.0;
@@ -1396,7 +1633,6 @@ public class ManagementController {
 
     private void updatePaymentPieChart(List<SalesReportModel.PaymentMethodRow> rows) {
         if (paymentPieChart == null || rows == null) return;
-
         ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
         for (SalesReportModel.PaymentMethodRow row : rows) {
             String label = row.getPaymentMethod() + "\n" + fmtCurrency(row.getRevenue());
@@ -1404,13 +1640,11 @@ public class ManagementController {
         }
         paymentPieChart.setData(slices);
         paymentPieChart.setLabelsVisible(true);
-
         applyPieColorsWithRetry(paymentPieChart, slices, PAYMENT_COLORS, 1, 5);
     }
 
     private void updateRevenueSourcePieChart(SalesReportModel.DashboardSummary summary) {
         if (revenueSourcePieChart == null || summary == null) return;
-
         ObservableList<PieChart.Data> slices = FXCollections.observableArrayList(
                 new PieChart.Data("Regular Orders\n"       + fmtCurrency(summary.getOrderRevenue()),           summary.getOrderRevenue()),
                 new PieChart.Data("Food Reservations\n"    + fmtCurrency(summary.getFoodReservationRevenue()), summary.getFoodReservationRevenue()),
@@ -1418,20 +1652,17 @@ public class ManagementController {
         );
         revenueSourcePieChart.setData(slices);
         revenueSourcePieChart.setLabelsVisible(true);
-
         applyPieColorsWithRetry(revenueSourcePieChart, slices, REVENUE_SOURCE_COLORS, 1, 5);
     }
 
     private void updateResStatusPieChart(List<SalesReportModel.ReservationStatusRow> rows) {
         if (resStatusPieChart == null || rows == null) return;
-
         ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
         for (SalesReportModel.ReservationStatusRow row : rows) {
             slices.add(new PieChart.Data(row.getStatus() + " (" + row.getCount() + ")", row.getCount()));
         }
         resStatusPieChart.setData(slices);
         resStatusPieChart.setLabelsVisible(true);
-
         Platform.runLater(() -> colorResStatusPie(resStatusPieChart, slices, rows, 1, 5));
     }
 
@@ -1443,12 +1674,8 @@ public class ManagementController {
         Platform.runLater(() -> {
             boolean allNodesReady = true;
             for (int i = 0; i < slices.size(); i++) {
-                if (slices.get(i).getNode() == null) {
-                    allNodesReady = false;
-                    break;
-                }
-                String color = palette[i % palette.length];
-                slices.get(i).getNode().setStyle("-fx-pie-color: " + color + ";");
+                if (slices.get(i).getNode() == null) { allNodesReady = false; break; }
+                slices.get(i).getNode().setStyle("-fx-pie-color: " + palette[i % palette.length] + ";");
             }
             if (!allNodesReady && attempt < maxAttempts) {
                 new Timeline(new KeyFrame(Duration.millis(80 * attempt), e ->
@@ -1466,9 +1693,7 @@ public class ManagementController {
         boolean allReady = true;
         for (int i = 0; i < slices.size(); i++) {
             if (slices.get(i).getNode() == null) { allReady = false; break; }
-            String status = rows.get(i).getStatus();
-            String color  = getStatusColor(status);
-            slices.get(i).getNode().setStyle("-fx-pie-color: " + color + ";");
+            slices.get(i).getNode().setStyle("-fx-pie-color: " + getStatusColor(rows.get(i).getStatus()) + ";");
         }
         if (!allReady && attempt < maxAttempts) {
             new Timeline(new KeyFrame(Duration.millis(80 * attempt), e ->
@@ -1493,18 +1718,13 @@ public class ManagementController {
             if (seriesIndex >= chart.getData().size()) return;
             XYChart.Series<String, Number> series = chart.getData().get(seriesIndex);
             if (series.getNode() != null) {
-                series.getNode().setStyle(
-                        "-fx-stroke: " + hexColor + ";" +
-                                "-fx-stroke-width: 2.5px;"
-                );
+                series.getNode().setStyle("-fx-stroke: " + hexColor + "; -fx-stroke-width: 2.5px;");
             }
             for (XYChart.Data<String, Number> dp : series.getData()) {
                 if (dp.getNode() != null) {
                     dp.getNode().setStyle(
                             "-fx-background-color: " + hexColor + ", white;" +
-                                    "-fx-background-radius: 5px;" +
-                                    "-fx-padding: 5px;"
-                    );
+                                    "-fx-background-radius: 5px; -fx-padding: 5px;");
                 }
             }
         } catch (Exception ignored) {}
@@ -1660,5 +1880,19 @@ public class ManagementController {
                 status, paymentMethod, paymentType, notes, completedDate;
         public int    totalGuests;
         public double price, amountPaid, balance;
+    }
+
+    private static class ResFoodItemRow {
+        final String name;
+        final int    quantity;
+        final double price;
+        final double subtotal;
+
+        ResFoodItemRow(String name, int quantity, double price, double subtotal) {
+            this.name     = name;
+            this.quantity = quantity;
+            this.price    = price;
+            this.subtotal = subtotal;
+        }
     }
 }
