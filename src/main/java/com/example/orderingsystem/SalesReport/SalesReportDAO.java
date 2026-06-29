@@ -374,11 +374,6 @@ public class SalesReportDAO {
 
         ensureReservationFoodItemsTable();
 
-        // FIX: The food reservation subquery no longer joins menu_ingredients.
-        // Previously it did: rfi JOIN menu_ingredients mi ON mi.food_id = rfi.food_id
-        // which multiplied rows — one per ingredient per food item.
-        // Now it reads quantity and revenue directly from reservation_food_items,
-        // which already has the correct qty and unit price stored at booking time.
         String sql =
                 "SELECT food_name, SUM(qty_sold) AS qty_sold, SUM(revenue) AS revenue " +
                         "FROM (" +
@@ -441,12 +436,6 @@ public class SalesReportDAO {
 
         ensureReservationFoodItemsTable();
 
-        // FIX: The food reservation ingredient cost subquery now correctly joins
-        // reservation_food_items to menu_ingredients via food_id (same as before),
-        // but this is intentional for COST calculation — ingredients are looked up
-        // per food item to compute cost. This is correct and was not the bug.
-        // The bug was only in getProductPerformance() which also joined menu_ingredients
-        // causing product row multiplication. Cost calculation here is fine as-is.
         String sql =
                 "SELECT ingredient_name, SUM(used_qty) AS used_qty, unit, SUM(total_cost) AS total_cost " +
                         "FROM (" +
@@ -489,29 +478,32 @@ public class SalesReportDAO {
         return list;
     }
 
+    // ── FIXED: Now queries order_packaging directly (actual cashier selections) ──
     public List<SalesReportModel.PackagingCostRow> getPackagingCostReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         String sql =
                 "SELECT p.packaging_name, " +
-                        "  COALESCE(SUM(mp.quantity_required * od.quantity),0) AS used_qty, p.unit, " +
-                        "  COALESCE(SUM(mp.quantity_required * od.quantity * p.price),0) AS total_cost " +
-                        "FROM order_details od " +
-                        "INNER JOIN orders o ON od.order_id = o.id " +
-                        "INNER JOIN menu_packaging mp ON mp.menu_item_name = od.food_name " +
-                        "INNER JOIN packaging p ON p.id = mp.packaging_id " +
-                        "WHERE o.status='Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
+                        "  SUM(op.quantity) AS used_qty, p.unit, " +
+                        "  SUM(op.quantity * (p.price / NULLIF(p.price_quantity, 0))) AS total_cost " +
+                        "FROM order_packaging op " +
+                        "INNER JOIN orders o ON op.order_id = o.id " +
+                        "INNER JOIN packaging p ON p.id = op.packaging_id " +
+                        "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
                         "GROUP BY p.packaging_name, p.unit ORDER BY total_cost DESC";
 
         List<SalesReportModel.PackagingCostRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(1, Date.valueOf(startDate));
+            ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 list.add(new SalesReportModel.PackagingCostRow(
-                        rs.getString("packaging_name"), rs.getDouble("used_qty"),
-                        rs.getString("unit"), rs.getDouble("total_cost")));
+                        rs.getString("packaging_name"),
+                        rs.getDouble("used_qty"),
+                        rs.getString("unit"),
+                        rs.getDouble("total_cost")));
             }
         }
         return list;
@@ -578,12 +570,13 @@ public class SalesReportDAO {
             if (rs.next()) gp.setIngredientCost(rs.getDouble(1));
         }
 
+        // ── FIXED: Now queries order_packaging directly ──
         String pkgCostSql =
-                "SELECT COALESCE(SUM(mp.quantity_required * od.quantity * p.price),0) " +
-                        "FROM order_details od INNER JOIN orders o ON od.order_id=o.id " +
-                        "INNER JOIN menu_packaging mp ON mp.menu_item_name=od.food_name " +
-                        "INNER JOIN packaging p ON p.id=mp.packaging_id " +
-                        "WHERE o.status='Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
+                "SELECT COALESCE(SUM(op.quantity * (p.price / NULLIF(p.price_quantity, 0))), 0) " +
+                        "FROM order_packaging op " +
+                        "INNER JOIN orders o ON op.order_id = o.id " +
+                        "INNER JOIN packaging p ON p.id = op.packaging_id " +
+                        "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(pkgCostSql)) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
@@ -726,13 +719,14 @@ public class SalesReportDAO {
         }
     }
 
+    // ── FIXED: Now queries order_packaging directly ──
     public double getTotalPackagingCost(LocalDate startDate, LocalDate endDate) throws SQLException {
         String sql =
-                "SELECT COALESCE(SUM(mp.quantity_required * od.quantity * p.price),0) " +
-                        "FROM order_details od INNER JOIN orders o ON od.order_id=o.id " +
-                        "INNER JOIN menu_packaging mp ON mp.menu_item_name=od.food_name " +
-                        "INNER JOIN packaging p ON p.id=mp.packaging_id " +
-                        "WHERE o.status='Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
+                "SELECT COALESCE(SUM(op.quantity * (p.price / NULLIF(p.price_quantity, 0))), 0) " +
+                        "FROM order_packaging op " +
+                        "INNER JOIN orders o ON op.order_id = o.id " +
+                        "INNER JOIN packaging p ON p.id = op.packaging_id " +
+                        "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
