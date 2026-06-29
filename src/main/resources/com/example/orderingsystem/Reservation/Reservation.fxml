@@ -6,176 +6,512 @@
 <?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane style="-fx-background-color: #f4f6fb;" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Reservation.ReservationController">
+<BorderPane style="-fx-background-color: #f4f6fb;"
+            xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.example.orderingsystem.Reservation.ReservationController">
 
-    <!-- TOP HEADER -->
+    <!-- ═══ TOP HEADER ═══ -->
     <top>
-        <HBox alignment="CENTER_LEFT" spacing="16" style="-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 1 0;">
-            <padding><Insets bottom="18" left="28" right="28" top="18" /></padding>
-            <Label style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="Reservation" />
+        <HBox alignment="CENTER_LEFT" spacing="16"
+              style="-fx-background-color: #ffffff;
+                     -fx-border-color: #e5e7eb;
+                     -fx-border-width: 0 0 1 0;">
+            <padding><Insets bottom="18" left="32" right="32" top="18" /></padding>
+            <Label style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;"
+                   text="📋 Reservation" />
+            <Label style="-fx-font-size: 13px; -fx-text-fill: #9ca3af; -fx-padding: 3 0 0 0;"
+                   text="Manage event and food reservations" />
         </HBox>
     </top>
 
-    <!-- CENTER -->
+    <!-- ═══ CENTER ═══ -->
     <center>
-        <ScrollPane fitToWidth="true" style="-fx-background-color: transparent;">
-            <HBox spacing="20" alignment="TOP_CENTER" style="-fx-padding: 30;">
+        <ScrollPane fitToWidth="true"
+                    style="-fx-background-color: transparent; -fx-background: transparent;
+                           -fx-border-color: transparent;">
 
-                <!-- LEFT: Existing form column -->
-                <VBox alignment="TOP_CENTER" spacing="18" maxWidth="520">
+            <!-- Outer centering wrapper -->
+            <StackPane style="-fx-background-color: transparent; -fx-padding: 24 16;">
 
-                    <!-- TYPE SELECTOR CARD -->
-                    <VBox maxWidth="520" spacing="12" style="-fx-background-color: #ffffff;
-                              -fx-padding: 32; -fx-background-radius: 14;
-                              -fx-border-radius: 14; -fx-border-color: #e5e7eb;">
-                        <Label style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="Add Reservation" />
-                        <Label style="-fx-font-size: 13px; -fx-text-fill: #6b7280;" text="Select a reservation type to continue" />
-                        <ComboBox fx:id="typeComboBox" prefHeight="44" prefWidth="520" promptText="Select Reservation Type"
-                                  style="-fx-font-size: 14px; -fx-background-radius: 10;
-                                     -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
-                    </VBox>
+                <!-- Max-width container centred in the StackPane -->
+                <VBox spacing="20" maxWidth="1140"
+                      StackPane.alignment="TOP_CENTER">
 
-                    <!-- EVENT FORM -->
-                    <VBox fx:id="eventForm" managed="false" maxWidth="520" spacing="18" style="-fx-background-color: #ffffff;                                  -fx-padding: 32;                                  -fx-background-radius: 14;                                  -fx-border-radius: 14;                                  -fx-border-color: #e5e7eb;" visible="false">
+                    <!-- ── STATS ROW ── -->
+                    <HBox spacing="14">
 
-                        <Label style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="Event Reservation" />
+                        <VBox spacing="4" HBox.hgrow="ALWAYS"
+                              style="-fx-background-color: #ffffff;
+                                     -fx-background-radius: 14;
+                                     -fx-border-radius: 14;
+                                     -fx-border-color: #e5e7eb;
+                                     -fx-padding: 18 22;">
+                            <Label style="-fx-font-size: 11px; -fx-text-fill: #6b7280;
+                                          -fx-font-weight: bold;" text="TOTAL" />
+                            <Label fx:id="statTotalLabel"
+                                   style="-fx-font-size: 30px; -fx-font-weight: bold;
+                                          -fx-text-fill: #111827;" text="—" />
+                            <Label style="-fx-font-size: 11px; -fx-text-fill: #9ca3af;"
+                                   text="All reservations" />
+                        </VBox>
 
-                        <TextField fx:id="eventNameField" prefHeight="44" promptText="Name" style="-fx-font-size: 14px; -fx-background-radius: 10;                                           -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+                        <VBox spacing="4" HBox.hgrow="ALWAYS"
+                              style="-fx-background-color: #eff6ff;
+                                     -fx-background-radius: 14;
+                                     -fx-border-radius: 14;
+                                     -fx-border-color: #bfdbfe;
+                                     -fx-padding: 18 22;">
+                            <Label style="-fx-font-size: 11px; -fx-text-fill: #1d4ed8;
+                                          -fx-font-weight: bold;" text="🎉  EVENTS" />
+                            <Label fx:id="statEventLabel"
+                                   style="-fx-font-size: 30px; -fx-font-weight: bold;
+                                          -fx-text-fill: #1d4ed8;" text="—" />
+                            <Label style="-fx-font-size: 11px; -fx-text-fill: #60a5fa;"
+                                   text="Event reservations" />
+                        </VBox>
 
-                        <DatePicker fx:id="eventDatePicker" prefHeight="44" prefWidth="520" style="-fx-font-size: 14px; -fx-background-radius: 10;                                            -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                        <VBox spacing="4" HBox.hgrow="ALWAYS"
+                              style="-fx-background-color: #f0fdf4;
+                                     -fx-background-radius: 14;
+                                     -fx-border-radius: 14;
+                                     -fx-border-color: #bbf7d0;
+                                     -fx-padding: 18 22;">
+                            <Label style="-fx-font-size: 11px; -fx-text-fill: #15803d;
+                                          -fx-font-weight: bold;" text="🍽  FOOD" />
+                            <Label fx:id="statFoodLabel"
+                                   style="-fx-font-size: 30px; -fx-font-weight: bold;
+                                          -fx-text-fill: #15803d;" text="—" />
+                            <Label style="-fx-font-size: 11px; -fx-text-fill: #4ade80;"
+                                   text="Food reservations" />
+                        </VBox>
 
-                        <HBox alignment="CENTER_LEFT" spacing="8">
-                            <TextField fx:id="eventTimeField" prefHeight="44" promptText="Time (e.g. 7:00 AM)" style="-fx-font-size: 14px; -fx-background-radius: 10;                                               -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" HBox.hgrow="ALWAYS" />
-                            <Button onAction="#handleOpenClock" prefHeight="44" prefWidth="44" style="-fx-font-size: 18px; -fx-background-color: #f3f4f6;                                            -fx-background-radius: 10; -fx-cursor: hand;" text="🕐" />
-                        </HBox>
+                        <VBox spacing="4" HBox.hgrow="ALWAYS"
+                              style="-fx-background-color: #fffbeb;
+                                     -fx-background-radius: 14;
+                                     -fx-border-radius: 14;
+                                     -fx-border-color: #fde68a;
+                                     -fx-padding: 18 22;">
+                            <Label style="-fx-font-size: 11px; -fx-text-fill: #b45309;
+                                          -fx-font-weight: bold;" text="📅  UPCOMING" />
+                            <Label fx:id="statPendingLabel"
+                                   style="-fx-font-size: 30px; -fx-font-weight: bold;
+                                          -fx-text-fill: #b45309;" text="—" />
+                            <Label style="-fx-font-size: 11px; -fx-text-fill: #fbbf24;"
+                                   text="From today onward" />
+                        </VBox>
 
-                        <TextField fx:id="eventAddressField" prefHeight="44" promptText="Address" style="-fx-font-size: 14px; -fx-background-radius: 10;                                           -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+                    </HBox>
 
-                        <TextField fx:id="eventContactField" prefHeight="44" promptText="Contact Number" style="-fx-font-size: 14px; -fx-background-radius: 10;                                           -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+                    <!-- ── MAIN CONTENT ROW ── -->
+                    <HBox spacing="20" alignment="TOP_LEFT">
 
-                        <TextField fx:id="eventGuestsField" prefHeight="44" promptText="Total Guests" style="-fx-font-size: 14px; -fx-background-radius: 10;                                           -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+                        <!-- LEFT: Form column (grows) -->
+                        <VBox spacing="16" HBox.hgrow="ALWAYS" minWidth="480">
 
-                        <ComboBox fx:id="eventPaymentComboBox" prefHeight="44" prefWidth="520" promptText="Payment Method" managed="false" visible="false" style="-fx-font-size: 14px; -fx-background-radius: 10;                                          -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                            <!-- TYPE SELECTOR CARD -->
+                            <VBox spacing="12"
+                                  style="-fx-background-color: #ffffff;
+                                         -fx-padding: 26;
+                                         -fx-background-radius: 14;
+                                         -fx-border-radius: 14;
+                                         -fx-border-color: #e5e7eb;">
+                                <Label style="-fx-font-size: 19px; -fx-font-weight: bold;
+                                              -fx-text-fill: #111827;" text="New Reservation" />
+                                <Label style="-fx-font-size: 13px; -fx-text-fill: #6b7280;"
+                                       text="Select a type to begin filling out the form" />
+                                <ComboBox fx:id="typeComboBox"
+                                          prefHeight="44" maxWidth="Infinity"
+                                          promptText="Select Reservation Type — Event or Food"
+                                          style="-fx-font-size: 14px;
+                                                 -fx-background-radius: 10;
+                                                 -fx-border-radius: 10;
+                                                 -fx-border-color: #e5e7eb;" />
+                            </VBox>
 
-                        <ComboBox fx:id="eventPaymentfullORdown" prefHeight="44" prefWidth="520"
-                                  promptText="Full or Down Payment"
-                                  managed="false" visible="false"
-                                  style="-fx-font-size: 14px; -fx-background-radius: 10;
-                 -fx-border-radius: 10; -fx-border-color: #e5e7eb;"
-                                  onAction="#handlePaymentTypeChanged" />
+                            <!-- ══ EVENT FORM ══ -->
+                            <VBox fx:id="eventForm" managed="false" spacing="14" visible="false"
+                                  style="-fx-background-color: #ffffff;
+                                         -fx-padding: 26;
+                                         -fx-background-radius: 14;
+                                         -fx-border-radius: 14;
+                                         -fx-border-color: #e5e7eb;">
 
-                        <!-- Amount Paid field — only visible when Half/Down Payment is selected -->
-                        <TextField fx:id="eventAmountPaidField"
-                                   prefHeight="44"
-                                   promptText="Amount Paid (₱)"
-                                   managed="false" visible="false"
-                                   style="-fx-font-size: 14px; -fx-background-radius: 10;
-                  -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+                                <Label style="-fx-font-size: 17px; -fx-font-weight: bold;
+                                              -fx-text-fill: #111827;" text="🎉 Event Reservation" />
+                                <Separator />
 
-                        <!-- Balance display label — only visible when Half/Down Payment is selected -->
-                        <Label fx:id="eventBalanceLabel"
-                               managed="false" visible="false"
-                               style="-fx-font-size: 13px; -fx-text-fill: #d97706; -fx-font-weight: bold;" />
+                                <Label style="-fx-font-size: 11px; -fx-font-weight: bold;
+                                              -fx-text-fill: #6b7280;" text="CLIENT INFORMATION" />
 
-                        <HBox alignment="CENTER_LEFT" spacing="8">
-                            <TextField fx:id="eventPackageField" editable="false" prefHeight="44" promptText="Selected Package" style="-fx-font-size: 14px; -fx-background-radius: 10;                                               -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" HBox.hgrow="ALWAYS" />
-                            <Button onAction="#handleChoosePackage" prefHeight="44" style="-fx-font-size: 13px; -fx-background-color: #4a6cf7;                                            -fx-text-fill: white; -fx-background-radius: 10;                                            -fx-cursor: hand; -fx-padding: 0 14;" text="Choose Package" />
-                        </HBox>
+                                <TextField fx:id="eventNameField" prefHeight="44"
+                                           promptText="Full Name *"
+                                           style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                  -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                  -fx-padding: 10;" />
 
-                        <TextArea fx:id="eventNotesField" prefHeight="100" promptText="Notes / Special Requests (Optional)" style="-fx-font-size: 14px; -fx-background-radius: 10;                                          -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" wrapText="true" />
+                                <HBox spacing="12">
+                                    <DatePicker fx:id="eventDatePicker" prefHeight="44"
+                                                HBox.hgrow="ALWAYS"
+                                                style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                       -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                                    <HBox alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                                        <TextField fx:id="eventTimeField" prefHeight="44"
+                                                   promptText="7:00 AM"
+                                                   HBox.hgrow="ALWAYS"
+                                                   style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                          -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                          -fx-padding: 10;" />
+                                        <Button onAction="#handleOpenClock"
+                                                prefHeight="44" prefWidth="44" text="🕐"
+                                                style="-fx-font-size: 16px;
+                                                       -fx-background-color: #f3f4f6;
+                                                       -fx-background-radius: 10; -fx-cursor: hand;" />
+                                    </HBox>
+                                </HBox>
 
-                        <HBox spacing="12">
-                            <Button maxWidth="Infinity" onAction="#handleAddReservation" prefHeight="46" style="-fx-font-size: 14px; -fx-background-color: #4a6cf7;                                            -fx-text-fill: white; -fx-font-weight: bold;                                            -fx-background-radius: 10; -fx-cursor: hand;" text="Add Reservation" HBox.hgrow="ALWAYS" />
-                            <Button maxWidth="Infinity" onAction="#handleClear" prefHeight="46" style="-fx-font-size: 14px; -fx-background-color: #f3f4f6;                                            -fx-text-fill: #374151; -fx-background-radius: 10;                                            -fx-cursor: hand;" text="Clear" HBox.hgrow="ALWAYS" />
-                        </HBox>
-                    </VBox>
+                                <TextField fx:id="eventAddressField" prefHeight="44"
+                                           promptText="Event Address / Venue *"
+                                           style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                  -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                  -fx-padding: 10;" />
 
-                    <!-- FOOD FORM -->
-                    <VBox fx:id="foodForm" managed="false" maxWidth="520" spacing="18" style="-fx-background-color: #ffffff;                                  -fx-padding: 32;                                  -fx-background-radius: 14;                                  -fx-border-radius: 14;                                  -fx-border-color: #e5e7eb;" visible="false">
+                                <HBox spacing="12">
+                                    <TextField fx:id="eventContactField" prefHeight="44"
+                                               promptText="Contact Number *"
+                                               HBox.hgrow="ALWAYS"
+                                               style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                      -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                      -fx-padding: 10;" />
+                                    <TextField fx:id="eventGuestsField" prefHeight="44"
+                                               promptText="Total Guests"
+                                               HBox.hgrow="ALWAYS"
+                                               style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                      -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                      -fx-padding: 10;" />
+                                </HBox>
 
-                        <Label style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="Food Reservation" />
+                                <Separator />
+                                <Label style="-fx-font-size: 11px; -fx-font-weight: bold;
+                                              -fx-text-fill: #6b7280;" text="PACKAGE &amp; PAYMENT" />
 
-                        <TextField fx:id="foodNameField" prefHeight="44" promptText="Name" style="-fx-font-size: 14px; -fx-background-radius: 10;                                           -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+                                <HBox alignment="CENTER_LEFT" spacing="8">
+                                    <TextField fx:id="eventPackageField" editable="false"
+                                               prefHeight="44" HBox.hgrow="ALWAYS"
+                                               promptText="No package selected — click to choose"
+                                               style="-fx-font-size: 13px; -fx-background-radius: 10;
+                                                      -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                      -fx-padding: 10; -fx-text-fill: #374151;" />
+                                    <Button onAction="#handleChoosePackage"
+                                            prefHeight="44" text="📦 Choose Package"
+                                            style="-fx-font-size: 12px; -fx-font-weight: bold;
+                                                   -fx-background-color: #4a6cf7;
+                                                   -fx-text-fill: white;
+                                                   -fx-background-radius: 10;
+                                                   -fx-cursor: hand; -fx-padding: 0 14;" />
+                                </HBox>
 
-                        <DatePicker fx:id="foodDatePicker" prefHeight="44" prefWidth="520" style="-fx-font-size: 14px; -fx-background-radius: 10;                                            -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                                <HBox spacing="12">
+                                    <ComboBox fx:id="eventPaymentComboBox"
+                                              prefHeight="44" HBox.hgrow="ALWAYS"
+                                              promptText="Payment Method"
+                                              managed="false" visible="false"
+                                              style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                     -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                                    <ComboBox fx:id="eventPaymentfullORdown"
+                                              prefHeight="44" HBox.hgrow="ALWAYS"
+                                              promptText="Full or Down Payment"
+                                              managed="false" visible="false"
+                                              onAction="#handlePaymentTypeChanged"
+                                              style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                     -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                                </HBox>
 
-                        <HBox alignment="CENTER_LEFT" spacing="8">
-                            <TextField fx:id="foodTimeField" prefHeight="44" promptText="Time (e.g. 7:00 AM)" style="-fx-font-size: 14px; -fx-background-radius: 10;                                               -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" HBox.hgrow="ALWAYS" />
-                            <Button onAction="#handleOpenFoodClock" prefHeight="44" prefWidth="44" style="-fx-font-size: 18px; -fx-background-color: #f3f4f6;                                            -fx-background-radius: 10; -fx-cursor: hand;" text="🕐" />
-                        </HBox>
+                                <TextField fx:id="eventAmountPaidField" prefHeight="44"
+                                           promptText="Down Payment Amount (₱)"
+                                           managed="false" visible="false"
+                                           style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                  -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                  -fx-padding: 10;" />
 
-                        <TextField fx:id="foodAddressField" prefHeight="44" promptText="Address" style="-fx-font-size: 14px; -fx-background-radius: 10;                                           -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+                                <Label fx:id="eventBalanceLabel" managed="false" visible="false"
+                                       style="-fx-font-size: 13px; -fx-text-fill: #d97706;
+                                              -fx-font-weight: bold;" />
 
-                        <TextField fx:id="foodContactField" prefHeight="44" promptText="Contact Number" style="-fx-font-size: 14px; -fx-background-radius: 10;                                           -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+                                <Separator />
+                                <Label style="-fx-font-size: 11px; -fx-font-weight: bold;
+                                              -fx-text-fill: #6b7280;" text="ADDITIONAL NOTES" />
 
-                        <ComboBox fx:id="foodPaymentComboBox" prefHeight="44" prefWidth="520" promptText="Payment Method" style="-fx-font-size: 14px; -fx-background-radius: 10;                                          -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                                <TextArea fx:id="eventNotesField" prefHeight="80" wrapText="true"
+                                          promptText="Special requests, dietary requirements, etc. (optional)"
+                                          style="-fx-font-size: 13px; -fx-background-radius: 10;
+                                                 -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                 -fx-padding: 10;" />
 
-                        <ComboBox fx:id="foodPaymentfullORdown" prefHeight="44" prefWidth="520"
-                                  promptText="Full or Down Payment"
-                                  style="-fx-font-size: 14px; -fx-background-radius: 10;
-                 -fx-border-radius: 10; -fx-border-color: #e5e7eb;"
-                                  onAction="#handleFoodPaymentTypeChanged" />
+                                <HBox spacing="12">
+                                    <Button maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                            onAction="#handleAddReservation" prefHeight="46"
+                                            text="✔ Confirm Reservation"
+                                            style="-fx-font-size: 14px; -fx-font-weight: bold;
+                                                   -fx-background-color: #111827;
+                                                   -fx-text-fill: white;
+                                                   -fx-background-radius: 10; -fx-cursor: hand;" />
+                                    <Button maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                            onAction="#handleClear" prefHeight="46"
+                                            text="Clear"
+                                            style="-fx-font-size: 14px;
+                                                   -fx-background-color: #f3f4f6;
+                                                   -fx-text-fill: #374151;
+                                                   -fx-background-radius: 10; -fx-cursor: hand;" />
+                                </HBox>
+                            </VBox>
 
-                        <TextField fx:id="foodAmountPaidField"
-                                   prefHeight="44" promptText="Amount Paid (₱)"
-                                   managed="false" visible="false"
-                                   style="-fx-font-size: 14px; -fx-background-radius: 10;
-                  -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" />
+                            <!-- ══ FOOD FORM ══ -->
+                            <VBox fx:id="foodForm" managed="false" spacing="14" visible="false"
+                                  style="-fx-background-color: #ffffff;
+                                         -fx-padding: 26;
+                                         -fx-background-radius: 14;
+                                         -fx-border-radius: 14;
+                                         -fx-border-color: #e5e7eb;">
 
-                        <Label fx:id="foodBalanceLabel"
-                               managed="false" visible="false"
-                               style="-fx-font-size: 13px; -fx-text-fill: #d97706; -fx-font-weight: bold;" />
+                                <Label style="-fx-font-size: 17px; -fx-font-weight: bold;
+                                              -fx-text-fill: #111827;" text="🍽 Food Reservation" />
 
-                        <HBox alignment="CENTER_LEFT" spacing="8">
-                            <TextField fx:id="foodPackageField" editable="false" prefHeight="44" promptText="Custom Order" style="-fx-font-size: 14px; -fx-background-radius: 10;                                               -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" HBox.hgrow="ALWAYS" />
-                            <Button onAction="#handleCreateFoodOrder" prefHeight="44" style="-fx-font-size: 13px; -fx-background-color: #4a6cf7;                                            -fx-text-fill: white; -fx-background-radius: 10;                                            -fx-cursor: hand; -fx-padding: 0 14;" text="Create Order" />
-                        </HBox>
+                                <Separator />
+                                <Label style="-fx-font-size: 11px; -fx-font-weight: bold;
+                                              -fx-text-fill: #6b7280;" text="CLIENT INFORMATION" />
 
-                        <TextArea fx:id="foodNotesField" prefHeight="100" promptText="Notes / Special Requests (Optional)" style="-fx-font-size: 14px; -fx-background-radius: 10;                                          -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10;" wrapText="true" />
+                                <TextField fx:id="foodNameField" prefHeight="44"
+                                           promptText="Full Name *"
+                                           style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                  -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                  -fx-padding: 10;" />
 
-                        <HBox spacing="12">
-                            <Button maxWidth="Infinity" onAction="#handleAddReservation" prefHeight="46" style="-fx-font-size: 14px; -fx-background-color: #4a6cf7;                                            -fx-text-fill: white; -fx-font-weight: bold;                                            -fx-background-radius: 10; -fx-cursor: hand;" text="Add Reservation" HBox.hgrow="ALWAYS" />
-                            <Button maxWidth="Infinity" onAction="#handleClear" prefHeight="46" style="-fx-font-size: 14px; -fx-background-color: #f3f4f6;                                            -fx-text-fill: #374151; -fx-background-radius: 10;                                            -fx-cursor: hand;" text="Clear" HBox.hgrow="ALWAYS" />
-                        </HBox>
-                    </VBox>
+                                <HBox spacing="12">
+                                    <DatePicker fx:id="foodDatePicker" prefHeight="44"
+                                                HBox.hgrow="ALWAYS"
+                                                style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                       -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                                    <HBox alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                                        <TextField fx:id="foodTimeField" prefHeight="44"
+                                                   promptText="7:00 AM"
+                                                   HBox.hgrow="ALWAYS"
+                                                   style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                          -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                          -fx-padding: 10;" />
+                                        <Button onAction="#handleOpenFoodClock"
+                                                prefHeight="44" prefWidth="44" text="🕐"
+                                                style="-fx-font-size: 16px;
+                                                       -fx-background-color: #f3f4f6;
+                                                       -fx-background-radius: 10; -fx-cursor: hand;" />
+                                    </HBox>
+                                </HBox>
+
+                                <TextField fx:id="foodAddressField" prefHeight="44"
+                                           promptText="Delivery / Event Address *"
+                                           style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                  -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                  -fx-padding: 10;" />
+
+                                <TextField fx:id="foodContactField" prefHeight="44"
+                                           promptText="Contact Number *"
+                                           style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                  -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                  -fx-padding: 10;" />
+
+                                <Separator />
+                                <Label style="-fx-font-size: 11px; -fx-font-weight: bold;
+                                              -fx-text-fill: #6b7280;"
+                                       text="FOOD ORDER — select items from the panel below" />
+
+                                <!-- Dynamic food ordering panel (built in code) -->
+                                <VBox fx:id="foodOrderPanel" spacing="10" prefHeight="540"
+                                      style="-fx-background-color: #f9fafb;
+                                             -fx-background-radius: 12;
+                                             -fx-border-color: #e5e7eb;
+                                             -fx-border-radius: 12;
+                                             -fx-padding: 14;">
+                                    <Label style="-fx-font-size: 13px; -fx-text-fill: #9ca3af;
+                                                  -fx-font-style: italic;"
+                                           text="Select 'Food' reservation type to load the order panel." />
+                                </VBox>
+
+                                <!-- Auto-filled order summary -->
+                                <TextField fx:id="foodPackageField" editable="false" prefHeight="40"
+                                           promptText="Order summary will appear here automatically"
+                                           style="-fx-font-size: 12px; -fx-background-radius: 10;
+                                                  -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                  -fx-padding: 8; -fx-text-fill: #374151;" />
+
+                                <Separator />
+                                <Label style="-fx-font-size: 11px; -fx-font-weight: bold;
+                                              -fx-text-fill: #6b7280;" text="PAYMENT" />
+
+                                <HBox spacing="12">
+                                    <ComboBox fx:id="foodPaymentComboBox"
+                                              prefHeight="44" HBox.hgrow="ALWAYS"
+                                              promptText="Payment Method"
+                                              style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                     -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                                    <ComboBox fx:id="foodPaymentfullORdown"
+                                              prefHeight="44" HBox.hgrow="ALWAYS"
+                                              promptText="Full or Down"
+                                              onAction="#handleFoodPaymentTypeChanged"
+                                              style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                     -fx-border-radius: 10; -fx-border-color: #e5e7eb;" />
+                                </HBox>
+
+                                <TextField fx:id="foodAmountPaidField" prefHeight="44"
+                                           promptText="Down Payment Amount (₱)"
+                                           managed="false" visible="false"
+                                           style="-fx-font-size: 14px; -fx-background-radius: 10;
+                                                  -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                  -fx-padding: 10;" />
+
+                                <Label fx:id="foodBalanceLabel" managed="false" visible="false"
+                                       style="-fx-font-size: 13px; -fx-text-fill: #d97706;
+                                              -fx-font-weight: bold;" />
+
+                                <TextArea fx:id="foodNotesField" prefHeight="70" wrapText="true"
+                                          promptText="Special requests or delivery notes (optional)"
+                                          style="-fx-font-size: 13px; -fx-background-radius: 10;
+                                                 -fx-border-radius: 10; -fx-border-color: #e5e7eb;
+                                                 -fx-padding: 10;" />
+
+                                <HBox spacing="12">
+                                    <Button maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                            onAction="#handleAddReservation" prefHeight="46"
+                                            text="✔ Confirm Reservation"
+                                            style="-fx-font-size: 14px; -fx-font-weight: bold;
+                                                   -fx-background-color: #111827;
+                                                   -fx-text-fill: white;
+                                                   -fx-background-radius: 10; -fx-cursor: hand;" />
+                                    <Button maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                            onAction="#handleClear" prefHeight="46"
+                                            text="Clear"
+                                            style="-fx-font-size: 14px;
+                                                   -fx-background-color: #f3f4f6;
+                                                   -fx-text-fill: #374151;
+                                                   -fx-background-radius: 10; -fx-cursor: hand;" />
+                                </HBox>
+                            </VBox>
+
+                        </VBox>
+                        <!-- END LEFT -->
+
+                        <!-- RIGHT: Sidebar -->
+                        <VBox spacing="14" prefWidth="290" minWidth="270">
+
+                            <!-- How It Works -->
+                            <VBox spacing="10"
+                                  style="-fx-background-color: #ffffff;
+                                         -fx-padding: 20;
+                                         -fx-background-radius: 14;
+                                         -fx-border-radius: 14;
+                                         -fx-border-color: #e5e7eb;">
+                                <Label style="-fx-font-size: 13px; -fx-font-weight: bold;
+                                              -fx-text-fill: #111827;" text="📋 How It Works" />
+                                <Separator />
+                                <VBox spacing="10">
+                                    <HBox spacing="10" alignment="CENTER_LEFT">
+                                        <Label style="-fx-font-size: 16px;" text="1️⃣" />
+                                        <Label maxWidth="220" wrapText="true"
+                                               style="-fx-font-size: 12px; -fx-text-fill: #374151;"
+                                               text="Choose a reservation type (Event or Food)" />
+                                    </HBox>
+                                    <HBox spacing="10" alignment="CENTER_LEFT">
+                                        <Label style="-fx-font-size: 16px;" text="2️⃣" />
+                                        <Label maxWidth="220" wrapText="true"
+                                               style="-fx-font-size: 12px; -fx-text-fill: #374151;"
+                                               text="Fill in client details — name, date, time and address" />
+                                    </HBox>
+                                    <HBox spacing="10" alignment="CENTER_LEFT">
+                                        <Label style="-fx-font-size: 16px;" text="3️⃣" />
+                                        <Label maxWidth="220" wrapText="true"
+                                               style="-fx-font-size: 12px; -fx-text-fill: #374151;"
+                                               text="For Food: pick items from the menu and assign 📦 packaging to each" />
+                                    </HBox>
+                                    <HBox spacing="10" alignment="CENTER_LEFT">
+                                        <Label style="-fx-font-size: 16px;" text="4️⃣" />
+                                        <Label maxWidth="220" wrapText="true"
+                                               style="-fx-font-size: 12px; -fx-text-fill: #374151;"
+                                               text="Select payment method and confirm" />
+                                    </HBox>
+                                </VBox>
+                            </VBox>
+
+                            <!-- Event Packages -->
+                            <VBox spacing="10"
+                                  style="-fx-background-color: #ffffff;
+                                         -fx-padding: 20;
+                                         -fx-background-radius: 14;
+                                         -fx-border-radius: 14;
+                                         -fx-border-color: #e5e7eb;">
+                                <Label style="-fx-font-size: 13px; -fx-font-weight: bold;
+                                              -fx-text-fill: #111827;" text="📦 Event Packages" />
+                                <Separator />
+                                <VBox fx:id="packagesListBox" spacing="6" />
+                            </VBox>
+
+                            <!-- Food Menu Prices -->
+                            <VBox spacing="10"
+                                  style="-fx-background-color: #ffffff;
+                                         -fx-padding: 20;
+                                         -fx-background-radius: 14;
+                                         -fx-border-radius: 14;
+                                         -fx-border-color: #e5e7eb;">
+                                <Label style="-fx-font-size: 13px; -fx-font-weight: bold;
+                                              -fx-text-fill: #111827;" text="🍽 Food Menu Prices" />
+                                <Separator />
+                                <VBox fx:id="foodMenuListBox" spacing="4" />
+                            </VBox>
+
+                            <!-- Packaging Reminder -->
+                            <VBox spacing="8"
+                                  style="-fx-background-color: #fffbeb;
+                                         -fx-padding: 16;
+                                         -fx-background-radius: 12;
+                                         -fx-border-radius: 12;
+                                         -fx-border-color: #fde68a;">
+                                <Label style="-fx-font-size: 13px; -fx-font-weight: bold;
+                                              -fx-text-fill: #92400e;" text="📦 Packaging Required" />
+                                <Label maxWidth="250" wrapText="true"
+                                       style="-fx-font-size: 11px; -fx-text-fill: #92400e;"
+                                       text="Every food item in the cart must have packaging assigned before confirming. Click the 📦 button on each cart row." />
+                            </VBox>
+
+                        </VBox>
+                        <!-- END RIGHT -->
+
+                    </HBox>
+                    <!-- END MAIN CONTENT ROW -->
 
                 </VBox>
+                <!-- END MAX-WIDTH CONTAINER -->
 
-                <!-- RIGHT: Reference Islands -->
-                <VBox spacing="16" minWidth="280">
-
-                    <!-- Event Packages Island -->
-                    <VBox spacing="10" style="-fx-background-color: #ffffff;
-                              -fx-padding: 20; -fx-background-radius: 14;
-                              -fx-border-radius: 14; -fx-border-color: #e5e7eb;">
-                        <Label style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="📦 Event Packages" />
-                        <VBox fx:id="packagesListBox" spacing="6" />
-                    </VBox>
-
-                    <!-- Food Menu Prices Island -->
-                    <VBox spacing="10" style="-fx-background-color: #ffffff;
-                              -fx-padding: 20; -fx-background-radius: 14;
-                              -fx-border-radius: 14; -fx-border-color: #e5e7eb;">
-                        <Label style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="🍽 Food Menu Prices" />
-                        <VBox fx:id="foodMenuListBox" spacing="6" />
-                    </VBox>
-
-                </VBox>
-
-            </HBox>
+            </StackPane>
         </ScrollPane>
     </center>
 
-    <!-- FOOTER -->
+    <!-- ═══ FOOTER ═══ -->
     <bottom>
-        <HBox style="-fx-background-color: #ffffff; -fx-padding: 12 24;                      -fx-border-color: #e5e7eb; -fx-border-width: 1 0 0 0;" />
+        <HBox style="-fx-background-color: #ffffff;
+                     -fx-padding: 10 32;
+                     -fx-border-color: #e5e7eb;
+                     -fx-border-width: 1 0 0 0;"
+              alignment="CENTER_LEFT">
+            <Label style="-fx-font-size: 11px; -fx-text-fill: #9ca3af;"
+                   text="Reservation System — Packaging inventory is automatically deducted upon confirmation." />
+        </HBox>
     </bottom>
 
 </BorderPane>
