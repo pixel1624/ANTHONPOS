@@ -1,181 +1,131 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
 
-<BorderPane xmlns="http://javafx.com/javafx/21"
-            xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.example.orderingsystem.Inventory.InventoryController"
-            style="-fx-background-color: #f4f6fb;">
+<BorderPane style="-fx-background-color: #f4f6fb;" stylesheets="@Inventory.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Inventory.InventoryController">
 
     <!-- ═══ HEADER ════════════════════════════════════════════════════════════ -->
     <top>
-        <HBox alignment="CENTER_LEFT" spacing="12"
-              style="-fx-background-color: #ffffff;
-                     -fx-border-color: #e5e7eb;
-                     -fx-border-width: 0 0 1 0;">
-            <padding><Insets top="14" right="20" bottom="14" left="20"/></padding>
+        <HBox alignment="CENTER_LEFT" spacing="12" style="-fx-background-color: black; -fx-border-color: black; -fx-border-width: 0 0 1 0;">
+            <padding><Insets bottom="14" left="20" right="20" top="14" /></padding>
 
-            <Label text="Inventory Management"
-                   style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+            <Label style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: white;" text="Inventory Management" />
 
-            <Region HBox.hgrow="ALWAYS"/>
+            <Region HBox.hgrow="ALWAYS" />
 
-            <Button fx:id="btnDepreciationAlert" text="🔧 Depreciation Alerts" onAction="#showDepreciationAlert"
-                    prefHeight="36"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
+            <Button fx:id="btnDepreciationAlert" onAction="#showDepreciationAlert" prefHeight="36" style="-fx-background-color: #FF0000; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;" text="🔧 Depreciation Alerts" />
 
-            <Button fx:id="btnLowStock" text="⚠ Low Stock" onAction="#showLowStockAlert"
-                    prefHeight="36"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
+            <Button fx:id="btnLowStock" onAction="#showLowStockAlert" prefHeight="36" style="-fx-background-color: #FFEE00; -fx-text-fill: black; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;" text="⚠ Low Stock" />
 
             <!-- NEW: Manage Categories button -->
-            <Button text="🏷 Manage Categories" onAction="#openManageCategories"
-                    prefHeight="36"
-                    style="-fx-background-color: #e8f5e9; -fx-text-fill: #2e7d32;
-                           -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
+            <Button onAction="#openManageCategories" prefHeight="36" styleClass="nav-button-categories" text="Manage Categories" />
 
-            <Button fx:id="btnAdd" text="＋ Add Item" onAction="#openAddDialog"
-                    prefHeight="36"
-                    style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
-                           -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
+            <Button fx:id="btnAdd" onAction="#openAddDialog" prefHeight="36" styleClass="nav-button-add" text="＋ Add Item" />
 
-            <Button text="🔄 Refresh" onAction="#loadAll"
-                    prefHeight="36"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-background-radius: 8; -fx-cursor: hand;"/>
+            <Button onAction="#loadAll" prefHeight="36" styleClass="nav-button-refresh" text="🔄 Refresh" />
         </HBox>
     </top>
 
     <!-- ═══ CENTER ════════════════════════════════════════════════════════════ -->
     <center>
-        <VBox spacing="14" style="-fx-padding: 20;">
+        <VBox spacing="14" style="-fx-padding: 20; -fx-background-color: #616161;">
 
             <!-- Search + status bar -->
             <HBox alignment="CENTER_LEFT" spacing="10">
-                <Label text="🔍" style="-fx-font-size: 14px; -fx-text-fill: #6b7280;"/>
-                <TextField fx:id="txtSearch" onKeyReleased="#filterTable"
-                           promptText="Search by name or batch no..."
-                           prefWidth="280" prefHeight="36"
-                           style="-fx-background-radius: 8; -fx-border-radius: 8;
-                                  -fx-border-color: #e5e7eb; -fx-font-size: 13px;
-                                  -fx-padding: 0 10;"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <Label fx:id="lblStatus"
-                       style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
+                <Label style="-fx-font-size: 20; -fx-text-fill: white; -fx-font-weight: bold;" text="🔍" />
+                <TextField fx:id="txtSearch" onKeyReleased="#filterTable" prefHeight="36" prefWidth="280" promptText="Search by name or batch no..." style="-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: black; -fx-font-size: 13px; -fx-padding: 0 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" />
+                <Region style="-fx-text-fill: white;" HBox.hgrow="ALWAYS" />
+                <Label fx:id="lblStatus" style="-fx-font-size: 12px; -fx-text-fill: #6b7280;" />
             </HBox>
 
             <!-- Tab pane -->
-            <TabPane fx:id="tabPane" VBox.vgrow="ALWAYS"
-                     tabClosingPolicy="UNAVAILABLE">
+            <TabPane fx:id="tabPane" style="-fx-background-color: #F2F2F2; -fx-border-color: black;" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
 
                 <!-- ── INGREDIENTS TAB ─────────────────────────────────────── -->
-                <Tab fx:id="tabIngredients" text="🧂 Ingredients">
-                    <VBox VBox.vgrow="ALWAYS"
-                          style="-fx-background-color: #ffffff; -fx-padding: 12;
-                                 -fx-border-color: #e5e7eb;">
+                <Tab fx:id="tabIngredients" text="Ingredients">
+                    <VBox style="-fx-background-color: #DBDBDB; -fx-padding: 12; -fx-border-color: #494949;" VBox.vgrow="ALWAYS">
 
                         <!-- Category filter row -->
                         <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 0 0 10 0;">
-                            <Label text="Filter by category:"
-                                   style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
-                            <ComboBox fx:id="cbIngredientCategory"
-                                      prefWidth="200" prefHeight="32"
-                                      style="-fx-background-radius: 6; -fx-font-size: 12px;"/>
+                            <Label style="-fx-font-size: 12px; -fx-text-fill: black; -fx-font-weight: bold;" text="Filter by category:" />
+                            <ComboBox fx:id="cbIngredientCategory" prefHeight="32" prefWidth="200" style="-fx-background-radius: 6; -fx-font-size: 12px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" />
                         </HBox>
 
-                        <TableView fx:id="ingredientTable" VBox.vgrow="ALWAYS"
-                                   style="-fx-background-color: transparent;
-                                          -fx-border-color: transparent; -fx-font-size: 13px;">
+                        <TableView fx:id="ingredientTable" style="-fx-background-color: transparent; -fx-border-color: transparent; -fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" VBox.vgrow="ALWAYS">
                             <columns>
-                                <TableColumn fx:id="iColName"      text="Ingredient Name" prefWidth="200"/>
-                                <TableColumn fx:id="iColCategory"  text="Category"        prefWidth="120"/>
-                                <TableColumn fx:id="iColQuantity"  text="Quantity"        prefWidth="100"/>
-                                <TableColumn fx:id="iColUnit"      text="Unit"            prefWidth="70"/>
-                                <TableColumn fx:id="iColPrice"     text="Price (₱)"       prefWidth="100"/>
-                                <TableColumn fx:id="iColThreshold" text="Low Stock At"    prefWidth="100"/>
-                                <TableColumn fx:id="iColStatus"    text="Status"          prefWidth="80"/>
-                                <TableColumn fx:id="iColActions"   text="Actions"         prefWidth="140"/>
+                                <TableColumn fx:id="iColName" prefWidth="200" text="Ingredient Name" />
+                                <TableColumn fx:id="iColCategory" prefWidth="120" text="Category" />
+                                <TableColumn fx:id="iColQuantity" prefWidth="100" text="Quantity" />
+                                <TableColumn fx:id="iColUnit" prefWidth="70" text="Unit" />
+                                <TableColumn fx:id="iColPrice" prefWidth="100" text="Price (₱)" />
+                                <TableColumn fx:id="iColThreshold" prefWidth="100" text="Low Stock At" />
+                                <TableColumn fx:id="iColStatus" prefWidth="80" text="Status" />
+                                <TableColumn fx:id="iColActions" prefWidth="140" text="Actions" />
                             </columns>
                             <columnResizePolicy>
-                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
                             </columnResizePolicy>
                         </TableView>
                     </VBox>
                 </Tab>
 
                 <!-- ── PACKAGING TAB ───────────────────────────────────────── -->
-                <Tab fx:id="tabPackaging" text="📦 Packaging &amp; Utensils">
-                    <VBox VBox.vgrow="ALWAYS"
-                          style="-fx-background-color: #ffffff; -fx-padding: 12;
-                                 -fx-border-color: #e5e7eb;">
+                <Tab fx:id="tabPackaging" text="Packaging &amp; Utensils">
+                    <VBox style="-fx-background-color: #DBDBDB; -fx-padding: 12; -fx-border-color: #494949;" VBox.vgrow="ALWAYS">
 
                         <!-- Category filter row -->
                         <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 0 0 10 0;">
-                            <Label text="Filter by category:"
-                                   style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
-                            <ComboBox fx:id="cbPackagingCategory"
-                                      prefWidth="200" prefHeight="32"
-                                      style="-fx-background-radius: 6; -fx-font-size: 12px;"/>
+                            <Label style="-fx-font-size: 12px; -fx-text-fill: black; -fx-font-weight: bold;" text="Filter by category:" />
+                            <ComboBox fx:id="cbPackagingCategory" prefHeight="32" prefWidth="200" style="-fx-background-radius: 6; -fx-font-size: 12px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" />
                         </HBox>
 
-                        <TableView fx:id="packagingTable" VBox.vgrow="ALWAYS"
-                                   style="-fx-background-color: transparent;
-                                          -fx-border-color: transparent; -fx-font-size: 13px;">
+                        <TableView fx:id="packagingTable" style="-fx-background-color: transparent; -fx-border-color: transparent; -fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" VBox.vgrow="ALWAYS">
                             <columns>
-                                <TableColumn fx:id="pColName"      text="Packaging / Utensil" prefWidth="200"/>
-                                <TableColumn fx:id="pColCategory"  text="Category"            prefWidth="120"/>
-                                <TableColumn fx:id="pColQuantity"  text="Quantity"            prefWidth="100"/>
-                                <TableColumn fx:id="pColUnit"      text="Unit"                prefWidth="70"/>
-                                <TableColumn fx:id="pColPrice"     text="Price (₱)"           prefWidth="100"/>
-                                <TableColumn fx:id="pColThreshold" text="Low Stock At"        prefWidth="100"/>
-                                <TableColumn fx:id="pColStatus"    text="Status"              prefWidth="80"/>
-                                <TableColumn fx:id="pColActions"   text="Actions"             prefWidth="140"/>
+                                <TableColumn fx:id="pColName" prefWidth="200" text="Packaging / Utensil" />
+                                <TableColumn fx:id="pColCategory" prefWidth="120" text="Category" />
+                                <TableColumn fx:id="pColQuantity" prefWidth="100" text="Quantity" />
+                                <TableColumn fx:id="pColUnit" prefWidth="70" text="Unit" />
+                                <TableColumn fx:id="pColPrice" prefWidth="100" text="Price (₱)" />
+                                <TableColumn fx:id="pColThreshold" prefWidth="100" text="Low Stock At" />
+                                <TableColumn fx:id="pColStatus" prefWidth="80" text="Status" />
+                                <TableColumn fx:id="pColActions" prefWidth="140" text="Actions" />
                             </columns>
                             <columnResizePolicy>
-                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
                             </columnResizePolicy>
                         </TableView>
                     </VBox>
                 </Tab>
 
                 <!-- ── COOKWARE TAB ────────────────────────────────────────── -->
-                <Tab fx:id="tabCookware" text="🍳 Cookware">
-                    <VBox VBox.vgrow="ALWAYS"
-                          style="-fx-background-color: #ffffff; -fx-padding: 12;
-                                 -fx-border-color: #e5e7eb;">
+                <Tab fx:id="tabCookware" text="Cookware">
+                    <VBox style="-fx-background-color: #DBDBDB; -fx-padding: 12; -fx-border-color: #494949;" VBox.vgrow="ALWAYS">
 
                         <!-- Category filter row -->
                         <HBox alignment="CENTER_LEFT" spacing="8" style="-fx-padding: 0 0 10 0;">
-                            <Label text="Filter by category:"
-                                   style="-fx-font-size: 12px; -fx-text-fill: #6b7280;"/>
-                            <ComboBox fx:id="cbCookwareCategory"
-                                      prefWidth="200" prefHeight="32"
-                                      style="-fx-background-radius: 6; -fx-font-size: 12px;"/>
+                            <Label style="-fx-font-size: 12px; -fx-text-fill: black; -fx-font-weight: bold;" text="Filter by category:" />
+                            <ComboBox fx:id="cbCookwareCategory" prefHeight="32" prefWidth="200" style="-fx-background-radius: 6; -fx-font-size: 12px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" />
                         </HBox>
 
-                        <TableView fx:id="cookwareTable" VBox.vgrow="ALWAYS"
-                                   style="-fx-background-color: transparent;
-                                          -fx-border-color: transparent; -fx-font-size: 13px;">
+                        <TableView fx:id="cookwareTable" style="-fx-background-color: transparent; -fx-border-color: transparent; -fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" VBox.vgrow="ALWAYS">
                             <columns>
-                                <TableColumn fx:id="cColName"        text="Cookware Name"   prefWidth="160"/>
-                                <TableColumn fx:id="cColCategory"    text="Category"        prefWidth="110"/>
-                                <TableColumn fx:id="cColQty"         text="Qty"             prefWidth="50"/>
-                                <TableColumn fx:id="cColBatchNo"     text="Batch No."       prefWidth="90"/>
-                                <TableColumn fx:id="cColDateBought"  text="Date Bought"     prefWidth="105"/>
-                                <TableColumn fx:id="cColDeprMonths"  text="Depr. Period"    prefWidth="90"/>
-                                <TableColumn fx:id="cColDeprDate"    text="Replace By"      prefWidth="105"/>
-                                <TableColumn fx:id="cColCost"        text="Cost (₱)"        prefWidth="90"/>
-                                <TableColumn fx:id="cColValue"       text="Curr. Value (₱)" prefWidth="105"/>
-                                <TableColumn fx:id="cColCondition"   text="Condition"       prefWidth="100"/>
-                                <TableColumn fx:id="cColDeprStatus"  text="Depr. Status"    prefWidth="100"/>
-                                <TableColumn fx:id="cColActions"     text="Actions"         prefWidth="140"/>
+                                <TableColumn fx:id="cColName" prefWidth="160" text="Cookware Name" />
+                                <TableColumn fx:id="cColCategory" prefWidth="110" text="Category" />
+                                <TableColumn fx:id="cColQty" prefWidth="50" text="Qty" />
+                                <TableColumn fx:id="cColBatchNo" prefWidth="90" text="Batch No." />
+                                <TableColumn fx:id="cColDateBought" prefWidth="105" text="Date Bought" />
+                                <TableColumn fx:id="cColDeprMonths" prefWidth="90" text="Depr. Period" />
+                                <TableColumn fx:id="cColDeprDate" prefWidth="105" text="Replace By" />
+                                <TableColumn fx:id="cColCost" prefWidth="90" text="Cost (₱)" />
+                                <TableColumn fx:id="cColValue" prefWidth="105" text="Curr. Value (₱)" />
+                                <TableColumn fx:id="cColCondition" prefWidth="100" text="Condition" />
+                                <TableColumn fx:id="cColDeprStatus" prefWidth="100" text="Depr. Status" />
+                                <TableColumn fx:id="cColActions" prefWidth="140" text="Actions" />
                             </columns>
                             <columnResizePolicy>
-                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
                             </columnResizePolicy>
                         </TableView>
                     </VBox>
@@ -188,10 +138,8 @@
 
     <!-- ═══ FOOTER ════════════════════════════════════════════════════════════ -->
     <bottom>
-        <HBox style="-fx-background-color: #ffffff; -fx-padding: 10 20;
-                     -fx-border-color: #e5e7eb; -fx-border-width: 1 0 0 0;">
-            <Label text="✓ OK = sufficient stock / on track   |   ⚠ LOW / DUE SOON = attention needed   |   🔴 OVERDUE = past replacement date   |   🏷 Use 'Manage Categories' to add, rename, or delete categories"
-                   style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
+        <HBox style="-fx-background-color: #3B3B3B; -fx-padding: 10 20; -fx-border-color: #3B3B3B; -fx-border-width: 1 0 0 0;">
+            <Label style="-fx-font-size: 11px; -fx-text-fill: white; -fx-background-color: #3B3B3B;" text="✓ OK = sufficient stock / on track   |   ⚠ LOW / DUE SOON = attention needed   |   🔴 OVERDUE = past replacement date   |   🏷 Use 'Manage Categories' to add, rename, or delete categories" />
         </HBox>
     </bottom>
 

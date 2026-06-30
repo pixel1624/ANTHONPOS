@@ -1,0 +1,94 @@
+.tab-pane {
+    -fx-background-color: #F2F2F2;
+}
+
+.tab-pane .tab-header-area {
+    -fx-padding: 5 5 0 5;
+}
+
+.tab-pane .tab-header-background {
+    -fx-background-color: #000000;
+}
+
+/* Default tab */
+.tab-pane .tab {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #000000;
+    -fx-border-width: 1;
+    -fx-background-radius: 10 10 0 0;
+    -fx-border-radius: 10 10 0 0;
+    -fx-padding: 6 18;
+    -fx-cursor: hand;
+}
+
+/* Tab text */
+.tab-pane .tab .tab-label {
+    -fx-text-fill: #000000;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+/* Hover effect */
+.tab-pane .tab:hover {
+    -fx-background-color: #FFFFFF;
+    -fx-effect: dropshadow(gaussian, #ADADAD, 8, 0.5, 0, 0);
+}
+
+/* Selected tab */
+.tab-pane .tab:selected {
+    -fx-background-color: #494949;
+    -fx-border-color: #494949;
+}
+
+/* Selected tab text */
+.tab-pane .tab:selected .tab-label {
+    -fx-text-fill: white;
+}
+
+/* Remove the blue focus highlight */
+.tab-pane:focused .tab:selected {
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+
+/* category */
+.nav-button-categories {
+    -fx-background-color: #FFFFFF;
+    -fx-text-fill: #000000;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+.nav-button-categories:hover {
+    -fx-background-color: #FFFFFF;
+    -fx-effect: dropshadow(gaussian, #C4C4C4, 12, 0.5, 0, 0);
+}
+
+/* add */
+.nav-button-add {
+    -fx-background-color: #808080;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+
+.nav-button-add:hover {
+    -fx-background-color: #808080;
+    -fx-effect: dropshadow(gaussian, #FFFFFF, 12, 0.5, 0, 0);
+}
+
+/* refresh */
+.nav-button-refresh {
+    -fx-background-color: #007500;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+
+.nav-button-refresh:hover {
+    -fx-background-color: #007500;
+    -fx-effect: dropshadow(gaussian, #B8FFB8, 12, 0.5, 0, 0);
+}

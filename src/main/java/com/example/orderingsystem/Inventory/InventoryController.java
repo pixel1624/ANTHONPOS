@@ -318,13 +318,13 @@ public class InventoryController implements MainController.Refreshable {
         long totalLow = ingredientMaster.stream().filter(Ingredient::isLowStock).count()
                       + packagingMaster.stream().filter(Packaging::isLowStock).count();
         btnLowStock.setStyle(totalLow > 0
-                ? "-fx-background-color: #e53935; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"
-                : "-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
+                ? "-fx-background-color: #FFD900; -fx-border-radius: 8; -fx-border-color: #D1B200; -fx-text-fill: black; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, #FFEE00, 12, 0.5, 0, 0);"
+                : "-fx-background-color: #FFFF5C; -fx-text-fill: #374151; -fx-background-radius: 8; -fx-cursor: hand;");
 
         long totalDeprAlerts = cookwareMaster.stream().filter(c -> !"OK".equals(c.getDepreciationStatus())).count();
         btnDepreciationAlert.setStyle(totalDeprAlerts > 0
-                ? "-fx-background-color: #e65100; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"
-                : "-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
+                ? "-fx-background-color: #FF0000; -fx-border-radius: 8; -fx-border-color: #A30000; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, #A30000, 12, 0.5, 0, 0);"
+                : "-fx-background-color: #FF5C5C; -fx-text-fill: white; ; -fx-background-radius: 8; -fx-cursor: hand;");
     }
 
     // ── Search / filter ───────────────────────────────────────────────────────

@@ -14,10 +14,6 @@
     -fx-effect: dropshadow(gaussian, #00A305, 6, 0.7, 0, 0);
 }
 
-.nav-button-place:pressed {
-    -fx-translate-y: 1;
-}
-
 .nav-button-clear {
     -fx-background-color: #FF6666;
     -fx-text-fill: white;
@@ -33,11 +29,6 @@
     -fx-background-color: #FF6666;
     -fx-effect: dropshadow(gaussian, #FF6666, 6, 0.7, 0, 0);
 }
-
-.nav-button-clear:pressed {
-    -fx-translate-y: 1;
-}
-
 
 /* packaging selection fxml */
 .nav-button-confirm {
