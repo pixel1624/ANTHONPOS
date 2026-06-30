@@ -1448,7 +1448,7 @@ public class ReservationController {
         if (reservationId > 0) {
             if (!itemsToSave.isEmpty())
                 reservationDAO.saveReservationFoodItems(reservationId, itemsToSave);
-            deductPackagingInventory();
+            savePackagingSelections(reservationId);
             showAlert(Alert.AlertType.INFORMATION, "Success", "✅ Food reservation added successfully!");
             loadDashboardStats();
             handleClear();
@@ -1457,25 +1457,34 @@ public class ReservationController {
         }
     }
 
-    // ── Packaging inventory deduction ──────────────────────────────────────
-    private void deductPackagingInventory() {
+    // ── Packaging selection persistence ─────────────────────────────────────
+    /**
+     * Persists the packaging chosen per cart item to reservation_packaging.
+     *
+     * This intentionally does NOT touch inventory stock — no quantity is
+     * deducted here. Stock is only deducted once the reservation is marked
+     * Completed (see HomeController.deductPackagingForFoodReservation()),
+     * mirroring how ingredient stock for food reservations is already
+     * (correctly) deducted only on completion via
+     * HomeController.deductInventoryForFoodReservation().
+     *
+     * Previously this method deducted stock immediately at creation time,
+     * which was wrong: a reservation that was later cancelled would have
+     * already had its packaging deducted with no way to reverse it. Moving
+     * the actual deduction to completion-time fixes that.
+     */
+    private void savePackagingSelections(int reservationId) {
         if (foodCartItems.isEmpty()) return;
-        String deductSql = "UPDATE packaging SET quantity = GREATEST(0, quantity - ?) WHERE id = ?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(deductSql)) {
-            for (FoodCartItem ci : foodCartItems) {
-                for (ReservationPackagingItem rpi : ci.getSelectedPackaging()) {
-                    double totalQty = rpi.getQuantity() * ci.getQuantity();
-                    ps.setDouble(1, totalQty);
-                    ps.setInt(2, rpi.getId());
-                    ps.addBatch();
-                }
+
+        List<ReservationDAO.PackagingItem> items = new ArrayList<>();
+        for (FoodCartItem ci : foodCartItems) {
+            for (ReservationPackagingItem rpi : ci.getSelectedPackaging()) {
+                double totalQty = rpi.getQuantity() * ci.getQuantity();
+                items.add(new ReservationDAO.PackagingItem(rpi.getId(), totalQty));
             }
-            ps.executeBatch();
-        } catch (SQLException e) {
-            e.printStackTrace();
-            System.err.println("[ReservationController] Packaging deduction failed: " + e.getMessage());
         }
+        if (!items.isEmpty())
+            reservationDAO.saveReservationPackaging(reservationId, items);
     }
 
     // ── Clear / reset ──────────────────────────────────────────────────────

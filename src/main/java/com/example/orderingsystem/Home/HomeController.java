@@ -5,6 +5,7 @@ import com.example.orderingsystem.Database.DatabaseConnection;
 import com.example.orderingsystem.Order.Order;
 import com.example.orderingsystem.Order.OrderDAO;
 import com.example.orderingsystem.Order.OrderDetail;
+import com.example.orderingsystem.Reservation.ReservationDAO;
 import com.example.orderingsystem.concurrent.BackgroundRefreshService;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
@@ -416,7 +417,6 @@ public class HomeController {
         }
 
         // ── Delivered badge ───────────────────────────────────────────────────────
-        // Read delivered state from the CACHE object (same reference)
         boolean alreadyDelivered = o.isDelivered();
         Label deliveredBadge = new Label(alreadyDelivered ? "✅  Delivered" : "🚚  Not yet delivered");
         deliveredBadge.setStyle(alreadyDelivered
@@ -459,7 +459,6 @@ public class HomeController {
         deliverBtn.setOnAction(e -> {
             if (o.isDelivered()) return;
             OrderDAO.markDelivered(o.getId());
-            // Update BOTH the local object AND the cache object
             o.setDelivered(true);
             AppCache.getInstance().updateOrderDeliveredInCache(o.getId(), true);
             deliveredBadge.setText("✅  Delivered");
@@ -481,16 +480,13 @@ public class HomeController {
             OrderDAO.updateOrderStatus(o.getId(), "Completed");
             OrderDAO.deductInventoryByOrderId(o.getId());
             OrderDAO.deductPackagingByOrderId(o.getId());
-            // Remove from cache so it disappears from monitor immediately
             AppCache.getInstance().removeOrderFromCache(o.getId());
             BackgroundRefreshService.getInstance().forceRefreshInventory();
             updateStats();
-            // Card will be removed by the ListChangeListener triggering rebuildOrderMonitor
         });
 
         cancelBtn.setOnAction(e -> {
             OrderDAO.updateOrderStatus(o.getId(), "Cancelled");
-            // Remove from cache so it disappears from monitor immediately
             AppCache.getInstance().removeOrderFromCache(o.getId());
             updateStats();
         });
@@ -669,9 +665,23 @@ public class HomeController {
         s.showAndWait();
     }
 
+    /**
+     * Completes a food reservation. Deduction now goes through
+     * ReservationDAO.deductInventoryByReservationId() /
+     * deductPackagingByReservationId() — the structural mirror of
+     * OrderDAO.deductInventoryByOrderId() / deductPackagingByOrderId() used
+     * for regular orders — reading from reservation_food_items /
+     * reservation_packaging instead of parsing the customOrder text.
+     */
     private void doCompleteFoodReservation(Reservation r, Label statusChip,
                                            VBox card, Button completeBtn, Button cancelBtn,
                                            boolean settleBalance) {
+        // ── Guard: disable buttons immediately so a double-click during the
+        //    background DB round-trip can't fire this twice and double-deduct
+        //    inventory/packaging for the same reservation. ──
+        completeBtn.setDisable(true);
+        cancelBtn.setDisable(true);
+
         Thread t = new Thread(() -> {
             try (Connection conn = DatabaseConnection.getConnection()) {
                 if (settleBalance) {
@@ -690,8 +700,11 @@ public class HomeController {
                     ps.executeUpdate();
                 }
 
-                deductInventoryForFoodReservation(r.customOrder);
-                List<String> lowStock = getLowStockAfterReservation(r.customOrder);
+                // Deduction only happens here, on completion — never at creation
+                // time — using the same structured pattern as regular orders.
+                ReservationDAO.deductInventoryByReservationId(r.id);
+                ReservationDAO.deductPackagingByReservationId(r.id);
+                List<String> lowStock = ReservationDAO.getLowStockWarningsByReservationId(r.id);
 
                 javafx.application.Platform.runLater(() -> {
                     r.status = "Completed";
@@ -699,7 +712,6 @@ public class HomeController {
                     updateStats();
                     loadReservationDates();
                     BackgroundRefreshService.getInstance().forceRefreshInventory();
-                    // Trigger a full rebuild of the order monitor to remove completed card
                     rebuildOrderMonitor();
 
                     if (!lowStock.isEmpty()) {
@@ -708,8 +720,11 @@ public class HomeController {
                 });
             } catch (SQLException e) {
                 e.printStackTrace();
-                javafx.application.Platform.runLater(() ->
-                        new Alert(Alert.AlertType.ERROR, "Failed to complete reservation.").show());
+                javafx.application.Platform.runLater(() -> {
+                    completeBtn.setDisable(false);
+                    cancelBtn.setDisable(false);
+                    new Alert(Alert.AlertType.ERROR, "Failed to complete reservation.").show();
+                });
             }
         }, "POS-CompleteFoodReserve");
         t.setDaemon(true);
@@ -730,7 +745,6 @@ public class HomeController {
                     r.status = "Cancelled";
                     r.completedDate = LocalDate.now().toString();
                     updateStats();
-                    // Rebuild to remove cancelled card from monitor
                     rebuildOrderMonitor();
                 });
             } catch (SQLException e) {
@@ -744,116 +758,8 @@ public class HomeController {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Inventory deduction for food reservations
+    // Low stock alert (dialog) — used by both order & reservation paths
     // ═══════════════════════════════════════════════════════════════
-
-    private void deductInventoryForFoodReservation(String customOrder) {
-        if (customOrder == null || customOrder.isBlank()) return;
-
-        String[] lines = customOrder.split("\\n");
-
-        String findFoodSql =
-                "SELECT id FROM foods WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))";
-        String lookupSql =
-                "SELECT inventory_id, quantity_required " +
-                        "FROM menu_ingredients WHERE food_id = ?";
-        String deductSql =
-                "UPDATE inventory SET quantity = GREATEST(0, quantity - ?) WHERE id = ?";
-
-        try (Connection conn = DatabaseConnection.getConnection()) {
-            conn.setAutoCommit(false);
-            try (PreparedStatement findFood = conn.prepareStatement(findFoodSql);
-                 PreparedStatement lookup  = conn.prepareStatement(lookupSql);
-                 PreparedStatement deduct  = conn.prepareStatement(deductSql)) {
-
-                boolean hasBatch = false;
-
-                for (String line : lines) {
-                    String foodName = line.trim().replaceAll("^[•\\-\\*]+\\s*", "");
-                    if (foodName.isEmpty()) continue;
-
-                    findFood.setString(1, foodName);
-                    ResultSet foodRs = findFood.executeQuery();
-                    if (!foodRs.next()) {
-                        System.out.println("[ReservationDeduct] Food not found in menu: " + foodName);
-                        foodRs.close();
-                        continue;
-                    }
-                    int foodId = foodRs.getInt("id");
-                    foodRs.close();
-
-                    lookup.setInt(1, foodId);
-                    ResultSet ingRs = lookup.executeQuery();
-                    while (ingRs.next()) {
-                        double amountToDeduct = ingRs.getDouble("quantity_required");
-                        int    inventoryId    = ingRs.getInt("inventory_id");
-                        deduct.setDouble(1, amountToDeduct);
-                        deduct.setInt(2, inventoryId);
-                        deduct.addBatch();
-                        hasBatch = true;
-                    }
-                    ingRs.close();
-                }
-
-                if (hasBatch) deduct.executeBatch();
-                conn.commit();
-                System.out.println("[ReservationDeduct] Inventory deducted for food reservation.");
-
-            } catch (SQLException e) {
-                conn.rollback();
-                e.printStackTrace();
-                System.err.println("[ReservationDeduct] Deduction failed, rolled back.");
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // Low stock check after reservation completion
-    // ═══════════════════════════════════════════════════════════════
-
-    private List<String> getLowStockAfterReservation(String customOrder) {
-        List<String> lowStockNames = new ArrayList<>();
-        if (customOrder == null || customOrder.isBlank()) return lowStockNames;
-
-        String[] lines = customOrder.split("\\n");
-        List<String> foodNames = new ArrayList<>();
-        for (String line : lines) {
-            String name = line.trim().replaceAll("^[•\\-\\*]+\\s*", "");
-            if (!name.isEmpty()) foodNames.add(name);
-        }
-        if (foodNames.isEmpty()) return lowStockNames;
-
-        StringBuilder placeholders = new StringBuilder();
-        for (int i = 0; i < foodNames.size(); i++) {
-            if (i > 0) placeholders.append(", ");
-            placeholders.append("LOWER(TRIM(?))");
-        }
-
-        String sql =
-                "SELECT DISTINCT inv.ingredient_name " +
-                        "FROM inventory inv " +
-                        "JOIN menu_ingredients mi ON mi.inventory_id = inv.id " +
-                        "JOIN foods f ON f.id = mi.food_id " +
-                        "WHERE LOWER(TRIM(f.name)) IN (" + placeholders + ") " +
-                        "AND inv.quantity <= inv.low_stock_threshold " +
-                        "ORDER BY inv.ingredient_name";
-
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            for (int i = 0; i < foodNames.size(); i++) {
-                ps.setString(i + 1, foodNames.get(i).toLowerCase());
-            }
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                lowStockNames.add(rs.getString("ingredient_name"));
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return lowStockNames;
-    }
 
     private void showLowStockAlert(List<String> lowStockItems) {
         StringBuilder warning = new StringBuilder(
@@ -1101,7 +1007,6 @@ public class HomeController {
             final String fn      = newName, fd = newDate, fa = newAddr;
             final String fs      = newStatus, fc = newContact, fnotes = newNotes;
             final String oldStatus = r.status;
-            final String customOrd = r.customOrder;
 
             Thread bg = new Thread(() -> {
                 String completedDate = null;
@@ -1127,17 +1032,20 @@ public class HomeController {
                     ok = true;
                 } catch (SQLException ex) { ex.printStackTrace(); }
 
+                // ── Deduction now keys off "is this a Food reservation
+                //    transitioning into Completed", same condition style as
+                //    regular orders. Reads structured reservation_food_items /
+                //    reservation_packaging instead of parsing customOrder. ──
                 List<String> lowStock = new ArrayList<>();
                 boolean shouldDeduct = ok
                         && "Completed".equals(fs)
                         && !"Completed".equals(oldStatus)
-                        && "Food".equalsIgnoreCase(r.type)
-                        && customOrd != null
-                        && !customOrd.isBlank();
+                        && "Food".equalsIgnoreCase(r.type);
 
                 if (shouldDeduct) {
-                    deductInventoryForFoodReservation(customOrd);
-                    lowStock = getLowStockAfterReservation(customOrd);
+                    ReservationDAO.deductInventoryByReservationId(r.id);
+                    ReservationDAO.deductPackagingByReservationId(r.id);
+                    lowStock = ReservationDAO.getLowStockWarningsByReservationId(r.id);
                     BackgroundRefreshService.getInstance().forceRefreshInventory();
                 }
 
@@ -1174,7 +1082,6 @@ public class HomeController {
                                 editStatusMsg.setText("");
                                 anyEditOpen.set(false);
 
-                                // If completed or cancelled, refresh the list to remove
                                 if ("Completed".equals(fs) || "Cancelled".equals(fs)) {
                                     loadReservations();
                                 }
@@ -1674,6 +1581,13 @@ public class HomeController {
         t.start();
     }
 
+    /**
+     * Marks a reservation (Event or Food) as Completed from the Reservation
+     * Monitor's "Done" button. For Food reservations, deduction now uses
+     * ReservationDAO.deductInventoryByReservationId() /
+     * deductPackagingByReservationId() — same structured pattern as orders
+     * and the Orders Monitor's food-reservation completion path.
+     */
     private void markAsCompleted(Reservation r, Label statusLabel,
                                  Button completeBtn, Button cancelBtn) {
         Thread t = new Thread(() -> {
@@ -1686,11 +1600,10 @@ public class HomeController {
                 ps.executeUpdate();
 
                 List<String> lowStock = new ArrayList<>();
-                if ("Food".equalsIgnoreCase(r.type)
-                        && r.customOrder != null
-                        && !r.customOrder.isBlank()) {
-                    deductInventoryForFoodReservation(r.customOrder);
-                    lowStock = getLowStockAfterReservation(r.customOrder);
+                if ("Food".equalsIgnoreCase(r.type)) {
+                    ReservationDAO.deductInventoryByReservationId(r.id);
+                    ReservationDAO.deductPackagingByReservationId(r.id);
+                    lowStock = ReservationDAO.getLowStockWarningsByReservationId(r.id);
                     BackgroundRefreshService.getInstance().forceRefreshInventory();
                 }
 
@@ -1705,7 +1618,6 @@ public class HomeController {
                     cancelBtn.setDisable(true);
                     updateStats();
                     loadReservationDates();
-                    // Refresh reservation list to remove completed item
                     loadReservations();
 
                     if (!ls.isEmpty()) {
@@ -1742,7 +1654,6 @@ public class HomeController {
                     completeBtn.setDisable(true);
                     updateStats();
                     loadReservationDates();
-                    // Refresh reservation list to remove cancelled item
                     loadReservations();
                 });
             } catch (SQLException e) {

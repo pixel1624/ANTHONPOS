@@ -27,6 +27,26 @@ public class SalesReportDAO {
         }
     }
 
+    /**
+     * Ensures reservation_packaging exists (mirrors ReservationDAO's static init,
+     * needed here too since SalesReportDAO can run before any reservation is
+     * ever created in a fresh DB).
+     */
+    private void ensureReservationPackagingTable() {
+        String sql = "CREATE TABLE IF NOT EXISTS reservation_packaging (" +
+                "id BIGSERIAL PRIMARY KEY, " +
+                "reservation_id INTEGER NOT NULL, " +
+                "packaging_id INTEGER NOT NULL, " +
+                "quantity NUMERIC NOT NULL DEFAULT 1, " +
+                "deducted BOOLEAN NOT NULL DEFAULT FALSE)";
+        try (Connection c = DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            System.err.println("[SalesReportDAO] reservation_packaging check: " + e.getMessage());
+        }
+    }
+
     public SalesReportModel.DashboardSummary getDashboardSummary(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
@@ -478,25 +498,59 @@ public class SalesReportDAO {
         return list;
     }
 
-    // ── FIXED: Now queries order_packaging directly (actual cashier selections) ──
+    // ════════════════════════════════════════════════════════════════════════
+    // ★ FIXED: Packaging cost now mirrors getIngredientCostReport() exactly.
+    //
+    // Before: this only queried order_packaging (regular POS orders), which
+    // means it completely ignored packaging used in completed food
+    // reservations (stored separately in reservation_packaging). The
+    // "Packaging Cost" tab and Gross Profit were both silently understating
+    // packaging spend for any business that took food reservations.
+    //
+    // Now it UNIONs:
+    //   1. order_packaging   → packaging selected on regular POS orders
+    //   2. reservation_packaging → packaging selected on food reservations,
+    //      filtered to only rows where status_of_order='Completed' (so it
+    //      lines up with when stock is actually deducted — see
+    //      HomeController.deductPackagingForFoodReservation()).
+    // ════════════════════════════════════════════════════════════════════════
     public List<SalesReportModel.PackagingCostRow> getPackagingCostReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
+        ensureReservationPackagingTable();
+
         String sql =
-                "SELECT p.packaging_name, " +
-                        "  SUM(op.quantity) AS used_qty, p.unit, " +
-                        "  SUM(op.quantity * (p.price / NULLIF(p.price_quantity, 0))) AS total_cost " +
-                        "FROM order_packaging op " +
-                        "INNER JOIN orders o ON op.order_id = o.id " +
-                        "INNER JOIN packaging p ON p.id = op.packaging_id " +
-                        "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
-                        "GROUP BY p.packaging_name, p.unit ORDER BY total_cost DESC";
+                "SELECT packaging_name, SUM(used_qty) AS used_qty, unit, SUM(total_cost) AS total_cost " +
+                        "FROM (" +
+                        "  SELECT p.packaging_name, " +
+                        "    COALESCE(SUM(op.quantity),0) AS used_qty, p.unit, " +
+                        "    COALESCE(SUM(op.quantity * (p.price / NULLIF(p.price_quantity, 0))),0) AS total_cost " +
+                        "  FROM order_packaging op " +
+                        "  INNER JOIN orders o ON op.order_id = o.id " +
+                        "  INNER JOIN packaging p ON p.id = op.packaging_id " +
+                        "  WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
+                        "  GROUP BY p.packaging_name, p.unit " +
+                        "  UNION ALL " +
+                        "  SELECT p.packaging_name, " +
+                        "    COALESCE(SUM(rp.quantity),0) AS used_qty, p.unit, " +
+                        "    COALESCE(SUM(rp.quantity * (p.price / NULLIF(p.price_quantity, 0))),0) AS total_cost " +
+                        "  FROM reservation_packaging rp " +
+                        "  INNER JOIN reservation r ON rp.reservation_id = r.id " +
+                        "  INNER JOIN packaging p ON p.id = rp.packaging_id " +
+                        "  WHERE r.status_of_order = 'Completed' " +
+                        "  AND UPPER(r.type_of_reservation) = 'FOOD' " +
+                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  GROUP BY p.packaging_name, p.unit " +
+                        ") combined " +
+                        "GROUP BY packaging_name, unit ORDER BY total_cost DESC";
 
         List<SalesReportModel.PackagingCostRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setDate(1, Date.valueOf(startDate));
             ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(3, Date.valueOf(startDate));
+            ps.setDate(4, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 list.add(new SalesReportModel.PackagingCostRow(
@@ -544,6 +598,7 @@ public class SalesReportDAO {
         gp.setRevenue(orderRev + foodResRev + eventResRev);
 
         ensureReservationFoodItemsTable();
+        ensureReservationPackagingTable();
 
         String ingCostSql =
                 "SELECT COALESCE(SUM(cost),0) FROM (" +
@@ -570,16 +625,30 @@ public class SalesReportDAO {
             if (rs.next()) gp.setIngredientCost(rs.getDouble(1));
         }
 
-        // ── FIXED: Now queries order_packaging directly ──
+        // ════════════════════════════════════════════════════════════════════
+        // ★ FIXED: packaging cost in gross profit now also includes food
+        // reservation packaging (reservation_packaging), not just
+        // order_packaging. Same UNION pattern as ingredient cost above.
+        // ════════════════════════════════════════════════════════════════════
         String pkgCostSql =
-                "SELECT COALESCE(SUM(op.quantity * (p.price / NULLIF(p.price_quantity, 0))), 0) " +
-                        "FROM order_packaging op " +
-                        "INNER JOIN orders o ON op.order_id = o.id " +
-                        "INNER JOIN packaging p ON p.id = op.packaging_id " +
-                        "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
+                "SELECT COALESCE(SUM(cost),0) FROM (" +
+                        "  SELECT SUM(op.quantity * (p.price / NULLIF(p.price_quantity, 0))) AS cost " +
+                        "  FROM order_packaging op " +
+                        "  INNER JOIN orders o ON op.order_id = o.id " +
+                        "  INNER JOIN packaging p ON p.id = op.packaging_id " +
+                        "  WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
+                        "  UNION ALL " +
+                        "  SELECT SUM(rp.quantity * (p.price / NULLIF(p.price_quantity, 0))) AS cost " +
+                        "  FROM reservation_packaging rp " +
+                        "  INNER JOIN reservation r ON rp.reservation_id = r.id " +
+                        "  INNER JOIN packaging p ON p.id = rp.packaging_id " +
+                        "  WHERE r.status_of_order = 'Completed' AND UPPER(r.type_of_reservation) = 'FOOD' " +
+                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        ") t";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(pkgCostSql)) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(3, Date.valueOf(startDate)); ps.setDate(4, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) gp.setPackagingCost(rs.getDouble(1));
         }
@@ -719,17 +788,31 @@ public class SalesReportDAO {
         }
     }
 
-    // ── FIXED: Now queries order_packaging directly ──
+    /**
+     * ★ FIXED: now includes both order_packaging and reservation_packaging,
+     * matching getPackagingCostReport() / getGrossProfit() above.
+     */
     public double getTotalPackagingCost(LocalDate startDate, LocalDate endDate) throws SQLException {
+        ensureReservationPackagingTable();
         String sql =
-                "SELECT COALESCE(SUM(op.quantity * (p.price / NULLIF(p.price_quantity, 0))), 0) " +
-                        "FROM order_packaging op " +
-                        "INNER JOIN orders o ON op.order_id = o.id " +
-                        "INNER JOIN packaging p ON p.id = op.packaging_id " +
-                        "WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ?";
+                "SELECT COALESCE(SUM(cost),0) FROM (" +
+                        "  SELECT SUM(op.quantity * (p.price / NULLIF(p.price_quantity, 0))) AS cost " +
+                        "  FROM order_packaging op " +
+                        "  INNER JOIN orders o ON op.order_id = o.id " +
+                        "  INNER JOIN packaging p ON p.id = op.packaging_id " +
+                        "  WHERE o.status = 'Completed' AND DATE(o.order_date) BETWEEN ? AND ? " +
+                        "  UNION ALL " +
+                        "  SELECT SUM(rp.quantity * (p.price / NULLIF(p.price_quantity, 0))) AS cost " +
+                        "  FROM reservation_packaging rp " +
+                        "  INNER JOIN reservation r ON rp.reservation_id = r.id " +
+                        "  INNER JOIN packaging p ON p.id = rp.packaging_id " +
+                        "  WHERE r.status_of_order = 'Completed' AND UPPER(r.type_of_reservation) = 'FOOD' " +
+                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        ") t";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(3, Date.valueOf(startDate)); ps.setDate(4, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             return rs.next() ? rs.getDouble(1) : 0.0;
         }
