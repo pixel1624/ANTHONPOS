@@ -35,7 +35,6 @@ public class SalesReportModel {
         private int allTimeCompletedTotal;
         private int allTimeCancelledTotal;
 
-        // Raw order-table-only counts saved before DAO 1H merges them
         private int rawOrderPending;
         private int rawOrderCompleted;
         private int rawOrderCancelled;
@@ -265,23 +264,40 @@ public class SalesReportModel {
         public DoubleProperty costProperty()             { return cost; }
     }
 
+    // ── UPDATED GrossProfit — now tracks food revenue and event revenue separately ──
     public static class GrossProfit {
-        private double revenue;
+        private double foodRevenue;           // Orders + Food Reservations (cost-bearing)
+        private double eventReservationRevenue; // Event Reservations (no ingredient/packaging cost)
         private double ingredientCost;
         private double packagingCost;
-        private double grossProfit;
-        private double grossMarginPercent;
+        private double grossProfit;           // foodRevenue - ingredientCost - packagingCost
+        private double grossMarginPercent;    // based on foodRevenue only
+        private double totalIncomeWithEvents; // foodRevenue + eventReservationRevenue
 
-        public double getRevenue()                { return revenue; }
-        public void   setRevenue(double v)        { revenue = v; }
+        // Legacy alias kept for backward compat
+        public double getRevenue()                { return foodRevenue; }
+        public void   setRevenue(double v)        { foodRevenue = v; }
+
+        public double getFoodRevenue()            { return foodRevenue; }
+        public void   setFoodRevenue(double v)    { foodRevenue = v; }
+
+        public double getEventReservationRevenue()         { return eventReservationRevenue; }
+        public void   setEventReservationRevenue(double v) { eventReservationRevenue = v; }
+
         public double getIngredientCost()         { return ingredientCost; }
         public void   setIngredientCost(double v) { ingredientCost = v; }
+
         public double getPackagingCost()          { return packagingCost; }
         public void   setPackagingCost(double v)  { packagingCost = v; }
+
         public double getGrossProfit()            { return grossProfit; }
         public void   setGrossProfit(double v)    { grossProfit = v; }
+
         public double getGrossMarginPercent()         { return grossMarginPercent; }
         public void   setGrossMarginPercent(double v) { grossMarginPercent = v; }
+
+        public double getTotalIncomeWithEvents()         { return totalIncomeWithEvents; }
+        public void   setTotalIncomeWithEvents(double v) { totalIncomeWithEvents = v; }
     }
 
     public static class ReservationStatusRow {

@@ -4,13 +4,16 @@ import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.chart.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import javafx.animation.Timeline;
 import javafx.animation.KeyFrame;
 import javafx.util.Duration;
+import javafx.util.StringConverter;
 
 import java.io.File;
 import java.time.LocalDate;
@@ -146,10 +149,20 @@ public class SalesReportController {
     private List<SalesReportModel.PaymentMethodRow>      cachedPayments;
     private SalesReportModel.GrossProfit                 cachedGrossProfit;
     private List<SalesReportModel.ReservationStatusRow>  cachedResStatus;
+    private List<SalesReportModel.ReservationStatusRow>  cachedFoodResStatus; // ← CHANGE 1
     private List<SalesReportModel.MonthlyTrendRow>       cachedMonthlyTrend;
 
     private static final DateTimeFormatter DISPLAY_FMT = DateTimeFormatter.ofPattern("MMM dd, yyyy");
     private static final DateTimeFormatter TIME_FMT    = DateTimeFormatter.ofPattern("HH:mm:ss");
+
+    // ── Chart theme constants ────────────────────────────────────────────────
+    private static final String AXIS_TEXT_COLOR   = "#cbd5e1";
+    private static final String LEGEND_TEXT_COLOR = "#e2e8f0";
+    private static final String PIE_LABEL_COLOR   = "#f1f5f9";
+    private static final String[] BAR_PALETTE = {
+            "#4a6cf7", "#22c55e", "#f59e0b", "#ef4444", "#a855f7",
+            "#06b6d4", "#ec4899", "#84cc16", "#f97316", "#38bdf8"
+    };
 
     private final ObservableList<SalesReportModel.OrderSalesRow>        orderSalesList = FXCollections.observableArrayList();
     private final ObservableList<SalesReportModel.ReservationSalesRow>  resSalesList   = FXCollections.observableArrayList();
@@ -424,16 +437,17 @@ public class SalesReportController {
                     applyMonthlyTrend(data.monthlyTrend);
                     updateCharts(data);
 
-                    cachedSummary      = data.summary;
-                    cachedOrders       = data.orderSales;
-                    cachedResSales     = data.reservationSales;
-                    cachedProducts     = data.productPerformance;
-                    cachedIngredients  = data.ingredientCosts;
-                    cachedPackaging    = data.packagingCosts;
-                    cachedPayments     = data.paymentMethods;
-                    cachedGrossProfit  = data.grossProfit;
-                    cachedResStatus    = data.reservationStatus;
-                    cachedMonthlyTrend = data.monthlyTrend;
+                    cachedSummary         = data.summary;
+                    cachedOrders          = data.orderSales;
+                    cachedResSales        = data.reservationSales;
+                    cachedProducts        = data.productPerformance;
+                    cachedIngredients     = data.ingredientCosts;
+                    cachedPackaging       = data.packagingCosts;
+                    cachedPayments        = data.paymentMethods;
+                    cachedGrossProfit     = data.grossProfit;
+                    cachedResStatus       = data.reservationStatus;
+                    cachedFoodResStatus   = data.foodReservationStatus; // ← CHANGE 2
+                    cachedMonthlyTrend    = data.monthlyTrend;
 
                     showLoading(false, "");
                     updateLastRefreshTime();
@@ -465,11 +479,10 @@ public class SalesReportController {
     private void applySegmentMetrics(SalesReportModel.DashboardSummary s) {
         if (s == null) return;
 
-        // ── Regular Orders ─────────────────────────────────────────────────────
         int regCompleted  = s.getRawOrderCompleted();
         int regPending    = s.getRawOrderPending();
         int regCancelled  = s.getRawOrderCancelled();
-        int regTotal      = regCompleted; // ← completed only
+        int regTotal      = regCompleted;
         double regRevenue = s.getOrderRevenue();
         double regAvg     = regCompleted > 0 ? regRevenue / regCompleted : 0.0;
 
@@ -480,8 +493,7 @@ public class SalesReportController {
         setLabel(kpiRegularOrderCancelled, String.valueOf(regCancelled));
         setLabel(kpiRegularOrderAvg,       fmt(regAvg));
 
-        // ── Food Reservations ──────────────────────────────────────────────────
-        int foodTotal      = s.getCompletedFoodReservations(); // ← completed only
+        int foodTotal      = s.getCompletedFoodReservations();
         double foodRevenue = s.getFoodReservationRevenue();
         double foodAvg     = s.getCompletedFoodReservations() > 0
                 ? foodRevenue / s.getCompletedFoodReservations()
@@ -494,8 +506,7 @@ public class SalesReportController {
         setLabel(kpiFoodResCancelled, String.valueOf(s.getCancelledFoodReservations()));
         setLabel(kpiFoodResAvg,       fmt(foodAvg));
 
-        // ── Event Reservations ─────────────────────────────────────────────────
-        int eventTotal      = s.getCompletedReservations(); // ← completed only
+        int eventTotal      = s.getCompletedReservations();
         double eventRevenue = s.getReservationRevenue();
         double eventAvg     = s.getCompletedReservations() > 0
                 ? eventRevenue / s.getCompletedReservations()
@@ -579,6 +590,9 @@ public class SalesReportController {
     private void updateRevenueLineChart(List<SalesReportModel.MonthlyTrendRow> rows) {
         if (revenueLineChart == null || rows == null) return;
         revenueLineChart.getData().clear();
+        revenueLineChart.setAnimated(false);
+        revenueLineChart.setCreateSymbols(true);
+        revenueLineChart.setLegendVisible(true);
 
         XYChart.Series<String, Number> foodSeries  = new XYChart.Series<>(); foodSeries.setName("Food Revenue");
         XYChart.Series<String, Number> resSeries   = new XYChart.Series<>(); resSeries.setName("Reservation Revenue");
@@ -590,22 +604,35 @@ public class SalesReportController {
             totalSeries.getData().add(new XYChart.Data<>(row.getMonth(), row.getTotalRevenue()));
         }
         revenueLineChart.getData().addAll(foodSeries, resSeries, totalSeries);
-    }
 
-    private void updatePaymentPieChart(List<SalesReportModel.PaymentMethodRow> rows) {
-        if (paymentPieChart == null || rows == null) return;
-        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
-        for (SalesReportModel.PaymentMethodRow row : rows) {
-            slices.add(new PieChart.Data(
-                    row.getPaymentMethod() + " (" + fmt(row.getRevenue()) + ")",
-                    row.getRevenue()));
+        if (revenueLineChart.getYAxis() instanceof NumberAxis numAxis) {
+            numAxis.setForceZeroInRange(true);
+            numAxis.setTickLabelFormatter(new StringConverter<>() {
+                @Override public String toString(Number v) { return "₱" + String.format("%,.0f", v.doubleValue()); }
+                @Override public Number fromString(String s) { return 0; }
+            });
         }
-        paymentPieChart.setData(slices);
+        if (revenueLineChart.getXAxis() instanceof CategoryAxis catAxis) {
+            catAxis.setTickLabelRotation(-30);
+        }
+
+        revenueLineChart.applyCss();
+        revenueLineChart.layout();
+
+        styleLineSeries(foodSeries,  "#22c55e");
+        styleLineSeries(resSeries,   "#f97316");
+        styleLineSeries(totalSeries, "#60a5fa");
+        styleAxisText(revenueLineChart.getXAxis());
+        styleAxisText(revenueLineChart.getYAxis());
+        styleChartLegend(revenueLineChart);
     }
 
     private void updateBestSellerBarChart(List<SalesReportModel.ProductPerformanceRow> rows) {
         if (bestSellerBarChart == null || rows == null) return;
         bestSellerBarChart.getData().clear();
+        bestSellerBarChart.setAnimated(false);
+        bestSellerBarChart.setLegendVisible(false);
+
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("Quantity Sold");
         int limit = Math.min(10, rows.size());
@@ -613,51 +640,189 @@ public class SalesReportController {
             series.getData().add(new XYChart.Data<>(rows.get(i).getFoodName(), rows.get(i).getQuantitySold()));
         }
         bestSellerBarChart.getData().add(series);
+
+        if (bestSellerBarChart.getXAxis() instanceof CategoryAxis catAxis) {
+            catAxis.setTickLabelRotation(limit > 5 ? -35 : 0);
+        }
+
+        bestSellerBarChart.applyCss();
+        bestSellerBarChart.layout();
+
+        int idx = 0;
+        for (XYChart.Data<String, Number> data : series.getData()) {
+            if (data.getNode() != null) {
+                String color = BAR_PALETTE[idx % BAR_PALETTE.length];
+                data.getNode().setStyle("-fx-bar-fill: " + color + ";");
+            }
+            idx++;
+        }
+
+        styleAxisText(bestSellerBarChart.getXAxis());
+        styleAxisText(bestSellerBarChart.getYAxis());
+    }
+
+    private void updatePaymentPieChart(List<SalesReportModel.PaymentMethodRow> rows) {
+        if (paymentPieChart == null || rows == null) return;
+        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
+        double total = rows.stream().mapToDouble(SalesReportModel.PaymentMethodRow::getRevenue).sum();
+        for (SalesReportModel.PaymentMethodRow row : rows) {
+            double pct = total > 0 ? (row.getRevenue() / total) * 100.0 : 0;
+            slices.add(new PieChart.Data(
+                    row.getPaymentMethod() + "  " + String.format("(%.0f%%)", pct),
+                    row.getRevenue()));
+        }
+        paymentPieChart.setData(slices);
+        paymentPieChart.setAnimated(false);
+        paymentPieChart.setLegendVisible(true);
+        paymentPieChart.setLabelsVisible(true);
+
+        paymentPieChart.applyCss();
+        paymentPieChart.layout();
+        stylePieChart(paymentPieChart);
     }
 
     private void updateResStatusPieChart(List<SalesReportModel.ReservationStatusRow> rows) {
         if (resStatusPieChart == null || rows == null) return;
         ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
+        int total = rows.stream().mapToInt(SalesReportModel.ReservationStatusRow::getCount).sum();
         for (SalesReportModel.ReservationStatusRow row : rows) {
-            slices.add(new PieChart.Data(row.getStatus() + " (" + row.getCount() + ")", row.getCount()));
+            double pct = total > 0 ? (row.getCount() * 100.0) / total : 0;
+            slices.add(new PieChart.Data(
+                    row.getStatus() + "  " + String.format("(%d, %.0f%%)", row.getCount(), pct),
+                    row.getCount()));
         }
         resStatusPieChart.setData(slices);
+        resStatusPieChart.setAnimated(false);
+        resStatusPieChart.setLegendVisible(true);
+        resStatusPieChart.setLabelsVisible(true);
+
+        resStatusPieChart.applyCss();
+        resStatusPieChart.layout();
+        stylePieChart(resStatusPieChart);
     }
 
     private void updateRevenueSourcePieChart(SalesReportModel.DashboardSummary summary) {
         if (revenueSourcePieChart == null || summary == null) return;
-        revenueSourcePieChart.setData(FXCollections.observableArrayList(
-                new PieChart.Data("Regular Orders (" + fmt(summary.getOrderRevenue()) + ")",           summary.getOrderRevenue()),
-                new PieChart.Data("Food Reservations (" + fmt(summary.getFoodReservationRevenue()) + ")", summary.getFoodReservationRevenue()),
-                new PieChart.Data("Event Reservations (" + fmt(summary.getReservationRevenue()) + ")",    summary.getReservationRevenue())
-        ));
+        double total = summary.getOrderRevenue()
+                + summary.getFoodReservationRevenue()
+                + summary.getReservationRevenue();
+
+        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList(
+                new PieChart.Data("Regular Orders  " + pctLabel(summary.getOrderRevenue(), total),
+                        summary.getOrderRevenue()),
+                new PieChart.Data("Food Reservations  " + pctLabel(summary.getFoodReservationRevenue(), total),
+                        summary.getFoodReservationRevenue()),
+                new PieChart.Data("Event Reservations  " + pctLabel(summary.getReservationRevenue(), total),
+                        summary.getReservationRevenue())
+        );
+        revenueSourcePieChart.setData(slices);
+        revenueSourcePieChart.setAnimated(false);
+        revenueSourcePieChart.setLegendVisible(true);
+        revenueSourcePieChart.setLabelsVisible(true);
+
+        revenueSourcePieChart.applyCss();
+        revenueSourcePieChart.layout();
+        stylePieChart(revenueSourcePieChart);
     }
+
+    private String pctLabel(double part, double total) {
+        double pct = total > 0 ? (part / total) * 100.0 : 0;
+        return String.format("(%.0f%%)", pct);
+    }
+
+    // ── Chart styling helpers ────────────────────────────────────────────────
+
+    private void styleLineSeries(XYChart.Series<String, Number> series, String colorHex) {
+        if (series.getNode() != null) {
+            series.getNode().setStyle("-fx-stroke: " + colorHex + "; -fx-stroke-width: 3px;");
+        }
+        for (XYChart.Data<String, Number> d : series.getData()) {
+            if (d.getNode() != null) {
+                d.getNode().setStyle(
+                        "-fx-background-color: " + colorHex + ", white; " +
+                                "-fx-background-insets: 0, 2; " +
+                                "-fx-background-radius: 5px;");
+            }
+        }
+    }
+
+    private void styleAxisText(Axis<?> axis) {
+        if (axis == null) return;
+        axis.setTickLabelFill(Color.web(AXIS_TEXT_COLOR));
+        for (Node n : axis.lookupAll(".axis-label")) {
+            n.setStyle("-fx-text-fill: " + AXIS_TEXT_COLOR + ";");
+        }
+    }
+
+    private void styleChartLegend(XYChart<?, ?> chart) {
+        for (Node n : chart.lookupAll(".chart-legend-item")) {
+            n.setStyle("-fx-text-fill: " + LEGEND_TEXT_COLOR + ";");
+        }
+    }
+
+    private void stylePieChart(PieChart chart) {
+        for (Node n : chart.lookupAll(".chart-pie-label")) {
+            n.setStyle("-fx-fill: " + PIE_LABEL_COLOR + "; -fx-font-size: 11px; -fx-font-weight: bold;");
+        }
+        for (Node n : chart.lookupAll(".chart-legend-item")) {
+            n.setStyle("-fx-text-fill: " + LEGEND_TEXT_COLOR + ";");
+        }
+        for (PieChart.Data d : chart.getData()) {
+            if (d.getNode() != null) {
+                d.getNode().setStyle(d.getNode().getStyle() + "; -fx-border-color: #0f0f1a; -fx-border-width: 1px;");
+            }
+        }
+    }
+
 
     @FXML
     private void handleExportCSV() {
         if (!hasData()) { showError("No data loaded. Please wait for the report to load first."); return; }
+
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Save Sales Report (CSV)");
+        chooser.setTitle("Save Sales Report (Excel CSV)");
         chooser.setInitialFileName("SalesReport_" + currentStartDate + "_to_" + currentEndDate + ".csv");
+        chooser.getExtensionFilters().clear();
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV Files (*.csv)", "*.csv"));
         chooser.setInitialDirectory(new File(System.getProperty("user.home")));
-        File file = chooser.showSaveDialog(null);
+
+        // Use a real window owner so the dialog behaves correctly
+        javafx.stage.Window owner = (btnRefresh != null && btnRefresh.getScene() != null)
+                ? btnRefresh.getScene().getWindow() : null;
+        File file = chooser.showSaveDialog(owner);
         if (file == null) return;
+
+        // Force .csv extension — prevent accidental .html collision
+        if (!file.getName().toLowerCase().endsWith(".csv")) {
+            file = new File(file.getParentFile(), file.getName() + ".csv");
+        }
+
+        final File finalFile = file;
         showLoading(true, "Generating CSV report...");
+
         Thread t = new Thread(() -> {
             try {
                 File saved = csvExporter.exportToCSV(
                         cachedSummary, cachedOrders, cachedResSales,
                         cachedProducts, cachedIngredients, cachedPackaging,
                         cachedPayments, cachedGrossProfit, cachedMonthlyTrend,
-                        currentStartDate, currentEndDate, file);
+                        cachedResStatus, cachedFoodResStatus,
+                        currentStartDate, currentEndDate, finalFile);
+
                 Platform.runLater(() -> {
                     showLoading(false, "");
-                    showSuccess("CSV report saved to:\n" + saved.getAbsolutePath());
-                    try { java.awt.Desktop.getDesktop().open(saved); } catch (Exception ignored) {}
+                    showSuccess("CSV report saved to:\n" + saved.getAbsolutePath()
+                            + "\n\nOpen in Excel → File → Open (don't double-click)");
+                    // Do NOT auto-open — OS may open CSV with browser if HTML was exported nearby
+                    // Uncomment below only if you want auto-open:
+                    // try { java.awt.Desktop.getDesktop().open(saved); } catch (Exception ignored) {}
                 });
             } catch (Exception ex) {
-                Platform.runLater(() -> { showLoading(false, ""); showError("CSV export failed: " + ex.getMessage()); });
+                Platform.runLater(() -> {
+                    showLoading(false, "");
+                    showError("CSV export failed: " + ex.getMessage());
+                    ex.printStackTrace();
+                });
             }
         }, "SalesReport-ExportCSV");
         t.setDaemon(true);
@@ -667,28 +832,48 @@ public class SalesReportController {
     @FXML
     private void handleExportHTML() {
         if (!hasData()) { showError("No data loaded. Please wait for the report to load first."); return; }
+
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Save Sales Report (HTML/PDF)");
+        chooser.setTitle("Save Sales Report (HTML → Print to PDF)");
         chooser.setInitialFileName("SalesReport_" + currentStartDate + "_to_" + currentEndDate + ".html");
+        chooser.getExtensionFilters().clear();
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("HTML Report (*.html)", "*.html"));
         chooser.setInitialDirectory(new File(System.getProperty("user.home")));
-        File file = chooser.showSaveDialog(null);
+
+        javafx.stage.Window owner = (btnRefresh != null && btnRefresh.getScene() != null)
+                ? btnRefresh.getScene().getWindow() : null;
+        File file = chooser.showSaveDialog(owner);
         if (file == null) return;
+
+        // Force .html extension — prevent overwriting a .csv by accident
+        if (!file.getName().toLowerCase().endsWith(".html")) {
+            file = new File(file.getParentFile(), file.getName() + ".html");
+        }
+
+        final File finalFile = file;
         showLoading(true, "Generating HTML report...");
+
         Thread t = new Thread(() -> {
             try {
                 File saved = pdfExporter.exportToHTML(
                         cachedSummary, cachedOrders, cachedResSales,
                         cachedProducts, cachedIngredients, cachedPackaging,
                         cachedPayments, cachedGrossProfit, cachedResStatus,
-                        cachedMonthlyTrend, currentStartDate, currentEndDate, file);
+                        cachedFoodResStatus,
+                        cachedMonthlyTrend, currentStartDate, currentEndDate, finalFile);
+
                 Platform.runLater(() -> {
                     showLoading(false, "");
-                    showSuccess("HTML report saved!\n\nOpen in browser and press Ctrl+P → Save as PDF\n\nFile: " + saved.getAbsolutePath());
+                    showSuccess("HTML report saved!\n\nOpen in browser → Ctrl+P → Save as PDF\n\nFile: "
+                            + saved.getAbsolutePath());
                     try { java.awt.Desktop.getDesktop().open(saved); } catch (Exception ignored) {}
                 });
             } catch (Exception ex) {
-                Platform.runLater(() -> { showLoading(false, ""); showError("HTML export failed: " + ex.getMessage()); });
+                Platform.runLater(() -> {
+                    showLoading(false, "");
+                    showError("HTML export failed: " + ex.getMessage());
+                    ex.printStackTrace();
+                });
             }
         }, "SalesReport-ExportHTML");
         t.setDaemon(true);

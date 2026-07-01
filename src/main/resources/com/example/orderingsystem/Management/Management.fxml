@@ -821,74 +821,133 @@
                                         </Tab>
 
                                         <!-- ── Profit Tab ── -->
+                                        <!-- ── Profit Tab ── -->
                                         <Tab text="💰  Profit">
-                                            <VBox spacing="16" style="-fx-padding: 24 28; -fx-background-color: #0f0f1a;">
-                                                <Label text="Gross Profit Analysis"
-                                                       style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
-                                                <Label text="Revenue (Orders + Food Reservations) minus ingredient and packaging costs"
-                                                       style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
-                                                <GridPane hgap="16" vgap="16">
-                                                    <VBox GridPane.columnIndex="0" GridPane.rowIndex="0"
-                                                          style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
-                                                                 -fx-border-color: #22c55e; -fx-border-width: 0 0 0 4;
-                                                                 -fx-border-radius: 0 12 12 0; -fx-padding: 18 20;">
-                                                        <Label text="REVENUE" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                        <Label fx:id="gpRevenue" text="₱0.00"
-                                                               style="-fx-font-size: 24px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 4 0 0 0;"/>
-                                                        <Label text="Orders + Food Reservations" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                            <ScrollPane fitToWidth="true"
+                                                        style="-fx-background-color: #0f0f1a; -fx-border-color: transparent;">
+                                                <VBox spacing="16" style="-fx-padding: 24 28; -fx-background-color: #0f0f1a;">
+                                                    <Label text="Gross Profit Analysis"
+                                                           style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #ffffff;"/>
+                                                    <Label text="Food revenue (Orders + Food Reservations) minus ingredient and packaging costs. Event reservation revenue shown separately."
+                                                           style="-fx-font-size: 11px; -fx-text-fill: #6b7280;"/>
+
+                                                    <!-- ── Row 1: Food Revenue, Ingredient Cost, Packaging Cost ── -->
+                                                    <GridPane hgap="14" vgap="14">
+                                                        <VBox GridPane.columnIndex="0" GridPane.rowIndex="0"
+                                                              style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                             -fx-border-color: #22c55e; -fx-border-width: 0 0 0 4;
+                             -fx-border-radius: 0 12 12 0; -fx-padding: 16 18;">
+                                                            <Label text="🛒🍽  FOOD REVENUE" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                            <Label fx:id="gpFoodRevenue" text="₱0.00"
+                                                                   style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 4 0 2 0;"/>
+                                                            <Label text="Regular Orders + Food Reservations" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                                            <Label text="(cost-bearing operations)" style="-fx-font-size: 9px; -fx-text-fill: #374151;"/>
+                                                        </VBox>
+                                                        <VBox GridPane.columnIndex="1" GridPane.rowIndex="0"
+                                                              style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                             -fx-border-color: #ef4444; -fx-border-width: 0 0 0 4;
+                             -fx-border-radius: 0 12 12 0; -fx-padding: 16 18;">
+                                                            <Label text="🧂  INGREDIENT COST" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                            <Label fx:id="gpIngCost" text="₱0.00"
+                                                                   style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 4 0 2 0;"/>
+                                                            <Label text="Total ingredient consumption cost" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                                            <Label text="(based on sold menu items)" style="-fx-font-size: 9px; -fx-text-fill: #374151;"/>
+                                                        </VBox>
+                                                        <VBox GridPane.columnIndex="2" GridPane.rowIndex="0"
+                                                              style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                             -fx-border-color: #f59e0b; -fx-border-width: 0 0 0 4;
+                             -fx-border-radius: 0 12 12 0; -fx-padding: 16 18;">
+                                                            <Label text="📦  PACKAGING COST" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                            <Label fx:id="gpPkgCost" text="₱0.00"
+                                                                   style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 4 0 2 0;"/>
+                                                            <Label text="Total packaging consumption cost" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                                            <Label text="(based on sold orders)" style="-fx-font-size: 9px; -fx-text-fill: #374151;"/>
+                                                        </VBox>
+                                                        <VBox GridPane.columnIndex="3" GridPane.rowIndex="0"
+                                                              style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                             -fx-padding: 16 18;">
+                                                            <Label text="=  FOOD GROSS PROFIT" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
+                                                            <Label fx:id="gpProfit" text="₱0.00"
+                                                                   style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 4 0 2 0;"/>
+                                                            <Label text="Food Revenue – Ingredient – Packaging" style="-fx-font-size: 9px; -fx-text-fill: #4b5563;"/>
+                                                            <Label text="(food operations only)" style="-fx-font-size: 9px; -fx-text-fill: #374151;"/>
+                                                        </VBox>
+                                                    </GridPane>
+
+                                                    <!-- ── Row 2: Event Reservation (separate income) ── -->
+                                                    <VBox style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                         -fx-border-color: #f97316; -fx-border-width: 1;
+                         -fx-border-radius: 12; -fx-padding: 16 20;">
+                                                        <HBox alignment="CENTER_LEFT" spacing="16">
+                                                            <VBox spacing="3" HBox.hgrow="ALWAYS">
+                                                                <Label text="📅  EVENT RESERVATION INCOME  (No ingredient / packaging cost)"
+                                                                       style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #f97316;"/>
+                                                                <Label text="Event reservations are venue/service fees — no food ingredients or packaging are tracked against them."
+                                                                       style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
+                                                            </VBox>
+                                                            <VBox alignment="CENTER_RIGHT" spacing="2">
+                                                                <Label fx:id="gpEventRevenue" text="₱0.00"
+                                                                       style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #f97316;"/>
+                                                                <Label text="Event Reservation Revenue" style="-fx-font-size: 9px; -fx-text-fill: #6b7280;"/>
+                                                            </VBox>
+                                                        </HBox>
                                                     </VBox>
-                                                    <VBox GridPane.columnIndex="1" GridPane.rowIndex="0"
-                                                          style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
-                                                                 -fx-border-color: #ef4444; -fx-border-width: 0 0 0 4;
-                                                                 -fx-border-radius: 0 12 12 0; -fx-padding: 18 20;">
-                                                        <Label text="INGREDIENT COST" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                        <Label fx:id="gpIngCost" text="₱0.00"
-                                                               style="-fx-font-size: 24px; -fx-font-weight: 900; -fx-text-fill: #ef4444; -fx-padding: 4 0 0 0;"/>
-                                                        <Label text="Total ingredient consumption cost" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+
+                                                    <!-- ── Row 3: Total Income (food profit + event revenue) ── -->
+                                                    <VBox style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
+                         -fx-border-color: #4a6cf7; -fx-border-width: 2;
+                         -fx-border-radius: 12; -fx-padding: 16 20;">
+                                                        <HBox alignment="CENTER_LEFT" spacing="16">
+                                                            <VBox spacing="3" HBox.hgrow="ALWAYS">
+                                                                <Label text="💰  TOTAL NET INCOME  =  Food Gross Profit  +  Event Reservation Income"
+                                                                       style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;"/>
+                                                                <Label text="Combined bottom-line: food operations profit after all costs, plus full event reservation revenue."
+                                                                       style="-fx-font-size: 10px; -fx-text-fill: #6b7280;"/>
+                                                            </VBox>
+                                                            <VBox alignment="CENTER_RIGHT" spacing="2">
+                                                                <Label fx:id="gpTotalIncome" text="₱0.00"
+                                                                       style="-fx-font-size: 26px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7;"/>
+                                                                <Label text="Total Net Income" style="-fx-font-size: 9px; -fx-text-fill: #6b7280;"/>
+                                                            </VBox>
+                                                        </HBox>
                                                     </VBox>
-                                                    <VBox GridPane.columnIndex="2" GridPane.rowIndex="0"
-                                                          style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
-                                                                 -fx-border-color: #f59e0b; -fx-border-width: 0 0 0 4;
-                                                                 -fx-border-radius: 0 12 12 0; -fx-padding: 18 20;">
-                                                        <Label text="PACKAGING COST" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                        <Label fx:id="gpPkgCost" text="₱0.00"
-                                                               style="-fx-font-size: 24px; -fx-font-weight: 900; -fx-text-fill: #f59e0b; -fx-padding: 4 0 0 0;"/>
-                                                        <Label text="Total packaging consumption cost" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+
+                                                    <!-- ── Gross Margin Bar ── -->
+                                                    <VBox spacing="8"
+                                                          style="-fx-background-color: #1a1a2e; -fx-background-radius: 12; -fx-padding: 16 20;">
+                                                        <HBox alignment="CENTER_LEFT" spacing="16">
+                                                            <VBox spacing="2" HBox.hgrow="ALWAYS">
+                                                                <Label text="Food Operations Gross Margin %"
+                                                                       style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;"/>
+                                                                <Label text="Margin = Food Gross Profit ÷ Food Revenue  (event revenue excluded from margin calc)"
+                                                                       style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
+                                                            </VBox>
+                                                            <Label fx:id="gpMargin" text="0.0%"
+                                                                   style="-fx-font-size: 26px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7;"/>
+                                                        </HBox>
+                                                        <ProgressBar fx:id="gpMarginBar" progress="0"
+                                                                     maxWidth="Infinity" prefHeight="14"
+                                                                     style="-fx-background-radius: 7; -fx-accent: #22c55e;"/>
+                                                        <HBox spacing="20">
+                                                            <Label text="🔴  Below 30% — Low margin" style="-fx-font-size: 10px; -fx-text-fill: #ef4444;"/>
+                                                            <Label text="🟡  30–50% — Good margin"   style="-fx-font-size: 10px; -fx-text-fill: #f59e0b;"/>
+                                                            <Label text="🟢  Above 50% — Healthy margin" style="-fx-font-size: 10px; -fx-text-fill: #22c55e;"/>
+                                                        </HBox>
                                                     </VBox>
-                                                    <VBox GridPane.columnIndex="3" GridPane.rowIndex="0"
-                                                          style="-fx-background-color: #1a1a2e; -fx-background-radius: 12; -fx-padding: 18 20;">
-                                                        <Label text="= GROSS PROFIT" style="-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-weight: bold;"/>
-                                                        <Label fx:id="gpProfit" text="₱0.00"
-                                                               style="-fx-font-size: 24px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 4 0 0 0;"/>
-                                                        <Label text="Revenue – Ingredient – Packaging" style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
-                                                    </VBox>
-                                                </GridPane>
-                                                <VBox spacing="8"
-                                                      style="-fx-background-color: #1a1a2e; -fx-background-radius: 12; -fx-padding: 20 24;">
-                                                    <HBox alignment="CENTER_LEFT" spacing="16">
-                                                        <Label text="Gross Margin %"
-                                                               style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;"/>
-                                                        <Region HBox.hgrow="ALWAYS"/>
-                                                        <Label fx:id="gpMargin" text="0.0%"
-                                                               style="-fx-font-size: 22px; -fx-font-weight: 900; -fx-text-fill: #4a6cf7;"/>
-                                                    </HBox>
-                                                    <ProgressBar fx:id="gpMarginBar" progress="0"
-                                                                 maxWidth="Infinity" prefHeight="12"
-                                                                 style="-fx-background-radius: 6; -fx-accent: #22c55e;"/>
-                                                    <Label text="Healthy: above 50%  |  Good: 30-50%  |  Low: below 30%"
-                                                           style="-fx-font-size: 10px; -fx-text-fill: #4b5563;"/>
                                                 </VBox>
-                                            </VBox>
+                                            </ScrollPane>
                                         </Tab>
 
+                                        <!-- ── Charts Tab ── -->
                                         <!-- ── Charts Tab ── -->
                                         <Tab text="📉  Charts">
                                             <ScrollPane fitToWidth="true"
                                                         style="-fx-background-color: #0f0f1a; -fx-border-color: transparent;">
                                                 <VBox spacing="16" style="-fx-padding: 20 24; -fx-background-color: #0f0f1a;">
 
+                                                    <!-- Monthly Revenue Trend Line Chart -->
                                                     <VBox style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
-                                                                 -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
+                         -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
                                                         <HBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 0 0 4 0;">
                                                             <Label text="Monthly Revenue Trend (Last 12 Months)"
                                                                    style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;"/>
@@ -910,12 +969,11 @@
                                                         </LineChart>
                                                     </VBox>
 
+                                                    <!-- Best Sellers Bar Chart -->
                                                     <VBox style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
-                                                                 -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
+                         -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
                                                         <Label text="Best Sellers — Quantity Sold (Top 10)"
-                                                               style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 8 0;"/>
-                                                        <Label text="Each bar is individually colored for easy identification"
-                                                               style="-fx-font-size: 10px; -fx-text-fill: #4b5563; -fx-padding: 0 0 4 0;"/>
+                                                               style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 4 0;"/>
                                                         <BarChart fx:id="bestSellerBarChart" prefHeight="280"
                                                                   legendVisible="false"
                                                                   animated="false"
@@ -925,45 +983,35 @@
                                                         </BarChart>
                                                     </VBox>
 
+                                                    <!-- ══ Custom Pie Charts Row ══
+                                                         Using Pane instead of PieChart — PieChart accumulates stale
+                                                         CSS Text label nodes on every setData() refresh, causing the
+                                                         "messy overlapping text" bug. Pane is wiped and redrawn
+                                                         cleanly by drawCustomPieChart() on every data update.       -->
                                                     <HBox spacing="16">
                                                         <VBox HBox.hgrow="ALWAYS"
                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
-                                                                     -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
-                                                            <Label text="Payment Method Distribution"
-                                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 4 0;"/>
-                                                            <Label text="Teal=Cash  Blue=GCash  Purple=Card"
+                             -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 12 16;">
+                                                            <Label text="Teal=Cash  Blue=GCash  Purple=Card  Amber=Other"
                                                                    style="-fx-font-size: 9px; -fx-text-fill: #4b5563; -fx-padding: 0 0 4 0;"/>
-                                                            <PieChart fx:id="paymentPieChart" prefHeight="240"
-                                                                      legendVisible="false"
-                                                                      animated="false"
-                                                                      style="-fx-background-color: transparent;"
-                                                                      labelsVisible="true"/>
+                                                            <Pane fx:id="paymentPiePane" prefHeight="240" prefWidth="340"
+                                                                  style="-fx-background-color: transparent;"/>
                                                         </VBox>
                                                         <VBox HBox.hgrow="ALWAYS"
                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
-                                                                     -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
-                                                            <Label text="Revenue Source"
-                                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 4 0;"/>
+                             -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 12 16;">
                                                             <Label text="Blue=Orders  Green=Food Res.  Orange=Event Res."
                                                                    style="-fx-font-size: 9px; -fx-text-fill: #4b5563; -fx-padding: 0 0 4 0;"/>
-                                                            <PieChart fx:id="revenueSourcePieChart" prefHeight="240"
-                                                                      legendVisible="false"
-                                                                      animated="false"
-                                                                      style="-fx-background-color: transparent;"
-                                                                      labelsVisible="true"/>
+                                                            <Pane fx:id="revenueSourcePiePane" prefHeight="240" prefWidth="340"
+                                                                  style="-fx-background-color: transparent;"/>
                                                         </VBox>
                                                         <VBox HBox.hgrow="ALWAYS"
                                                               style="-fx-background-color: #1a1a2e; -fx-background-radius: 12;
-                                                                     -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 16 20;">
-                                                            <Label text="Event Reservation Status"
-                                                                   style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af; -fx-padding: 0 0 4 0;"/>
+                             -fx-border-color: #2d2d4e; -fx-border-radius: 12; -fx-padding: 12 16;">
                                                             <Label text="Green=Completed  Amber=Pending  Blue=Confirmed  Red=Cancelled"
                                                                    style="-fx-font-size: 9px; -fx-text-fill: #4b5563; -fx-padding: 0 0 4 0;"/>
-                                                            <PieChart fx:id="resStatusPieChart" prefHeight="240"
-                                                                      legendVisible="false"
-                                                                      animated="false"
-                                                                      style="-fx-background-color: transparent;"
-                                                                      labelsVisible="true"/>
+                                                            <Pane fx:id="resStatusPiePane" prefHeight="240" prefWidth="340"
+                                                                  style="-fx-background-color: transparent;"/>
                                                         </VBox>
                                                     </HBox>
 

@@ -27,11 +27,6 @@ public class SalesReportDAO {
         }
     }
 
-    /**
-     * Ensures reservation_packaging exists (mirrors ReservationDAO's static init,
-     * needed here too since SalesReportDAO can run before any reservation is
-     * ever created in a fresh DB).
-     */
     private void ensureReservationPackagingTable() {
         String sql = "CREATE TABLE IF NOT EXISTS reservation_packaging (" +
                 "id BIGSERIAL PRIMARY KEY, " +
@@ -53,7 +48,6 @@ public class SalesReportDAO {
         SalesReportModel.DashboardSummary s = new SalesReportModel.DashboardSummary();
         LocalDate today = LocalDate.now();
 
-        // ── 1A. Sales Today ──
         double ordersSalesToday = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
@@ -85,7 +79,6 @@ public class SalesReportDAO {
         }
         s.setTotalSalesToday(ordersSalesToday + foodResToday + eventResToday);
 
-        // ── 1B. Sales This Week ──
         LocalDate weekStart = today.with(java.time.DayOfWeek.MONDAY);
         double ordersWeek = 0, foodResWeek = 0, eventResWeek = 0;
         try (Connection c = DatabaseConnection.getConnection();
@@ -116,7 +109,6 @@ public class SalesReportDAO {
         }
         s.setTotalSalesWeek(ordersWeek + foodResWeek + eventResWeek);
 
-        // ── 1C. Sales This Month ──
         LocalDate monthStart = today.withDayOfMonth(1);
         double ordersMonth = 0, foodResMonth = 0, eventResMonth = 0;
         try (Connection c = DatabaseConnection.getConnection();
@@ -147,7 +139,6 @@ public class SalesReportDAO {
         }
         s.setTotalSalesMonth(ordersMonth + foodResMonth + eventResMonth);
 
-        // ── 1D. Period regular order stats ──
         int periodOrdersCompleted = 0;
         String orderStatsSql =
                 "SELECT " +
@@ -174,7 +165,6 @@ public class SalesReportDAO {
             }
         }
 
-        // ── 1E. Period food reservation stats ──
         int periodFoodResCompleted = 0;
         String foodResStatsSql =
                 "SELECT " +
@@ -198,7 +188,6 @@ public class SalesReportDAO {
             }
         }
 
-        // ── 1F. Period event reservation stats ──
         String eventResStatsSql =
                 "SELECT " +
                         "  COUNT(*) AS total_res, " +
@@ -222,7 +211,6 @@ public class SalesReportDAO {
             }
         }
 
-        // ── 1G. All-time counts for Business Overview KPIs ──
         int allTimePending = 0, allTimeCompleted = 0, allTimeCancelled = 0;
 
         try (Connection c = DatabaseConnection.getConnection();
@@ -274,7 +262,6 @@ public class SalesReportDAO {
         s.setAllTimeCompletedTotal(allTimeCompleted);
         s.setAllTimeCancelledTotal(allTimeCancelled);
 
-        // ── 1H. Combine period counts ──
         s.setPendingOrders(s.getPendingOrders() + s.getPendingFoodReservations());
         s.setCompletedOrders(periodOrdersCompleted + periodFoodResCompleted);
         s.setCancelledOrders(s.getCancelledOrders() + s.getCancelledFoodReservations());
@@ -433,15 +420,28 @@ public class SalesReportDAO {
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         String sql =
-                "SELECT COALESCE(NULLIF(TRIM(payment_method),''),'Cash') AS payment_method, " +
-                        "  COALESCE(SUM(total_amount),0) AS revenue, COUNT(*) AS txn_count " +
-                        "FROM orders WHERE status='Completed' AND DATE(order_date) BETWEEN ? AND ? " +
-                        "GROUP BY COALESCE(NULLIF(TRIM(payment_method),''),'Cash') ORDER BY revenue DESC";
+                "SELECT payment_method, COALESCE(SUM(revenue),0) AS revenue, " +
+                        "  SUM(txn_count) AS txn_count " +
+                        "FROM (" +
+                        "  SELECT COALESCE(NULLIF(TRIM(payment_method),''),'Cash') AS payment_method, " +
+                        "    total_amount AS revenue, 1 AS txn_count " +
+                        "  FROM orders " +
+                        "  WHERE status='Completed' AND DATE(order_date) BETWEEN ? AND ? " +
+                        "  UNION ALL " +
+                        "  SELECT COALESCE(NULLIF(TRIM(payment_method),''),'Cash') AS payment_method, " +
+                        "    price AS revenue, 1 AS txn_count " +
+                        "  FROM reservation " +
+                        "  WHERE UPPER(type_of_reservation)='FOOD' " +
+                        "  AND status_of_order='Completed' " +
+                        "  AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        ") combined " +
+                        "GROUP BY payment_method ORDER BY revenue DESC";
 
         List<SalesReportModel.PaymentMethodRow> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
+            ps.setDate(3, Date.valueOf(startDate)); ps.setDate(4, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 list.add(new SalesReportModel.PaymentMethodRow(
@@ -498,22 +498,6 @@ public class SalesReportDAO {
         return list;
     }
 
-    // ════════════════════════════════════════════════════════════════════════
-    // ★ FIXED: Packaging cost now mirrors getIngredientCostReport() exactly.
-    //
-    // Before: this only queried order_packaging (regular POS orders), which
-    // means it completely ignored packaging used in completed food
-    // reservations (stored separately in reservation_packaging). The
-    // "Packaging Cost" tab and Gross Profit were both silently understating
-    // packaging spend for any business that took food reservations.
-    //
-    // Now it UNIONs:
-    //   1. order_packaging   → packaging selected on regular POS orders
-    //   2. reservation_packaging → packaging selected on food reservations,
-    //      filtered to only rows where status_of_order='Completed' (so it
-    //      lines up with when stock is actually deducted — see
-    //      HomeController.deductPackagingForFoodReservation()).
-    // ════════════════════════════════════════════════════════════════════════
     public List<SalesReportModel.PackagingCostRow> getPackagingCostReport(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
@@ -563,12 +547,19 @@ public class SalesReportDAO {
         return list;
     }
 
+    // ════════════════════════════════════════════════════════════════════════
+    // UPDATED getGrossProfit — separates food revenue from event reservation
+    // revenue. Only food revenue (orders + food reservations) is subject to
+    // ingredient and packaging costs. Event reservation revenue is tracked
+    // separately and added as "total income" at the end.
+    // ════════════════════════════════════════════════════════════════════════
     public SalesReportModel.GrossProfit getGrossProfit(
             LocalDate startDate, LocalDate endDate) throws SQLException {
 
         SalesReportModel.GrossProfit gp = new SalesReportModel.GrossProfit();
 
-        double orderRev = 0, foodResRev = 0, eventResRev = 0;
+        // ── Food-bearing revenue (Orders + Food Reservations) ─────────────
+        double orderRev = 0, foodResRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(total_amount),0) FROM orders " +
@@ -586,6 +577,10 @@ public class SalesReportDAO {
             ResultSet rs = ps.executeQuery();
             if (rs.next()) foodResRev = rs.getDouble(1);
         }
+        gp.setFoodRevenue(orderRev + foodResRev);
+
+        // ── Event Reservation revenue (no ingredient/packaging cost) ───────
+        double eventResRev = 0;
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
@@ -595,11 +590,13 @@ public class SalesReportDAO {
             ResultSet rs = ps.executeQuery();
             if (rs.next()) eventResRev = rs.getDouble(1);
         }
-        gp.setRevenue(orderRev + foodResRev + eventResRev);
+        gp.setEventReservationRevenue(eventResRev);
+        gp.setTotalIncomeWithEvents(gp.getFoodRevenue() + eventResRev);
 
         ensureReservationFoodItemsTable();
         ensureReservationPackagingTable();
 
+        // ── Ingredient cost (food-bearing only) ───────────────────────────
         String ingCostSql =
                 "SELECT COALESCE(SUM(cost),0) FROM (" +
                         "  SELECT SUM((i.price / NULLIF(i.price_quantity,0)) * mi.quantity_required * od.quantity) AS cost " +
@@ -625,11 +622,7 @@ public class SalesReportDAO {
             if (rs.next()) gp.setIngredientCost(rs.getDouble(1));
         }
 
-        // ════════════════════════════════════════════════════════════════════
-        // ★ FIXED: packaging cost in gross profit now also includes food
-        // reservation packaging (reservation_packaging), not just
-        // order_packaging. Same UNION pattern as ingredient cost above.
-        // ════════════════════════════════════════════════════════════════════
+        // ── Packaging cost (food-bearing only) ────────────────────────────
         String pkgCostSql =
                 "SELECT COALESCE(SUM(cost),0) FROM (" +
                         "  SELECT SUM(op.quantity * (p.price / NULLIF(p.price_quantity, 0))) AS cost " +
@@ -653,10 +646,11 @@ public class SalesReportDAO {
             if (rs.next()) gp.setPackagingCost(rs.getDouble(1));
         }
 
-        double profit = gp.getRevenue() - gp.getIngredientCost() - gp.getPackagingCost();
+        // ── Gross profit = food revenue - costs (event revenue excluded) ──
+        double profit = gp.getFoodRevenue() - gp.getIngredientCost() - gp.getPackagingCost();
         gp.setGrossProfit(profit);
         gp.setGrossMarginPercent(
-                gp.getRevenue() > 0 ? (profit / gp.getRevenue()) * 100.0 : 0.0);
+                gp.getFoodRevenue() > 0 ? (profit / gp.getFoodRevenue()) * 100.0 : 0.0);
         return gp;
     }
 
@@ -788,10 +782,6 @@ public class SalesReportDAO {
         }
     }
 
-    /**
-     * ★ FIXED: now includes both order_packaging and reservation_packaging,
-     * matching getPackagingCostReport() / getGrossProfit() above.
-     */
     public double getTotalPackagingCost(LocalDate startDate, LocalDate endDate) throws SQLException {
         ensureReservationPackagingTable();
         String sql =

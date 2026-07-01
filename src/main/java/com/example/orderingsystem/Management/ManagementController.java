@@ -29,13 +29,22 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.LineChart;
-import javafx.scene.chart.PieChart;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.Paint;
+import javafx.scene.shape.Arc;
+import javafx.scene.shape.ArcType;
+import javafx.scene.shape.Circle;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -209,7 +218,7 @@ public class ManagementController {
     @FXML private Label lblPkgTotalCost;
 
     // ── Gross Profit ──────────────────────────────────────────────────────
-    @FXML private Label gpRevenue, gpIngCost, gpPkgCost, gpProfit, gpMargin;
+    @FXML private Label gpFoodRevenue, gpEventRevenue, gpIngCost, gpPkgCost, gpProfit, gpMargin, gpTotalIncome;
     @FXML private ProgressBar gpMarginBar;
 
     // ── Reservation Status Tables ─────────────────────────────────────────
@@ -221,12 +230,15 @@ public class ManagementController {
     @FXML private TableColumn<SalesReportModel.ReservationStatusRow, String>  colFoodResStatus;
     @FXML private TableColumn<SalesReportModel.ReservationStatusRow, Integer> colFoodResStatusCount;
 
-    // ── Charts ────────────────────────────────────────────────────────────
-    @FXML private LineChart<String, Number>   revenueLineChart;
-    @FXML private PieChart                    paymentPieChart;
-    @FXML private BarChart<String, Number>    bestSellerBarChart;
-    @FXML private PieChart                    resStatusPieChart;
-    @FXML private PieChart                    revenueSourcePieChart;
+    // ── Charts — replaced PieChart with custom Pane containers ───────────
+    @FXML private LineChart<String, Number> revenueLineChart;
+    @FXML private BarChart<String, Number>  bestSellerBarChart;
+
+    // These Panes replace the broken PieChart FXML nodes — declared as @FXML
+    // to bind to fx:id in the FXML. Each holds a custom-drawn pie + legend.
+    @FXML private Pane paymentPiePane;
+    @FXML private Pane revenueSourcePiePane;
+    @FXML private Pane resStatusPiePane;
 
     // ── Loading Overlay ───────────────────────────────────────────────────
     @FXML private StackPane loadingOverlay;
@@ -265,6 +277,7 @@ public class ManagementController {
     private final ObservableList<SalesReportModel.ReservationStatusRow> resStatusList     = FXCollections.observableArrayList();
     private final ObservableList<SalesReportModel.ReservationStatusRow> foodResStatusList = FXCollections.observableArrayList();
 
+    // ── Color palettes ────────────────────────────────────────────────────
     private static final String[] BAR_COLORS = {
             "#3b82f6", "#22c55e", "#f97316", "#a855f7", "#ef4444",
             "#14b8a6", "#f59e0b", "#ec4899", "#06b6d4", "#84cc16",
@@ -272,12 +285,17 @@ public class ManagementController {
             "#d946ef", "#65a30d", "#f43f5e", "#7c3aed", "#0891b2"
     };
 
-    private static final String[] PAYMENT_COLORS = {
-            "#14b8a6", "#3b82f6", "#a855f7", "#f59e0b", "#ef4444", "#22c55e", "#f97316"
+    // Pie palettes — index-stable so colors never shift between refreshes
+    private static final Color[] PAYMENT_COLORS = {
+            Color.web("#14b8a6"), Color.web("#3b82f6"), Color.web("#a855f7"),
+            Color.web("#f59e0b"), Color.web("#ef4444"), Color.web("#22c55e"),
+            Color.web("#f97316")
     };
-
-    private static final String[] REVENUE_SOURCE_COLORS = {
-            "#3b82f6", "#22c55e", "#f97316"
+    private static final Color[] REVENUE_SOURCE_COLORS = {
+            Color.web("#3b82f6"), Color.web("#22c55e"), Color.web("#f97316")
+    };
+    private static final Color[] STATUS_COLORS_MAP_ORDER = {
+            // Completed, Pending, Confirmed, Cancelled, fallback
     };
 
     private static final DateTimeFormatter FORMATTER   = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -715,7 +733,6 @@ public class ManagementController {
             }
         });
 
-        // ── Actions Column — with View Items for Food reservations ────────
         rhActionsCol.setCellFactory(col -> new TableCell<>() {
             private final Button viewBtn     = new Button("🍽 Items");
             private final Button completeBtn = new Button("Complete");
@@ -795,19 +812,11 @@ public class ManagementController {
     // VIEW RESERVATION FOOD ITEMS DIALOG
     // ══════════════════════════════════════════════════════════════════════
 
-    /**
-     * Simple data holder for a food item row in the reservation items dialog.
-     */
-    /**
-     * Queries reservation_food_items for the given reservation and shows
-     * a styled dialog listing each food item with quantity, price, and subtotal.
-     */
     private void showReservationItems(int reservationId,
                                       String clientName,
                                       String packageDisplay,
                                       double reservationTotal) {
 
-        // ── Fetch items from DB ───────────────────────────────────────────
         List<ResFoodItemRow> items = new ArrayList<>();
 
         String sql = "SELECT food_name, quantity, price, (quantity * price) AS subtotal " +
@@ -836,7 +845,6 @@ public class ManagementController {
             return;
         }
 
-        // ── Build dialog stage ────────────────────────────────────────────
         Stage stage = new Stage();
         stage.initModality(Modality.APPLICATION_MODAL);
         stage.setTitle("Food Items — " + clientName + "  (#" + reservationId + ")");
@@ -844,10 +852,8 @@ public class ManagementController {
         stage.setMinWidth(560);
         stage.setMinHeight(400);
 
-        // ── Header ────────────────────────────────────────────────────────
         Label titleLbl = new Label("🍽  Food Reservation Items");
-        titleLbl.setStyle(
-                "-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
+        titleLbl.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
 
         Label clientLbl = new Label("Client:  " + clientName);
         clientLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
@@ -864,7 +870,6 @@ public class ManagementController {
                 "-fx-background-color: #1a1a2e; -fx-padding: 16 20; " +
                         "-fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;");
 
-        // ── TableView ─────────────────────────────────────────────────────
         ObservableList<ResFoodItemRow> rows = FXCollections.observableArrayList(items);
 
         TableView<ResFoodItemRow> table = new TableView<>(rows);
@@ -877,7 +882,6 @@ public class ManagementController {
         placeholder.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 13px;");
         table.setPlaceholder(placeholder);
 
-        // Item Name column
         TableColumn<ResFoodItemRow, String> nameCol = new TableColumn<>("Item");
         nameCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().name));
         nameCol.setPrefWidth(220);
@@ -890,7 +894,6 @@ public class ManagementController {
             }
         });
 
-        // Quantity column
         TableColumn<ResFoodItemRow, Integer> qtyCol = new TableColumn<>("Qty");
         qtyCol.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().quantity).asObject());
         qtyCol.setPrefWidth(60);
@@ -904,7 +907,6 @@ public class ManagementController {
             }
         });
 
-        // Unit Price column
         TableColumn<ResFoodItemRow, Double> priceCol = new TableColumn<>("Unit Price");
         priceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().price).asObject());
         priceCol.setPrefWidth(110);
@@ -917,7 +919,6 @@ public class ManagementController {
             }
         });
 
-        // Subtotal column
         TableColumn<ResFoodItemRow, Double> subtotalCol = new TableColumn<>("Subtotal");
         subtotalCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().subtotal).asObject());
         subtotalCol.setPrefWidth(120);
@@ -933,7 +934,6 @@ public class ManagementController {
         table.getColumns().addAll(nameCol, qtyCol, priceCol, subtotalCol);
         VBox.setVgrow(table, Priority.ALWAYS);
 
-        // ── Summary footer ────────────────────────────────────────────────
         double computedTotal = items.stream().mapToDouble(r -> r.subtotal).sum();
         int    totalQty      = items.stream().mapToInt(r -> r.quantity).sum();
 
@@ -945,13 +945,11 @@ public class ManagementController {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Label computedTotalLbl = new Label("Items Total:  " + String.format("₱%,.2f", computedTotal));
-        computedTotalLbl.setStyle(
-                "-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #22c55e;");
+        computedTotalLbl.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #22c55e;");
 
         HBox summaryRow = new HBox(itemCountLbl, spacer, computedTotalLbl);
         summaryRow.setAlignment(Pos.CENTER_LEFT);
 
-        // Show reservation total from the main table if it differs (e.g. partial orders)
         VBox summaryBox = new VBox(6, summaryRow);
         if (reservationTotal > 0 && Math.abs(reservationTotal - computedTotal) > 0.01) {
             Label resTotalLbl = new Label(
@@ -964,7 +962,6 @@ public class ManagementController {
                 "-fx-background-color: #1a1a2e; -fx-padding: 14 18; " +
                         "-fx-border-color: #2d2d4e; -fx-border-width: 1 0 0 0;");
 
-        // ── Close button ──────────────────────────────────────────────────
         Button closeBtn = new Button("Close");
         closeBtn.setPrefWidth(120);
         closeBtn.setPrefHeight(38);
@@ -978,7 +975,6 @@ public class ManagementController {
         btnRow.setAlignment(Pos.CENTER_RIGHT);
         btnRow.setStyle("-fx-padding: 12 18;");
 
-        // ── Layout ────────────────────────────────────────────────────────
         VBox tableWrap = new VBox(table);
         tableWrap.setStyle("-fx-padding: 16 18 0 18; -fx-background-color: #0f0f1a;");
         VBox.setVgrow(tableWrap, Priority.ALWAYS);
@@ -1027,7 +1023,6 @@ public class ManagementController {
         }
     }
 
-    /** Re-applies whatever filter is currently active and refreshes the table. */
     private void reloadResHistWithCurrentFilters() {
         String name         = rhSearchName  != null ? rhSearchName.getText().trim() : null;
         String date         = (rhDatePicker  != null && rhDatePicker.getValue()  != null) ? rhDatePicker.getValue().toString()  : null;
@@ -1539,19 +1534,41 @@ public class ManagementController {
         setLabel(lblPkgTotalCost, "Total Packaging Cost: " + fmtCurrency(total));
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // ★ UPDATED applyGrossProfit — shows food revenue and event revenue
+    //   separately; gross profit is calculated only from food-bearing revenue
+    //   so the margin reflects the true profitability of food operations.
+    //   Event reservation revenue is shown as a separate "bonus" income line.
+    // ══════════════════════════════════════════════════════════════════════
     private void applyGrossProfit(SalesReportModel.GrossProfit gp) {
         if (gp == null) return;
-        setLabel(gpRevenue, fmtCurrency(gp.getRevenue()));
+
+        // Food-bearing revenue (Orders + Food Reservations)
+        setLabel(gpFoodRevenue, fmtCurrency(gp.getFoodRevenue()));
+
+        // Event Reservation revenue (separate — no ingredient/packaging cost)
+        setLabel(gpEventRevenue, fmtCurrency(gp.getEventReservationRevenue()));
+
+        // Total combined income
+        setLabel(gpTotalIncome, fmtCurrency(gp.getTotalIncomeWithEvents()));
+
+        // Costs
         setLabel(gpIngCost, fmtCurrency(gp.getIngredientCost()));
         setLabel(gpPkgCost, fmtCurrency(gp.getPackagingCost()));
-        setLabel(gpProfit,  fmtCurrency(gp.getGrossProfit()));
-        setLabel(gpMargin,  String.format("%.1f%%", gp.getGrossMarginPercent()));
+
+        // Gross profit (food revenue - costs only; event revenue excluded)
+        setLabel(gpProfit, fmtCurrency(gp.getGrossProfit()));
+
+        // Margin %
+        setLabel(gpMargin, String.format("%.1f%%", gp.getGrossMarginPercent()));
+
         if (gpMarginBar != null) {
             double progress = Math.min(1.0, Math.max(0.0, gp.getGrossMarginPercent() / 100.0));
             gpMarginBar.setProgress(progress);
             String color = progress >= 0.5 ? "#22c55e" : progress >= 0.3 ? "#f59e0b" : "#ef4444";
             gpMarginBar.setStyle("-fx-accent: " + color + ";");
         }
+
         if (gpProfit != null) {
             gpProfit.setStyle(gp.getGrossProfit() >= 0
                     ? "-fx-text-fill: #22c55e; -fx-font-weight: bold; -fx-font-size: 24px;"
@@ -1570,11 +1587,183 @@ public class ManagementController {
 
     private void updateCharts(SalesReportService.AllReportData data) {
         updateRevenueLineChart(data.monthlyTrend);
-        updatePaymentPieChart(data.paymentMethods);
         updateBestSellerBarChart(data.productPerformance);
-        updateResStatusPieChart(data.reservationStatus);
-        updateRevenueSourcePieChart(data.summary);
+        // Custom pie charts — completely redrawn each time, no stale CSS nodes
+        drawCustomPieChart(paymentPiePane,       buildPaymentSlices(data.paymentMethods),    "Payment Method Distribution");
+        drawCustomPieChart(revenueSourcePiePane, buildRevenueSourceSlices(data.summary),      "Revenue Source");
+        drawCustomPieChart(resStatusPiePane,     buildResStatusSlices(data.reservationStatus),"Event Reservation Status");
     }
+
+    // ── Pie data holder ───────────────────────────────────────────────────
+
+    private static class PieSlice {
+        final String label;
+        final double value;
+        final Color  color;
+        PieSlice(String label, double value, Color color) {
+            this.label = label; this.value = value; this.color = color;
+        }
+    }
+
+    // ── Slice builders ────────────────────────────────────────────────────
+
+    private List<PieSlice> buildPaymentSlices(List<SalesReportModel.PaymentMethodRow> rows) {
+        List<PieSlice> slices = new ArrayList<>();
+        if (rows == null) return slices;
+        double total = rows.stream().mapToDouble(SalesReportModel.PaymentMethodRow::getRevenue).sum();
+        for (int i = 0; i < rows.size(); i++) {
+            SalesReportModel.PaymentMethodRow r = rows.get(i);
+            if (r.getRevenue() <= 0) continue;
+            double pct = total > 0 ? (r.getRevenue() / total) * 100.0 : 0;
+            slices.add(new PieSlice(
+                    r.getPaymentMethod() + " (" + String.format("%.0f%%", pct) + ")",
+                    r.getRevenue(),
+                    PAYMENT_COLORS[i % PAYMENT_COLORS.length]));
+        }
+        return slices;
+    }
+
+    private List<PieSlice> buildRevenueSourceSlices(SalesReportModel.DashboardSummary s) {
+        List<PieSlice> slices = new ArrayList<>();
+        if (s == null) return slices;
+        double total = s.getOrderRevenue() + s.getFoodReservationRevenue() + s.getReservationRevenue();
+        String[] labels = {"Regular Orders", "Food Reservations", "Event Reservations"};
+        double[] values = {s.getOrderRevenue(), s.getFoodReservationRevenue(), s.getReservationRevenue()};
+        for (int i = 0; i < 3; i++) {
+            if (values[i] <= 0) continue;
+            double pct = total > 0 ? (values[i] / total) * 100.0 : 0;
+            slices.add(new PieSlice(
+                    labels[i] + " (" + String.format("%.0f%%", pct) + ")",
+                    values[i],
+                    REVENUE_SOURCE_COLORS[i % REVENUE_SOURCE_COLORS.length]));
+        }
+        return slices;
+    }
+
+    private List<PieSlice> buildResStatusSlices(List<SalesReportModel.ReservationStatusRow> rows) {
+        List<PieSlice> slices = new ArrayList<>();
+        if (rows == null) return slices;
+        int total = rows.stream().mapToInt(SalesReportModel.ReservationStatusRow::getCount).sum();
+        for (SalesReportModel.ReservationStatusRow r : rows) {
+            if (r.getCount() <= 0) continue;
+            double pct = total > 0 ? (r.getCount() * 100.0) / total : 0;
+            slices.add(new PieSlice(
+                    r.getStatus() + " (" + String.format("%.0f%%", pct) + ")",
+                    r.getCount(),
+                    Color.web(getStatusColor(r.getStatus()))));
+        }
+        return slices;
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // ★ CORE FIX — drawCustomPieChart
+    //
+    // Replaces JavaFX PieChart entirely. JavaFX PieChart accumulates stale
+    // CSS label Text nodes in the scene graph on every setData() call; those
+    // ghost nodes overlap and produce the "messy text" on refresh.
+    //
+    // This method clears the Pane and redraws everything from scratch using
+    // Arc shapes and Label nodes each time — zero CSS accumulation, zero
+    // stale nodes, perfectly clean on every refresh cycle.
+    //
+    // Layout: donut ring on the left half, stacked legend on the right half.
+    // ══════════════════════════════════════════════════════════════════════
+    private void drawCustomPieChart(Pane pane, List<PieSlice> slices, String title) {
+        if (pane == null) return;
+
+        // ── Wipe everything — this is the critical fix ─────────────────────
+        pane.getChildren().clear();
+
+        double paneW = pane.getPrefWidth()  > 0 ? pane.getPrefWidth()  : 340;
+        double paneH = pane.getPrefHeight() > 0 ? pane.getPrefHeight() : 260;
+
+        // ── Title ──────────────────────────────────────────────────────────
+        Label titleLbl = new Label(title);
+        titleLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        titleLbl.setLayoutX(8);
+        titleLbl.setLayoutY(6);
+        pane.getChildren().add(titleLbl);
+
+        if (slices.isEmpty()) {
+            Label emptyLbl = new Label("No data for selected period");
+            emptyLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #4b5563;");
+            emptyLbl.setLayoutX(paneW / 2 - 80);
+            emptyLbl.setLayoutY(paneH / 2 - 8);
+            pane.getChildren().add(emptyLbl);
+            return;
+        }
+
+        // ── Donut geometry ─────────────────────────────────────────────────
+        double chartAreaH = paneH - 28;   // leave room for title
+        double outerR     = Math.min(paneW * 0.38, chartAreaH / 2) - 6;
+        double innerR     = outerR * 0.52; // donut hole ratio
+        double cx         = paneW * 0.38;  // center x (left portion)
+        double cy         = 28 + chartAreaH / 2.0;
+
+        double total = slices.stream().mapToDouble(s -> s.value).sum();
+        double startAngle = 90.0; // start from top
+
+        for (PieSlice slice : slices) {
+            double sweep = total > 0 ? -(slice.value / total) * 360.0 : 0;
+
+            // Outer arc (filled sector)
+            Arc arc = new Arc(cx, cy, outerR, outerR, startAngle, sweep);
+            arc.setType(ArcType.ROUND);
+            arc.setFill(slice.color);
+            arc.setStroke(Color.web("#0f0f1a"));
+            arc.setStrokeWidth(2.0);
+            pane.getChildren().add(arc);
+
+            // Inner circle punches the donut hole — drawn per slice as white
+            // overlay; final solid circle added after loop
+            startAngle += sweep;
+        }
+
+        // ── Donut hole (solid background circle) ──────────────────────────
+        Circle hole = new Circle(cx, cy, innerR);
+        hole.setFill(Color.web("#1a1a2e"));
+        hole.setStroke(Color.TRANSPARENT);
+        pane.getChildren().add(hole);
+
+        // ── Center label (total count / value) ───────────────────────────
+        int sliceCount = slices.size();
+        Label cntLbl = new Label(sliceCount + (sliceCount == 1 ? " type" : " types"));
+        cntLbl.setStyle("-fx-font-size: 10px; -fx-text-fill: #6b7280;");
+        // Position is approximate — use layout after render if needed
+        cntLbl.setLayoutX(cx - 22);
+        cntLbl.setLayoutY(cy - 8);
+        pane.getChildren().add(cntLbl);
+
+        // ── Legend (right side) ───────────────────────────────────────────
+        double legendX    = paneW * 0.68;
+        double legendY    = 30;
+        double rowHeight  = Math.min(22.0, (paneH - 36) / Math.max(slices.size(), 1));
+
+        for (int i = 0; i < slices.size(); i++) {
+            PieSlice slice = slices.get(i);
+            double y = legendY + i * rowHeight;
+
+            // Color swatch
+            javafx.scene.shape.Rectangle swatch = new javafx.scene.shape.Rectangle(10, 10);
+            swatch.setFill(slice.color);
+            swatch.setArcWidth(3);
+            swatch.setArcHeight(3);
+            swatch.setLayoutX(legendX);
+            swatch.setLayoutY(y + (rowHeight - 10) / 2.0);
+
+            // Label
+            Label lbl = new Label(slice.label);
+            lbl.setStyle("-fx-font-size: 10px; -fx-text-fill: #cbd5e1;");
+            lbl.setLayoutX(legendX + 14);
+            lbl.setLayoutY(y + (rowHeight - 14) / 2.0);
+            lbl.setPrefWidth(paneW - legendX - 18);
+            lbl.setWrapText(false);
+
+            pane.getChildren().addAll(swatch, lbl);
+        }
+    }
+
+    // ── Line chart (unchanged logic, styling preserved) ───────────────────
 
     private void updateRevenueLineChart(List<SalesReportModel.MonthlyTrendRow> rows) {
         if (revenueLineChart == null || rows == null) return;
@@ -1598,6 +1787,8 @@ public class ManagementController {
             applyLineSeriesColor(revenueLineChart, 2, "#f97316");
         });
     }
+
+    // ── Bar chart (unchanged logic) ───────────────────────────────────────
 
     private void updateBestSellerBarChart(List<SalesReportModel.ProductPerformanceRow> rows) {
         if (bestSellerBarChart == null || rows == null) return;
@@ -1631,76 +1822,7 @@ public class ManagementController {
         });
     }
 
-    private void updatePaymentPieChart(List<SalesReportModel.PaymentMethodRow> rows) {
-        if (paymentPieChart == null || rows == null) return;
-        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
-        for (SalesReportModel.PaymentMethodRow row : rows) {
-            String label = row.getPaymentMethod() + "\n" + fmtCurrency(row.getRevenue());
-            slices.add(new PieChart.Data(label, row.getRevenue()));
-        }
-        paymentPieChart.setData(slices);
-        paymentPieChart.setLabelsVisible(true);
-        applyPieColorsWithRetry(paymentPieChart, slices, PAYMENT_COLORS, 1, 5);
-    }
-
-    private void updateRevenueSourcePieChart(SalesReportModel.DashboardSummary summary) {
-        if (revenueSourcePieChart == null || summary == null) return;
-        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList(
-                new PieChart.Data("Regular Orders\n"       + fmtCurrency(summary.getOrderRevenue()),           summary.getOrderRevenue()),
-                new PieChart.Data("Food Reservations\n"    + fmtCurrency(summary.getFoodReservationRevenue()), summary.getFoodReservationRevenue()),
-                new PieChart.Data("Event Reservations\n"   + fmtCurrency(summary.getReservationRevenue()),     summary.getReservationRevenue())
-        );
-        revenueSourcePieChart.setData(slices);
-        revenueSourcePieChart.setLabelsVisible(true);
-        applyPieColorsWithRetry(revenueSourcePieChart, slices, REVENUE_SOURCE_COLORS, 1, 5);
-    }
-
-    private void updateResStatusPieChart(List<SalesReportModel.ReservationStatusRow> rows) {
-        if (resStatusPieChart == null || rows == null) return;
-        ObservableList<PieChart.Data> slices = FXCollections.observableArrayList();
-        for (SalesReportModel.ReservationStatusRow row : rows) {
-            slices.add(new PieChart.Data(row.getStatus() + " (" + row.getCount() + ")", row.getCount()));
-        }
-        resStatusPieChart.setData(slices);
-        resStatusPieChart.setLabelsVisible(true);
-        Platform.runLater(() -> colorResStatusPie(resStatusPieChart, slices, rows, 1, 5));
-    }
-
-    private void applyPieColorsWithRetry(PieChart chart,
-                                         ObservableList<PieChart.Data> slices,
-                                         String[] palette,
-                                         int attempt,
-                                         int maxAttempts) {
-        Platform.runLater(() -> {
-            boolean allNodesReady = true;
-            for (int i = 0; i < slices.size(); i++) {
-                if (slices.get(i).getNode() == null) { allNodesReady = false; break; }
-                slices.get(i).getNode().setStyle("-fx-pie-color: " + palette[i % palette.length] + ";");
-            }
-            if (!allNodesReady && attempt < maxAttempts) {
-                new Timeline(new KeyFrame(Duration.millis(80 * attempt), e ->
-                        applyPieColorsWithRetry(chart, slices, palette, attempt + 1, maxAttempts)
-                )).play();
-            }
-        });
-    }
-
-    private void colorResStatusPie(PieChart chart,
-                                   ObservableList<PieChart.Data> slices,
-                                   List<SalesReportModel.ReservationStatusRow> rows,
-                                   int attempt,
-                                   int maxAttempts) {
-        boolean allReady = true;
-        for (int i = 0; i < slices.size(); i++) {
-            if (slices.get(i).getNode() == null) { allReady = false; break; }
-            slices.get(i).getNode().setStyle("-fx-pie-color: " + getStatusColor(rows.get(i).getStatus()) + ";");
-        }
-        if (!allReady && attempt < maxAttempts) {
-            new Timeline(new KeyFrame(Duration.millis(80 * attempt), e ->
-                    Platform.runLater(() -> colorResStatusPie(chart, slices, rows, attempt + 1, maxAttempts))
-            )).play();
-        }
-    }
+    // ── Chart color helpers ───────────────────────────────────────────────
 
     private String getStatusColor(String status) {
         if (status == null) return "#f59e0b";
@@ -1743,19 +1865,45 @@ public class ManagementController {
         chooser.setInitialDirectory(new File(System.getProperty("user.home")));
         File file = chooser.showSaveDialog(null);
         if (file == null) return;
+
+        // Force .csv extension
+        if (!file.getName().toLowerCase().endsWith(".csv")) {
+            file = new File(file.getParentFile(), file.getName() + ".csv");
+        }
+
+        final File finalFile = file;
         showSalesLoading(true, "Generating CSV report...");
+
         Thread t = new Thread(() -> {
             try {
-                File saved = csvExporter.exportToCSV(cachedSummary, cachedOrders, cachedResSales,
-                        cachedProducts, cachedIngredients, cachedPackaging, cachedPayments,
-                        cachedGrossProfit, cachedMonthlyTrend, currentStartDate, currentEndDate, file);
+                // ✅ FIXED: now calls csvExporter.exportToCSV() with correct parameter order
+                File saved = csvExporter.exportToCSV(
+                        cachedSummary,
+                        cachedOrders,
+                        cachedResSales,
+                        cachedProducts,
+                        cachedIngredients,
+                        cachedPackaging,
+                        cachedPayments,
+                        cachedGrossProfit,
+                        cachedMonthlyTrend,
+                        cachedResStatus,
+                        cachedFoodResStatus,
+                        currentStartDate,
+                        currentEndDate,
+                        finalFile);
+
                 Platform.runLater(() -> {
                     showSalesLoading(false, "");
-                    showSalesSuccess("CSV report saved to:\n" + saved.getAbsolutePath());
-                    try { java.awt.Desktop.getDesktop().open(saved); } catch (Exception ignored) {}
+                    showSalesSuccess("CSV report saved to:\n" + saved.getAbsolutePath()
+                            + "\n\nTip: Open in Excel via File > Open, not double-click.");
                 });
             } catch (Exception ex) {
-                Platform.runLater(() -> { showSalesLoading(false, ""); showSalesError("CSV export failed: " + ex.getMessage()); });
+                Platform.runLater(() -> {
+                    showSalesLoading(false, "");
+                    showSalesError("CSV export failed: " + ex.getMessage());
+                    ex.printStackTrace();
+                });
             }
         }, "SalesReport-ExportCSV");
         t.setDaemon(true);
@@ -1774,10 +1922,12 @@ public class ManagementController {
         showSalesLoading(true, "Generating HTML report...");
         Thread t = new Thread(() -> {
             try {
-                File saved = pdfExporter.exportToHTML(cachedSummary, cachedOrders, cachedResSales,
-                        cachedProducts, cachedIngredients, cachedPackaging, cachedPayments,
-                        cachedGrossProfit, cachedResStatus, cachedMonthlyTrend,
-                        currentStartDate, currentEndDate, file);
+                File saved = pdfExporter.exportToHTML(
+                        cachedSummary, cachedOrders, cachedResSales,
+                        cachedProducts, cachedIngredients, cachedPackaging,
+                        cachedPayments, cachedGrossProfit, cachedResStatus,
+                        cachedFoodResStatus,
+                        cachedMonthlyTrend, currentStartDate, currentEndDate, file);
                 Platform.runLater(() -> {
                     showSalesLoading(false, "");
                     showSalesSuccess("HTML report saved!\n\nOpen in browser → Ctrl+P → Save as PDF\n\nFile: " + saved.getAbsolutePath());
