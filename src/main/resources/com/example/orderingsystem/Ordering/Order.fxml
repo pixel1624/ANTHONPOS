@@ -12,8 +12,11 @@
             <padding><Insets bottom="14" left="20" right="20" top="14" /></padding>
             <Label style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: white;" text="Place Order" />
             <Region HBox.hgrow="ALWAYS" />
-            <Button onAction="#handlePrintReceipt" style="-fx-background-color: white; -fx-text-fill: black; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;" text="🖨 Print Receipt" />
-        </HBox>
+            <Button fx:id="printReceiptBtn" text="🖨 Print Receipt" onAction="#handlePrintReceipt"
+                    style="-fx-background-color:#1d1d1d; -fx-text-fill:white; -fx-font-weight:bold; -fx-background-radius:8; -fx-cursor:hand; -fx-padding:8 18;" />
+
+            <Button fx:id="generateInvoiceBtn" text="🧾 Sales Invoice" onAction="#handleGenerateInvoice"
+                    style="-fx-background-color:#4a6cf7; -fx-text-fill:white; -fx-font-weight:bold; -fx-background-radius:8; -fx-cursor:hand; -fx-padding:8 18;" />        </HBox>
     </top>
 
     <center>
