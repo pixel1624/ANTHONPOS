@@ -1271,14 +1271,14 @@ public class HomeController {
 
         if (hasBoth) {
             cell.setStyle("-fx-background-color: #22c55e; -fx-background-radius: 6;" +
-                    (isToday ? "-fx-border-color:#000;-fx-border-width:2;-fx-border-radius:6;" : ""));
+                    (isToday ? "-fx-border-color:#555555; -fx-border-width:2; -fx-border-radius:6; " : ""));
             Region redTri = new Region();
-            redTri.setStyle("-fx-background-color:#ef4444;" +
+            redTri.setStyle("-fx-background-color:#000000; -fx-background-radius: 6;" +
                     "-fx-shape:\"M 38 0 L 38 32 L 0 32 Z\";");
             redTri.setMinWidth(38); redTri.setMinHeight(32);
             redTri.setMouseTransparent(true);
             Label dayLabel = new Label(String.valueOf(day));
-            dayLabel.setStyle("-fx-font-size:11px;-fx-font-weight:bold;-fx-text-fill:white;");
+            dayLabel.setStyle("-fx-font-size:11px;-fx-font-weight:bold; -fx-text-fill:white;");
             dayLabel.setMouseTransparent(true);
             cell.getChildren().addAll(redTri, dayLabel);
         } else if (hasFood) {
@@ -1294,7 +1294,7 @@ public class HomeController {
             dayLabel.setStyle("-fx-font-size:12px;-fx-font-weight:bold;-fx-text-fill:white;");
             cell.getChildren().add(dayLabel);
         } else if (isToday) {
-            cell.setStyle("-fx-background-color:#000000;-fx-background-radius:6;");
+            cell.setStyle("-fx-background-color:#555555;-fx-background-radius:6;");
             Label dayLabel = new Label(String.valueOf(day));
             dayLabel.setStyle("-fx-font-size:12px;-fx-font-weight:bold;-fx-text-fill:white;");
             cell.getChildren().add(dayLabel);

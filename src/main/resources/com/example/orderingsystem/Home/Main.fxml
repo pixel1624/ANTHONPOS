@@ -73,7 +73,7 @@
 
                     <GridPane fx:id="calendarGrid" alignment="CENTER" hgap="3" prefWidth="304.0" style="-fx-padding: 2;" vgap="3" />
 
-                    <Separator />
+                    <Separator style="-fx-background-color: #000000;" />
 
                     <Label fx:id="selectedDateLabel" prefWidth="304.0" style="-fx-font-size: 11px;                   -fx-text-fill: #6b7280;                   -fx-font-style: italic;" text="Click a highlighted date to view reservations" wrapText="true" />
 

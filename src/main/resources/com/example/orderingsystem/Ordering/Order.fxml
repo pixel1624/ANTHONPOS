@@ -12,11 +12,9 @@
             <padding><Insets bottom="14" left="20" right="20" top="14" /></padding>
             <Label style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: white;" text="Place Order" />
             <Region HBox.hgrow="ALWAYS" />
-            <Button fx:id="printReceiptBtn" text="🖨 Print Receipt" onAction="#handlePrintReceipt"
-                    style="-fx-background-color:#1d1d1d; -fx-text-fill:white; -fx-font-weight:bold; -fx-background-radius:8; -fx-cursor:hand; -fx-padding:8 18;" />
+            <Button fx:id="printReceiptBtn" onAction="#handlePrintReceipt" styleClass="nav-button-print" text="🖨 Print Receipt" />
 
-            <Button fx:id="generateInvoiceBtn" text="🧾 Sales Invoice" onAction="#handleGenerateInvoice"
-                    style="-fx-background-color:#4a6cf7; -fx-text-fill:white; -fx-font-weight:bold; -fx-background-radius:8; -fx-cursor:hand; -fx-padding:8 18;" />        </HBox>
+            <Button fx:id="generateInvoiceBtn" onAction="#handleGenerateInvoice" styleClass="nav-button-print" text="🧾 Sales Invoice" />        </HBox>
     </top>
 
     <center>
@@ -55,7 +53,7 @@
 
                     <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefHeight="555.0" prefWidth="582.0" style="-fx-background: white; -fx-background-color: white; -fx-border-color: transparent;" vbarPolicy="AS_NEEDED">
 
-                        <FlowPane fx:id="foodItemsPane" alignment="TOP_CENTER" hgap="20" style="-fx-background-color: white; -fx-padding:15;" vgap="20" visible="false">
+                        <FlowPane fx:id="foodItemsPane" alignment="CENTER_LEFT" hgap="20" style="-fx-background-color: white; -fx-padding:15;" vgap="20" visible="false">
 
                             <padding>
                                 <Insets bottom="6" left="6" right="6" top="6" />
