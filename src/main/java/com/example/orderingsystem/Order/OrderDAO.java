@@ -171,6 +171,29 @@ public class OrderDAO {
         return details;
     }
 
+    public static boolean updateOrderInfo(int orderId, String customerName, String phone,
+                                          String location, String deliveryTime,
+                                          String notes, String status) {
+        String sql =
+                "UPDATE orders SET customer_name=?, phone_number=?, location=?, " +
+                        "delivery_time=?, notes=?, status=? WHERE id=?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, customerName);
+            stmt.setString(2, phone.isEmpty() ? null : phone);
+            stmt.setString(3, location.isEmpty() ? null : location);
+            stmt.setString(4, deliveryTime.isEmpty() ? null : deliveryTime);
+            stmt.setString(5, notes.isEmpty() ? null : notes);
+            stmt.setString(6, status);
+            stmt.setInt(7, orderId);
+            stmt.executeUpdate();
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
     // ── DEDUCT INVENTORY (INGREDIENTS) BY ORDER ID ───────────────────────────
     public static void deductInventoryByOrderId(int orderId) {
         String selectSql =

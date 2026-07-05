@@ -52,6 +52,8 @@ public class HomeController {
     private final AtomicBoolean reservationInFlight = new AtomicBoolean(false);
     private final AtomicBoolean calendarInFlight    = new AtomicBoolean(false);
     private final AtomicBoolean anyEditOpen         = new AtomicBoolean(false);
+    private final Set<String> editingCardKeys = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Map<String, VBox> cardCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     // ═══════════════════════════════════════════════════════════════
     // Initialize
@@ -198,22 +200,35 @@ public class HomeController {
             javafx.application.Platform.runLater(() -> {
                 orderMonitorList.getChildren().clear();
 
-                // Filter out completed/cancelled from cache
                 List<Order> orders = new ArrayList<>(AppCache.getInstance().getActiveOrders());
                 orders.removeIf(o -> "Completed".equals(o.getStatus()) || "Cancelled".equals(o.getStatus()));
 
                 boolean hasContent = false;
+                Set<String> liveKeys = new HashSet<>();
 
                 if (!todayFood.isEmpty()) {
                     HBox hdr = makeSectionHeader("🍽  TODAY'S FOOD RESERVATIONS  —  PRIORITY", "#22c55e");
                     orderMonitorList.getChildren().add(hdr);
 
-                    TilePane foodGrid = new TilePane();
-                    foodGrid.setPrefColumns(2);
-                    foodGrid.setHgap(10);
-                    foodGrid.setVgap(10);
-                    for (Reservation r : todayFood)
-                        foodGrid.getChildren().add(createFoodReservationOrderCard(r));
+                    VBox foodGrid = new VBox(10);
+                    List<VBox> foodCards = new ArrayList<>();
+                    for (Reservation r : todayFood) {
+                        String key = "food-" + r.id;
+                        liveKeys.add(key);
+                        VBox node = (editingCardKeys.contains(key) && cardCache.containsKey(key))
+                                ? cardCache.get(key)
+                                : createFoodReservationOrderCard(r);
+                        cardCache.put(key, node);
+                        foodCards.add(node);
+                    }
+                    for (int i = 0; i < foodCards.size(); i += 2) {
+                        HBox row = new HBox(10);
+                        row.setFillHeight(false);       // <-- key line: don't stretch children to match row height
+                        row.setAlignment(Pos.TOP_LEFT);
+                        row.getChildren().add(foodCards.get(i));
+                        if (i + 1 < foodCards.size()) row.getChildren().add(foodCards.get(i + 1));
+                        foodGrid.getChildren().add(row);
+                    }
                     orderMonitorList.getChildren().add(foodGrid);
                     hasContent = true;
                 }
@@ -226,15 +241,31 @@ public class HomeController {
                     List<Order> fifo = new ArrayList<>(orders);
                     Collections.reverse(fifo);
 
-                    TilePane orderGrid = new TilePane();
-                    orderGrid.setPrefColumns(2);
-                    orderGrid.setHgap(10);
-                    orderGrid.setVgap(10);
-                    for (Order o : fifo)
-                        orderGrid.getChildren().add(createOrderCard(o));
+                    VBox orderGrid = new VBox(10);
+                    List<VBox> orderCards = new ArrayList<>();
+                    for (Order o : fifo) {
+                        String key = "order-" + o.getId();
+                        liveKeys.add(key);
+                        VBox node = (editingCardKeys.contains(key) && cardCache.containsKey(key))
+                                ? cardCache.get(key)
+                                : createOrderCard(o);
+                        cardCache.put(key, node);
+                        orderCards.add(node);
+                    }
+                    for (int i = 0; i < orderCards.size(); i += 2) {
+                        HBox row = new HBox(10);
+                        row.setFillHeight(false);       // <-- key line
+                        row.setAlignment(Pos.TOP_LEFT);
+                        row.getChildren().add(orderCards.get(i));
+                        if (i + 1 < orderCards.size()) row.getChildren().add(orderCards.get(i + 1));
+                        orderGrid.getChildren().add(row);
+                    }
                     orderMonitorList.getChildren().add(orderGrid);
                     hasContent = true;
                 }
+                // Drop cache entries for cards that no longer exist (completed,
+                // cancelled, or otherwise removed) so the cache doesn't grow forever.
+                cardCache.keySet().retainAll(liveKeys);
 
                 if (!hasContent) {
                     Label empty = new Label("No active orders or food reservations today.");
@@ -386,30 +417,34 @@ public class HomeController {
         }
 
         // ── Phone ─────────────────────────────────────────────────────────────────
+        Label phoneLabel = new Label();
         if (o.getPhoneNumber() != null && !o.getPhoneNumber().isBlank()) {
-            Label phoneLabel = new Label("📞  " + o.getPhoneNumber());
+            phoneLabel.setText("📞  " + o.getPhoneNumber());
             phoneLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #374151;");
             card.getChildren().add(phoneLabel);
         }
 
         // ── Location ──────────────────────────────────────────────────────────────
+        Label locLabel = new Label();
         if (o.getLocation() != null && !o.getLocation().isBlank()) {
-            Label locLabel = new Label("📍  " + o.getLocation());
+            locLabel.setText("📍  " + o.getLocation());
             locLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #374151;");
             locLabel.setWrapText(true);
             card.getChildren().add(locLabel);
         }
 
         // ── Delivery time ─────────────────────────────────────────────────────────
+        Label deliveryTimeLabel = new Label();
         if (o.getDeliveryTime() != null && !o.getDeliveryTime().isBlank()) {
-            Label timeLabel = new Label("⏰  Deliver at: " + o.getDeliveryTime());
-            timeLabel.setStyle("-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #7c3aed;");
-            card.getChildren().add(timeLabel);
+            deliveryTimeLabel.setText("⏰  Deliver at: " + o.getDeliveryTime());
+            deliveryTimeLabel.setStyle("-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #7c3aed;");
+            card.getChildren().add(deliveryTimeLabel);
         }
 
         // ── Notes ─────────────────────────────────────────────────────────────────
+        Label notesLabel = new Label();
         if (o.getNotes() != null && !o.getNotes().isBlank()) {
-            Label notesLabel = new Label("📝  " + o.getNotes());
+            notesLabel.setText("📝  " + o.getNotes());
             notesLabel.setStyle(
                     "-fx-font-size: 11; -fx-text-fill: #6b7280; -fx-font-style: italic;");
             notesLabel.setWrapText(true);
@@ -424,6 +459,143 @@ public class HomeController {
                 : "-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #d97706;");
         card.getChildren().add(deliveredBadge);
 
+        // ── Inline edit panel ────────────────────────────────────────────────────
+        VBox editPane = new VBox(6);
+        editPane.setVisible(false);
+        editPane.setManaged(false);
+        editPane.setStyle("-fx-padding: 8 0 0 0;");
+
+        TextField nameField     = editField(customer, "Customer name");
+        TextField phoneField    = editField(o.getPhoneNumber() != null ? o.getPhoneNumber() : "", "Phone number");
+        TextField locationField = editField(o.getLocation() != null ? o.getLocation() : "", "Delivery address");
+        TextField deliveryField = editField(o.getDeliveryTime() != null ? o.getDeliveryTime() : "", "Deliver at (e.g. 6:00 PM)");
+        TextField notesField    = editField(o.getNotes() != null ? o.getNotes() : "", "Notes");
+
+        ComboBox<String> statusCombo = new ComboBox<>();
+        statusCombo.getItems().addAll("Pending", "Completed", "Cancelled");
+        statusCombo.setValue((o.getStatus() == null || o.getStatus().isEmpty()) ? "Pending" : o.getStatus());
+        statusCombo.setStyle("-fx-font-size: 12px; -fx-background-radius: 6;");
+        statusCombo.setPrefWidth(200);
+
+        Label editStatusMsg = new Label("");
+        editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #16a34a;");
+
+        Button editBtn = new Button("Edit");
+        styleBtn(editBtn, "#4a6cf7");
+
+        Button saveBtn = new Button("💾  Save Changes");
+        saveBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                "-fx-font-weight: bold; -fx-font-size: 12px;" +
+                "-fx-background-radius: 8; -fx-padding: 6 14; -fx-cursor: hand;");
+
+        saveBtn.setOnAction(ev -> {
+            String newName     = nameField.getText().trim();
+            String newPhone     = phoneField.getText().trim();
+            String newLocation  = locationField.getText().trim();
+            String newDelivery  = deliveryField.getText().trim();
+            String newNotes     = notesField.getText().trim();
+            String newStatus    = statusCombo.getValue();
+            String oldStatus    = o.getStatus();
+
+            if (newName.isEmpty()) {
+                editStatusMsg.setText("Customer name is required.");
+                editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #dc2626;");
+                return;
+            }
+
+            // Same guard as the dedicated Complete button — can't complete an
+            // order via the edit panel unless it's already been delivered.
+            if ("Completed".equals(newStatus) && !o.isDelivered()) {
+                editStatusMsg.setText("Mark as Delivered before setting status to Completed.");
+                editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #dc2626;");
+                return;
+            }
+
+            final String fn = newName, fp = newPhone, floc = newLocation;
+            final String fd = newDelivery, fnotes = newNotes, fs = newStatus;
+
+            Thread bg = new Thread(() -> {
+                boolean ok = OrderDAO.updateOrderInfo(o.getId(), fn, fp, floc, fd, fnotes, fs);
+
+                boolean shouldDeduct = ok
+                        && "Completed".equals(fs)
+                        && !"Completed".equals(oldStatus);
+
+                List<String> lowStock = new ArrayList<>();
+                if (shouldDeduct) {
+                    OrderDAO.deductInventoryByOrderId(o.getId());
+                    OrderDAO.deductPackagingByOrderId(o.getId());
+                    lowStock = OrderDAO.getLowStockWarningsByOrderId(o.getId());
+                    BackgroundRefreshService.getInstance().forceRefreshInventory();
+                }
+
+                final boolean success  = ok;
+                final boolean deducted = shouldDeduct;
+                final List<String> ls  = lowStock;
+
+                javafx.application.Platform.runLater(() -> {
+                    if (success) {
+                        o.setCustomerName(fn);
+                        o.setPhoneNumber(fp);
+                        o.setLocation(floc);
+                        o.setDeliveryTime(fd);
+                        o.setNotes(fnotes);
+                        o.setStatus(fs);
+
+                        customerLabel.setText("👤  " + fn);
+                        phoneLabel.setText(fp.isEmpty() ? "" : "📞  " + fp);
+                        locLabel.setText(floc.isEmpty() ? "" : "📍  " + floc);
+                        deliveryTimeLabel.setText(fd.isEmpty() ? "" : "⏰  Deliver at: " + fd);
+                        notesLabel.setText(fnotes.isEmpty() ? "" : "📝  " + fnotes);
+                        updateChip(statusChip, fs);
+
+                        if (deducted) {
+                            AppCache.getInstance().removeOrderFromCache(o.getId());
+                        }
+
+                        editStatusMsg.setText("✅ Saved successfully!");
+                        editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #16a34a;");
+
+                        new Thread(() -> {
+                            try { Thread.sleep(1200); } catch (InterruptedException ignored) {}
+                            javafx.application.Platform.runLater(() -> {
+                                editPane.setVisible(false);
+                                editPane.setManaged(false);
+                                editStatusMsg.setText("");
+                                editBtn.setText("Edit");
+                                editingCardKeys.remove("order-" + o.getId());
+                                cardCache.remove("order-" + o.getId());
+                                rebuildOrderMonitor();
+                            });
+                        }).start();
+
+                        updateStats();
+
+                        if (deducted && !ls.isEmpty()) {
+                            showLowStockAlert(ls);
+                        }
+                    } else {
+                        editStatusMsg.setText("❌ Save failed. Please try again.");
+                        editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #dc2626;");
+                    }
+                });
+            }, "POS-SaveOrderFromMonitor");
+            bg.setDaemon(true);
+            bg.start();
+        });
+
+        editPane.getChildren().addAll(
+                editRow("Customer", nameField),
+                editRow("Phone",    phoneField),
+                editRow("Address",  locationField),
+                editRow("Deliver at", deliveryField),
+                editRow("Notes",    notesField),
+                editRow("Status",   statusCombo),
+                editStatusMsg,
+                saveBtn
+        );
+        card.getChildren().add(editPane);
+
         // ── Buttons ───────────────────────────────────────────────────────────────
         HBox buttons = new HBox(6);
         buttons.setAlignment(Pos.CENTER_LEFT);
@@ -434,6 +606,7 @@ public class HomeController {
         Button cancelBtn   = new Button("Cancel");
 
         styleBtn(viewBtn, "#000000");
+        styleBtn(editBtn, "#4a6cf7");
         styleBtn(deliverBtn, alreadyDelivered ? "#16a34a" : "#f59e0b");
         styleBtn(completeBtn, "green");
         styleBtn(cancelBtn, "red");
@@ -444,6 +617,7 @@ public class HomeController {
             completeBtn.setDisable(true);
             cancelBtn.setDisable(true);
             deliverBtn.setDisable(true);
+            editBtn.setDisable(true);
         } else {
             if (!alreadyDelivered) {
                 completeBtn.setDisable(true);
@@ -455,6 +629,15 @@ public class HomeController {
         }
 
         viewBtn.setOnAction(e -> showOrderItemsWindow(o));
+
+        editBtn.setOnAction(e -> {
+            boolean opening = !editPane.isVisible();
+            editPane.setVisible(opening);
+            editPane.setManaged(opening);
+            editBtn.setText(opening ? "✕ Close Edit" : "Edit");
+            String cardKey = "order-" + o.getId();
+            if (opening) editingCardKeys.add(cardKey); else editingCardKeys.remove(cardKey);
+        });
 
         deliverBtn.setOnAction(e -> {
             if (o.isDelivered()) return;
@@ -491,7 +674,7 @@ public class HomeController {
             updateStats();
         });
 
-        buttons.getChildren().addAll(viewBtn, deliverBtn, completeBtn, cancelBtn);
+        buttons.getChildren().addAll(viewBtn, editBtn, deliverBtn, completeBtn, cancelBtn);
         card.getChildren().add(buttons);
         return card;
     }
@@ -542,16 +725,18 @@ public class HomeController {
 
         card.getChildren().addAll(headerRow, timeLabel);
 
+        Label contactDisp = new Label();
         if (r.contact != null && !r.contact.isBlank()) {
-            Label cl = new Label("📞  " + r.contact);
-            cl.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280;");
-            card.getChildren().add(cl);
+            contactDisp.setText("📞  " + r.contact);
+            contactDisp.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280;");
+            card.getChildren().add(contactDisp);
         }
+        Label addressDisp = new Label();
         if (r.address != null && !r.address.isBlank()) {
-            Label al = new Label("📍  " + r.address);
-            al.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280;");
-            al.setWrapText(true);
-            card.getChildren().add(al);
+            addressDisp.setText("📍  " + r.address);
+            addressDisp.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280;");
+            addressDisp.setWrapText(true);
+            card.getChildren().add(addressDisp);
         }
 
         card.getChildren().addAll(totalLabel, payLabel);
@@ -562,31 +747,190 @@ public class HomeController {
             ol.setWrapText(true);
             card.getChildren().add(ol);
         }
+        Label notesDisp = new Label();
         if (r.notes != null && !r.notes.isBlank()) {
-            Label nl = new Label("📝  " + r.notes);
-            nl.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280; -fx-font-style: italic;");
-            nl.setWrapText(true);
-            card.getChildren().add(nl);
+            notesDisp.setText("📝  " + r.notes);
+            notesDisp.setStyle("-fx-font-size: 11; -fx-text-fill: #6b7280; -fx-font-style: italic;");
+            notesDisp.setWrapText(true);
+            card.getChildren().add(notesDisp);
         }
 
+        // ── Inline edit panel ────────────────────────────────────────────────
+        VBox editPane = new VBox(6);
+        editPane.setVisible(false);
+        editPane.setManaged(false);
+        editPane.setStyle("-fx-padding: 8 0 0 0;");
+
+        TextField nameField    = editField(r.name, "Client name");
+        TextField dateField    = editField(r.date, "Date (yyyy-MM-dd HH:mm AM/PM)");
+        TextField addrField    = editField(r.address, "Address");
+        TextField contactField = editField(r.contact != null ? r.contact : "", "Contact number");
+        TextField notesField   = editField(r.notes != null ? r.notes : "", "Notes");
+
+        ComboBox<String> statusCombo = new ComboBox<>();
+        statusCombo.getItems().addAll("Pending", "Confirmed", "Completed", "Cancelled");
+        statusCombo.setValue((r.status == null || r.status.isEmpty()) ? "Pending" : r.status);
+        statusCombo.setStyle("-fx-font-size: 12px; -fx-background-radius: 6;");
+        statusCombo.setPrefWidth(200);
+
+        Label editStatusMsg = new Label("");
+        editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #16a34a;");
+
+        Button editBtn = new Button("Edit");
+        styleBtn(editBtn, "#4a6cf7");
+
+        Button saveBtn = new Button("💾  Save Changes");
+        saveBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                "-fx-font-weight: bold; -fx-font-size: 12px;" +
+                "-fx-background-radius: 8; -fx-padding: 6 14; -fx-cursor: hand;");
+
+        saveBtn.setOnAction(ev -> {
+            String newName    = nameField.getText().trim();
+            String newDate    = dateField.getText().trim();
+            String newAddr    = addrField.getText().trim();
+            String newStatus  = statusCombo.getValue();
+            String newContact = contactField.getText().trim();
+            String newNotes   = notesField.getText().trim();
+
+            if (newName.isEmpty() || newDate.isEmpty() || newAddr.isEmpty()) {
+                editStatusMsg.setText("Name, date and address are required.");
+                editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #dc2626;");
+                return;
+            }
+
+            final String fn = newName, fd = newDate, fa = newAddr;
+            final String fs = newStatus, fc = newContact, fnotes = newNotes;
+            final String oldStatus = r.status;
+
+            Thread bg = new Thread(() -> {
+                String completedDate = null;
+                if ("Completed".equals(fs) || "Cancelled".equals(fs)) {
+                    completedDate = LocalDate.now().toString();
+                }
+                final String fcd = completedDate;
+
+                String sql =
+                        "UPDATE Reservation SET NAME_OF_CLIENT=?, DATE=?, ADDRESS=?, " +
+                                "STATUS_OF_ORDER=?, CONTACT_NUMBER=?, NOTES=?, " +
+                                "COMPLETED_DATE=? WHERE ID=?";
+                boolean ok = false;
+                try (Connection conn = DatabaseConnection.getConnection();
+                     PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setString(1, fn); ps.setString(2, fd); ps.setString(3, fa);
+                    ps.setString(4, fs);
+                    ps.setString(5, fc.isEmpty() ? null : fc);
+                    ps.setString(6, fnotes.isEmpty() ? null : fnotes);
+                    ps.setString(7, fcd);
+                    ps.setInt(8, r.id);
+                    ps.executeUpdate();
+                    ok = true;
+                } catch (SQLException ex) { ex.printStackTrace(); }
+
+                List<String> lowStock = new ArrayList<>();
+                boolean shouldDeduct = ok
+                        && "Completed".equals(fs)
+                        && !"Completed".equals(oldStatus);
+
+                if (shouldDeduct) {
+                    ReservationDAO.deductInventoryByReservationId(r.id);
+                    ReservationDAO.deductPackagingByReservationId(r.id);
+                    lowStock = ReservationDAO.getLowStockWarningsByReservationId(r.id);
+                    BackgroundRefreshService.getInstance().forceRefreshInventory();
+                }
+
+                final boolean success  = ok;
+                final List<String> ls  = lowStock;
+                final boolean deducted = shouldDeduct;
+
+                javafx.application.Platform.runLater(() -> {
+                    if (success) {
+                        r.name = fn; r.date = fd; r.address = fa;
+                        r.status = fs; r.contact = fc; r.notes = fnotes;
+                        if (fcd != null) r.completedDate = fcd;
+
+                        nameLabel.setText(r.name);
+                        timeLabel.setText("🕐  " + ((r.date != null && r.date.length() > 10)
+                                ? r.date.substring(11) : "No time set"));
+                        contactDisp.setText("📞  " + r.contact);
+                        addressDisp.setText("📍  " + r.address);
+                        if (r.notes != null && !r.notes.isBlank()) {
+                            notesDisp.setText("📝  " + r.notes);
+                        }
+                        updateChip(statusChip, fs);
+
+                        editStatusMsg.setText("✅ Saved successfully!");
+                        editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #16a34a;");
+
+                        new Thread(() -> {
+                            try { Thread.sleep(1200); } catch (InterruptedException ignored) {}
+                            javafx.application.Platform.runLater(() -> {
+                                editPane.setVisible(false);
+                                editPane.setManaged(false);
+                                editStatusMsg.setText("");
+                                editBtn.setText("Edit");
+                                editingCardKeys.remove("food-" + r.id);
+                                cardCache.remove("food-" + r.id);
+                                rebuildOrderMonitor();
+                            });
+                        }).start();
+
+                        updateStats();
+                        loadReservationDates();
+
+                        if (deducted && !ls.isEmpty()) {
+                            showLowStockAlert(ls);
+                        }
+                    } else {
+                        editStatusMsg.setText("❌ Save failed. Please try again.");
+                        editStatusMsg.setStyle("-fx-font-size: 11px; -fx-text-fill: #dc2626;");
+                    }
+                });
+            }, "POS-SaveFoodReserveFromMonitor");
+            bg.setDaemon(true);
+            bg.start();
+        });
+
+        editPane.getChildren().addAll(
+                editRow("Name",     nameField),
+                editRow("Date/Time", dateField),
+                editRow("Address",  addrField),
+                editRow("Contact",  contactField),
+                editRow("Notes",    notesField),
+                editRow("Status",   statusCombo),
+                editStatusMsg,
+                saveBtn
+        );
+        card.getChildren().add(editPane);
+
+        // ── Buttons ──────────────────────────────────────────────────────────
         HBox buttons = new HBox(6);
         buttons.setAlignment(Pos.CENTER_LEFT);
         Button viewBtn = new Button("View Items");
         styleBtn(viewBtn, "#000000");
         viewBtn.setOnAction(e -> showFoodReservationItemsWindow(r));
+
+        editBtn.setOnAction(e -> {
+            boolean opening = !editPane.isVisible();
+            editPane.setVisible(opening);
+            editPane.setManaged(opening);
+            editBtn.setText(opening ? "✕ Close Edit" : "Edit");
+            String cardKey = "food-" + r.id;
+            if (opening) editingCardKeys.add(cardKey); else editingCardKeys.remove(cardKey);
+        });
+
         Button completeBtn = new Button("Complete");
         styleBtn(completeBtn, "green");
         Button cancelBtn = new Button("Cancel");
         styleBtn(cancelBtn, "red");
 
-        if (isDone) { completeBtn.setDisable(true); cancelBtn.setDisable(true); }
+        if (isDone) { completeBtn.setDisable(true); cancelBtn.setDisable(true); editBtn.setDisable(true); }
 
         completeBtn.setOnAction(e ->
                 markFoodReservationCompleted(r, statusChip, card, completeBtn, cancelBtn));
         cancelBtn.setOnAction(e ->
                 markFoodReservationCancelled(r, statusChip, card, completeBtn, cancelBtn));
 
-        buttons.getChildren().addAll(viewBtn, completeBtn, cancelBtn);
+        buttons.getChildren().addAll(viewBtn, editBtn, completeBtn, cancelBtn);
         card.getChildren().add(buttons);
         return card;
     }
@@ -1080,7 +1424,8 @@ public class HomeController {
                                 editPane.setVisible(false);
                                 editPane.setManaged(false);
                                 editStatusMsg.setText("");
-                                anyEditOpen.set(false);
+                                editingCardKeys.remove("food-" + r.id);
+                                cardCache.remove("food-" + r.id);
 
                                 if ("Completed".equals(fs) || "Cancelled".equals(fs)) {
                                     loadReservations();
@@ -1931,6 +2276,39 @@ public class HomeController {
                 lineLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #374151; -fx-padding: 1 0;");
                 lineLabel.setWrapText(true);
                 layout.getChildren().add(lineLabel);
+            }
+        }
+
+        if (r.customOrder != null && !r.customOrder.isBlank()) {
+            layout.getChildren().add(new Separator());
+            Label dishesTitle = new Label("🍽  Dishes Selected:");
+            dishesTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
+            layout.getChildren().add(dishesTitle);
+
+            String[] dishLines = r.customOrder.split("\\n");
+            for (String dishLine : dishLines) {
+                String trimmed = dishLine.trim();
+                if (trimmed.isEmpty()) continue;
+                int colonIdx = trimmed.indexOf(':');
+                if (colonIdx == -1) continue;
+
+                String category  = trimmed.substring(0, colonIdx).trim();
+                String dishesStr  = trimmed.substring(colonIdx + 1).trim();
+
+                Label catLabel = new Label("• " + category + ":");
+                catLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold;" +
+                        "-fx-text-fill: #4a6cf7; -fx-padding: 4 0 0 0;");
+                layout.getChildren().add(catLabel);
+
+                if (!dishesStr.isEmpty()) {
+                    for (String dish : dishesStr.split(",")) {
+                        String d = dish.trim();
+                        if (d.isEmpty()) continue;
+                        Label dishLabel = new Label("    ◦ " + d);
+                        dishLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #374151; -fx-padding: 1 0;");
+                        layout.getChildren().add(dishLabel);
+                    }
+                }
             }
         }
 

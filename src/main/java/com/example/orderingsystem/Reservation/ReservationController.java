@@ -183,11 +183,11 @@ public class ReservationController {
 
         // Contact number input guards
         foodContactField.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (!newVal.matches("[+0-9]*") || newVal.length() > 13)
+            if (!newVal.matches("[0-9]*") || newVal.length() > 11)
                 foodContactField.setText(oldVal);
         });
         eventContactField.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (!newVal.matches("[+0-9]*") || newVal.length() > 13)
+            if (!newVal.matches("[0-9]*") || newVal.length() > 11)
                 eventContactField.setText(oldVal);
         });
 
@@ -1100,7 +1100,7 @@ public class ReservationController {
                 eventPaymentfullORdown.setManaged(true);
                 if ("Down".equals(eventPaymentfullORdown.getValue())) updateBalanceLabel();
                 pkgStage.close();
-                openDishPickerForPackage(pkg);
+                javafx.application.Platform.runLater(() -> openDishPickerForPackage(pkg));
             });
             card.getChildren().addAll(headerRow, dishesInfo, inclusions, selectBtn);
             mainLayout.getChildren().add(card);
@@ -1254,9 +1254,9 @@ public class ReservationController {
             showAlert(Alert.AlertType.ERROR, "Invalid Time", "Time must be in h:mm AM/PM format (e.g. 7:00 AM).");
             return;
         }
-        if (!contact.matches("^(\\+63|09)\\d{9}$")) {
+        if (!contact.matches("^09\\d{9}$")) {
             showAlert(Alert.AlertType.ERROR, "Invalid Contact",
-                    "Contact number must start with 09 or +63\n(e.g. 09123456789 or +639123456789).");
+                    "Contact number must be 11 digits and start with 09\n(e.g. 09123456789).");
             return;
         }
         if (selectedPackageNumber == 0) {
@@ -1368,9 +1368,9 @@ public class ReservationController {
             showAlert(Alert.AlertType.ERROR, "Invalid Time", "Time must be in h:mm AM/PM format (e.g. 7:00 AM).");
             return;
         }
-        if (!contact.matches("^(\\+63|09)\\d{9}$")) {
+        if (!contact.matches("^09\\d{9}$")) {
             showAlert(Alert.AlertType.ERROR, "Invalid Contact",
-                    "Contact number must start with 09 or +63\n(e.g. 09123456789 or +639123456789).");
+                    "Contact number must be 11 digits and start with 09\n(e.g. 09123456789).");
             return;
         }
         if (foodCartItems.isEmpty()) {

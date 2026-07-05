@@ -90,6 +90,7 @@ public class Order {
     public boolean isDelivered()               { return delivered; }
 
     public void setStatus(String status)                     { this.status = status; }
+    public void setCustomerName(String customerName)         { this.customerName = customerName; }
     public void setNotes(String notes)                       { this.notes = notes; }
     public void setPaymentMethod(String paymentMethod)       { this.paymentMethod = paymentMethod; }
     public void setGcashReference(String gcashReference)     { this.gcashReference = gcashReference; }

@@ -393,7 +393,7 @@ public class OrderController {
                         "-fx-border-width:2;" +
                         "-fx-border-radius:16;" +
                         "-fx-background-radius:16;" +
-                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0)" +
+                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" +
                         "-fx-cursor:hand;" +
                         "-fx-translate-y:-4;";
 
