@@ -69,7 +69,7 @@ public class OrderController {
     @FXML private Label       changeLabel;
     @FXML private TextField   gcashReferenceField;
 
-    private Button timePickerBtn;
+    @FXML private Button timePickerBtn;
 
     private final ObservableList<CartItem> cartItems = FXCollections.observableArrayList();
     private Category currentCategory;
@@ -129,12 +129,12 @@ public class OrderController {
 
         Spinner<Integer> hourSpinner = new Spinner<>(1, 12, 7);
         hourSpinner.setEditable(true);
-        hourSpinner.setPrefWidth(90);
+        hourSpinner.setPrefWidth(70);
         hourSpinner.getEditor().setStyle("-fx-font-size: 16px; -fx-alignment: center;");
 
         Spinner<Integer> minSpinner = new Spinner<>(0, 59, 0, 1);
         minSpinner.setEditable(true);
-        minSpinner.setPrefWidth(90);
+        minSpinner.setPrefWidth(70);
         minSpinner.getEditor().setStyle("-fx-font-size: 16px; -fx-alignment: center;");
 
         ToggleGroup amPmGroup = new ToggleGroup();
@@ -143,6 +143,8 @@ public class OrderController {
         amBtn.setToggleGroup(amPmGroup);
         pmBtn.setToggleGroup(amPmGroup);
         amBtn.setSelected(true);
+        amBtn.setMinWidth(52);
+        pmBtn.setMinWidth(52);
 
         String toggleActive   = "-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
                 "-fx-font-weight: bold; -fx-font-size: 14px; " +
@@ -202,7 +204,7 @@ public class OrderController {
 
         VBox layout = new VBox(18, title, spinnerRow, btnRow);
         layout.setStyle("-fx-padding: 28; -fx-background-color: white; -fx-alignment: center;");
-        layout.setPrefWidth(360);
+        layout.setPrefWidth(400);
 
         dialog.setScene(new Scene(layout));
         dialog.showAndWait();
@@ -1280,7 +1282,7 @@ public class OrderController {
 
             Printer printer = job.getPrinter();
             PageLayout pageLayout = printer.createPageLayout(
-                    javafx.print.Paper.A4,
+                    Paper.A4,
                     PageOrientation.PORTRAIT,
                     Printer.MarginType.DEFAULT);
             job.getJobSettings().setPageLayout(pageLayout);
