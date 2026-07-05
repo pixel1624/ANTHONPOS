@@ -95,7 +95,7 @@
                 <!-- TIME PICKER -->
                 <HBox alignment="CENTER_LEFT" spacing="8">
                     <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;                       -fx-min-width: 90;" text="Time:" />
-                    <Button maxWidth="Infinity" onAction="#handleSelectTime" style="-fx-background-color: #e5e7eb; -fx-text-fill: #374151; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 14; -fx-border-color: black;" text="🕐  Select Time  ▾" HBox.hgrow="ALWAYS" />
+                    <Button fx:id="timePickerBtn" maxWidth="Infinity" onAction="#handleSelectTime" style="-fx-background-color: #e5e7eb; -fx-text-fill: #374151; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 14; -fx-border-color: black;" text="🕐  Select Time  ▾" HBox.hgrow="ALWAYS" />
                 </HBox>
 
                 <Separator style="-fx-background-color: black;" />
