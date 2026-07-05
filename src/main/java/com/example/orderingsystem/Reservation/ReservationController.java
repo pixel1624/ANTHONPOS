@@ -15,6 +15,7 @@ import javafx.stage.StageStyle;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -82,6 +83,7 @@ public class ReservationController {
     private double selectedPackagePrice = 0;
     private String customOrderSummary = "";
     private int selectedPackageMaxGuests = 0;
+    private String selectedPackageDishesSummary = "";
 
     private final Map<Integer, Integer> selectedFoodIdsWithQty = new HashMap<>();
     private final List<ReservationDAO.FoodItem> selectedFoodItemsList = new ArrayList<>();
@@ -142,6 +144,12 @@ public class ReservationController {
         public String getUnit()           { return packaging.getUnit(); }
         public double getQuantity()       { return quantity; }
         public void setQuantity(double q) { this.quantity = q; }
+    }
+
+    private static class FoodOption {
+        int id;
+        String name;
+        FoodOption(int id, String name) { this.id = id; this.name = name; }
     }
 
     // ── Initialize ────────────────────────────────────────────────────────
@@ -1092,6 +1100,7 @@ public class ReservationController {
                 eventPaymentfullORdown.setManaged(true);
                 if ("Down".equals(eventPaymentfullORdown.getValue())) updateBalanceLabel();
                 pkgStage.close();
+                openDishPickerForPackage(pkg);
             });
             card.getChildren().addAll(headerRow, dishesInfo, inclusions, selectBtn);
             mainLayout.getChildren().add(card);
@@ -1326,7 +1335,7 @@ public class ReservationController {
         int reservationId = reservationDAO.addReservation(
                 name, contact, "Event", dateTime, selectedPackageNumber,
                 totalGuests, address, paymentMethod, notes,
-                selectedPackageName, selectedPackagePrice, "",
+                selectedPackageName, selectedPackagePrice, selectedPackageDishesSummary,
                 paymentType, amountPaid, balance);
 
         if (reservationId > 0) {
@@ -1553,11 +1562,153 @@ public class ReservationController {
         selectedPackagePrice     = 0;
         selectedPackageMaxGuests = 0;
         customOrderSummary       = "";
+        selectedPackageDishesSummary = "";
         selectedFoodIdsWithQty.clear();
         selectedFoodItemsList.clear();
         foodCartItems.clear();
 
         if (foodOrderPanel != null) foodOrderPanel.getChildren().clear();
+    }
+
+    private void openDishPickerForPackage(PackageDAO.Package pkg) {
+        List<PackageRequirementDAO.Requirement> requirements =
+                PackageRequirementDAO.getRequirementsForPackage(pkg.id);
+
+        if (requirements.isEmpty()) {
+            selectedPackageDishesSummary = "";
+            return; // no structured requirements defined for this package
+        }
+
+        Stage stage = new Stage();
+        stage.initModality(Modality.APPLICATION_MODAL);
+        stage.setTitle("Choose Dishes — " + pkg.packageName);
+        stage.setResizable(true);
+
+        VBox root = new VBox(14);
+        root.setStyle("-fx-padding: 24; -fx-background-color: #ffffff;");
+
+        Label header = new Label("🍽  Choose Dishes for " + pkg.packageName);
+        header.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+        Label subheader = new Label("Select the required number of dishes from each category below.");
+        subheader.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+        subheader.setWrapText(true);
+        root.getChildren().addAll(header, subheader, new Separator());
+
+        Label errorLabel = new Label("");
+        errorLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #dc2626; -fx-font-weight: bold;");
+
+        Map<Integer, List<CheckBox>> checkboxesByCategory = new HashMap<>();
+
+        for (PackageRequirementDAO.Requirement req : requirements) {
+            VBox catBox = new VBox(8);
+            catBox.setStyle(
+                    "-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb;" +
+                            "-fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 14;");
+
+            Label catLabel = new Label(req.categoryName + "   (Choose " + req.quantityRequired + ")");
+            catLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+            catBox.getChildren().add(catLabel);
+
+            List<FoodOption> foods = getFoodsByCategoryId(req.categoryId);
+            List<CheckBox> checks = new ArrayList<>();
+            checkboxesByCategory.put(req.categoryId, checks);
+
+            if (foods.isEmpty()) {
+                Label none = new Label("No dishes available in this category yet.");
+                none.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af; -fx-font-style: italic;");
+                catBox.getChildren().add(none);
+            } else {
+                int maxAllowed = req.quantityRequired;
+                for (FoodOption food : foods) {
+                    CheckBox cb = new CheckBox(food.name);
+                    cb.setUserData(food);
+                    cb.setStyle("-fx-font-size: 12px; -fx-text-fill: #374151;");
+                    cb.selectedProperty().addListener((obs, wasSelected, isNowSelected) -> {
+                        long checkedCount = checks.stream().filter(CheckBox::isSelected).count();
+                        if (isNowSelected && checkedCount > maxAllowed) {
+                            cb.setSelected(false);
+                            errorLabel.setText("You can only choose " + maxAllowed +
+                                    " from " + req.categoryName + ".");
+                        } else {
+                            errorLabel.setText("");
+                        }
+                    });
+                    checks.add(cb);
+                    catBox.getChildren().add(cb);
+                }
+            }
+            root.getChildren().add(catBox);
+        }
+
+        root.getChildren().add(errorLabel);
+
+        Button confirmBtn = new Button("✔ Confirm Selection");
+        confirmBtn.setStyle(
+                "-fx-background-color: #22c55e; -fx-text-fill: white; -fx-font-weight: bold;" +
+                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 10 20; -fx-cursor: hand;");
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.setStyle(
+                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151; -fx-font-size: 13px;" +
+                        "-fx-background-radius: 8; -fx-padding: 10 20; -fx-cursor: hand;");
+
+        confirmBtn.setOnAction(e -> {
+            for (PackageRequirementDAO.Requirement req : requirements) {
+                List<CheckBox> checks = checkboxesByCategory.get(req.categoryId);
+                long selectedCount = checks.stream().filter(CheckBox::isSelected).count();
+                if (selectedCount != req.quantityRequired) {
+                    errorLabel.setText("Please choose exactly " + req.quantityRequired +
+                            " from " + req.categoryName + ".");
+                    return;
+                }
+            }
+
+            StringBuilder summary = new StringBuilder();
+            for (PackageRequirementDAO.Requirement req : requirements) {
+                List<CheckBox> checks = checkboxesByCategory.get(req.categoryId);
+                List<String> chosenNames = new ArrayList<>();
+                for (CheckBox cb : checks) {
+                    if (cb.isSelected()) {
+                        FoodOption fo = (FoodOption) cb.getUserData();
+                        chosenNames.add(fo.name);
+                    }
+                }
+                summary.append(req.categoryName).append(": ")
+                        .append(String.join(", ", chosenNames)).append("\n");
+            }
+            selectedPackageDishesSummary = summary.toString().trim();
+            stage.close();
+        });
+
+        cancelBtn.setOnAction(e -> {
+            selectedPackageDishesSummary = "";
+            stage.close();
+        });
+
+        HBox btnRow = new HBox(10, confirmBtn, cancelBtn);
+        btnRow.setAlignment(Pos.CENTER_RIGHT);
+        root.getChildren().add(btnRow);
+
+        ScrollPane scroll = new ScrollPane(root);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: white; -fx-background: white;");
+
+        stage.setScene(new Scene(scroll, 480, 620));
+        stage.showAndWait();
+    }
+
+    private List<FoodOption> getFoodsByCategoryId(int categoryId) {
+        List<FoodOption> list = new ArrayList<>();
+        String sql = "SELECT id, name FROM foods WHERE category_id = ? ORDER BY name ASC";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, categoryId);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) list.add(new FoodOption(rs.getInt("id"), rs.getString("name")));
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
     }
 
     // ── Utility ────────────────────────────────────────────────────────────

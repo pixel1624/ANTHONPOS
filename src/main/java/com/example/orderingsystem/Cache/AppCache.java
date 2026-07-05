@@ -100,7 +100,8 @@ public class AppCache {
     private List<Order> fetchOrders() {
         List<Order> list = new ArrayList<>();
         String sql = "SELECT id, customer_name, order_date, total_amount, status, notes, " +
-                "payment_method, gcash_reference, amount_received, change_amount " +
+                "payment_method, gcash_reference, amount_received, change_amount, " +
+                "phone_number, location, delivery_time, delivered " +
                 "FROM orders ORDER BY order_date DESC LIMIT 500";
         try (Connection conn = DatabaseConnection.getConnection();
              Statement stmt  = conn.createStatement();
@@ -113,7 +114,8 @@ public class AppCache {
     private List<Order> fetchActiveOrders() {
         List<Order> list = new ArrayList<>();
         String sql = "SELECT id, customer_name, order_date, total_amount, status, notes, " +
-                "payment_method, gcash_reference, amount_received, change_amount " +
+                "payment_method, gcash_reference, amount_received, change_amount, " +
+                "phone_number, location, delivery_time, delivered " +
                 "FROM orders WHERE status = 'Pending' OR DATE(order_date) = CURRENT_DATE " +
                 "ORDER BY order_date DESC";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -135,7 +137,11 @@ public class AppCache {
                 rs.getString("payment_method"),
                 rs.getString("gcash_reference"),
                 rs.getDouble("amount_received"),
-                rs.getDouble("change_amount")
+                rs.getDouble("change_amount"),
+                rs.getString("phone_number"),
+                rs.getString("location"),
+                rs.getString("delivery_time"),
+                rs.getBoolean("delivered")
         );
     }
 

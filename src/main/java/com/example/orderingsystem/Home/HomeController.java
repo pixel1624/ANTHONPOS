@@ -1793,7 +1793,9 @@ public class HomeController {
             layout.getChildren().add(empty);
         } else {
             for (String rawName : dishNames) {
-                String dishName = rawName.trim().replaceAll("^[•\\-\\*]+\\s*", "");
+                String dishName = rawName.trim()
+                        .replaceAll("^[•\\-\\*]+\\s*", "")
+                        .replaceAll("\\s+x\\d+$", "");
                 if (dishName.isEmpty()) continue;
 
                 VBox dishCard = new VBox(4);
@@ -2005,25 +2007,44 @@ public class HomeController {
     private void showFoodReservationItemsWindow(Reservation r) {
         Stage stage = new Stage();
         stage.initModality(Modality.APPLICATION_MODAL);
-        stage.setTitle("Food Reservation — " + r.name);
+        stage.setTitle("Food Reservation Info — " + r.name);
 
-        VBox layout = new VBox(10);
-        layout.setStyle("-fx-padding: 20; -fx-background-color: white;");
-
-        Label header = new Label("🍽  Food Order for: " + r.name);
-        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #111827;");
         String dateStr = (r.date != null && r.date.length() >= 10) ? r.date.substring(0, 10) : "N/A";
         String timeStr = (r.date != null && r.date.length() > 10) ? r.date.substring(11) : "";
-        Label dateLabel = new Label("📅  " + dateStr +
-                (timeStr.isBlank() ? "" : "   🕐  " + timeStr));
-        dateLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
-        Label addrLabel = new Label("📍  " + (r.address == null ? "N/A" : r.address));
-        addrLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
-        Label totalLine = new Label(String.format("💰  Total: ₱%,.2f", r.price));
-        totalLine.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #059669;");
+        String payType = (r.paymentType == null || r.paymentType.isEmpty()) ? "Full" : r.paymentType;
 
-        layout.getChildren().addAll(header, dateLabel, addrLabel,
-                new Separator(), totalLine, new Separator());
+        String info =
+                "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+                        "  FOOD RESERVATION DETAILS\n" +
+                        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+                        "Name        : " + (r.name == null ? "N/A" : r.name) + "\n" +
+                        "Date        : " + dateStr + (timeStr.isBlank() ? "" : "  " + timeStr) + "\n" +
+                        "Contact     : " + (r.contact == null || r.contact.isEmpty() ? "N/A" : r.contact) + "\n" +
+                        "Address     : " + (r.address == null || r.address.isEmpty() ? "N/A" : r.address) + "\n" +
+                        "Status      : " + (r.status == null || r.status.isEmpty() ? "Pending" : r.status) + "\n" +
+                        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+                        "Total       : ₱" + String.format("%,.2f", r.price) + "\n" +
+                        "Pay Type    : " + payType + "\n" +
+                        "Amount Paid : ₱" + String.format("%,.2f", r.amountPaid) + "\n" +
+                        "Balance     : " + (r.balance <= 0 ? "None" : "₱" + String.format("%,.2f", r.balance)) + "\n" +
+                        "Completed   : " + (r.completedDate == null || r.completedDate.isEmpty() ? "N/A" : r.completedDate) + "\n";
+
+        if (r.notes != null && !r.notes.isBlank()) {
+            info += "Notes       : " + r.notes + "\n";
+        }
+
+        info += "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━";
+
+        Label infoLabel = new Label(info);
+        infoLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 12px; -fx-padding: 10;");
+        infoLabel.setWrapText(true);
+
+        VBox layout = new VBox(10, infoLabel);
+        layout.setStyle("-fx-padding: 20; -fx-background-color: white;");
+
+        Label itemsHeader = new Label("🍽  Food Items:");
+        itemsHeader.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
+        layout.getChildren().addAll(new Separator(), itemsHeader);
 
         if (r.customOrder == null || r.customOrder.isBlank()) {
             Label empty = new Label("No food order recorded.");
@@ -2032,7 +2053,9 @@ public class HomeController {
         } else {
             String[] dishNames = r.customOrder.split("\\n");
             for (String rawName : dishNames) {
-                String dishName = rawName.trim().replaceAll("^[•\\-\\*]+\\s*", "");
+                String dishName = rawName.trim()
+                        .replaceAll("^[•\\-\\*]+\\s*", "")
+                        .replaceAll("\\s+x\\d+$", "");
                 if (dishName.isEmpty()) continue;
 
                 VBox dishCard = new VBox(4);
@@ -2100,7 +2123,7 @@ public class HomeController {
         ScrollPane scroll = new ScrollPane(layout);
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background-color: white; -fx-background: white;");
-        stage.setScene(new Scene(scroll, 460, 540));
+        stage.setScene(new Scene(scroll, 460, 560));
         stage.show();
     }
 
@@ -2161,14 +2184,65 @@ public class HomeController {
     private void showOrderItemsWindow(Order o) {
         Stage stage = new Stage();
         stage.initModality(Modality.APPLICATION_MODAL);
-        stage.setTitle("Order #" + o.getId() + " - Items");
-        List<OrderDetail> details = OrderDAO.getOrderDetails(o.getId());
-        VBox layout = new VBox(8);
-        layout.setStyle("-fx-padding: 20;");
+        stage.setTitle("Order Info — Order #" + o.getId());
+
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm");
-        Label header = new Label("Order #" + o.getId() + "  |  " + o.getOrderDate().format(fmt));
-        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14;");
-        layout.getChildren().add(header);
+
+        String customer = (o.getCustomerName() == null || o.getCustomerName().isBlank())
+                ? "Unknown" : o.getCustomerName();
+        String pm = (o.getPaymentMethod() == null || o.getPaymentMethod().isBlank())
+                ? "Cash" : o.getPaymentMethod();
+        String phone = (o.getPhoneNumber() == null || o.getPhoneNumber().isBlank())
+                ? "N/A" : o.getPhoneNumber();
+        String location = (o.getLocation() == null || o.getLocation().isBlank())
+                ? "N/A" : o.getLocation();
+        String deliveryTime = (o.getDeliveryTime() == null || o.getDeliveryTime().isBlank())
+                ? "N/A" : o.getDeliveryTime();
+        String notes = (o.getNotes() == null || o.getNotes().isBlank())
+                ? "None" : o.getNotes();
+        String status = (o.getStatus() == null || o.getStatus().isBlank())
+                ? "Pending" : o.getStatus();
+
+        String info =
+                "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+                        "  ORDER DETAILS\n" +
+                        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+                        "Order #     : " + o.getId() + "\n" +
+                        "Customer    : " + customer + "\n" +
+                        "Date        : " + o.getOrderDate().format(fmt) + "\n" +
+                        "Contact     : " + phone + "\n" +
+                        "Address     : " + location + "\n" +
+                        "Deliver At  : " + deliveryTime + "\n" +
+                        "Status      : " + status + "\n" +
+                        "Delivered   : " + (o.isDelivered() ? "Yes" : "No") + "\n" +
+                        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+                        "Total       : ₱" + String.format("%,.2f", o.getTotalAmount()) + "\n" +
+                        "Payment     : " + pm + "\n";
+
+        if ("Cash".equalsIgnoreCase(pm) && o.getAmountReceived() > 0) {
+            info += "Received    : ₱" + String.format("%,.2f", o.getAmountReceived()) + "\n"
+                    + "Change      : ₱" + String.format("%,.2f", o.getChangeAmount()) + "\n";
+        }
+        if ("GCash".equalsIgnoreCase(pm) && o.getGcashReference() != null && !o.getGcashReference().isBlank()) {
+            info += "GCash Ref   : " + o.getGcashReference() + "\n";
+        }
+
+        info += "Notes       : " + notes + "\n" +
+                "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━";
+
+        Label infoLabel = new Label(info);
+        infoLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 12px; -fx-padding: 10;");
+        infoLabel.setWrapText(true);
+
+        VBox layout = new VBox(10, infoLabel);
+        layout.setStyle("-fx-padding: 20; -fx-background-color: white;");
+
+        // ── Items section ─────────────────────────────────────────────────────
+        List<OrderDetail> details = OrderDAO.getOrderDetails(o.getId());
+        Label itemsHeader = new Label("🧾  Items Ordered:");
+        itemsHeader.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
+        layout.getChildren().addAll(new Separator(), itemsHeader);
+
         if (details.isEmpty()) {
             layout.getChildren().add(new Label("No items found for this order."));
         } else {
@@ -2179,16 +2253,25 @@ public class HomeController {
                 layout.getChildren().add(item);
             }
         }
+
         Label totalLine = new Label(String.format("%-28s ₱%.2f", "TOTAL:", o.getTotalAmount()));
         totalLine.setStyle("-fx-font-family: monospace; -fx-font-size: 13;" +
                 "-fx-font-weight: bold; -fx-padding: 6 0 0 0;");
         layout.getChildren().addAll(new Separator(), totalLine);
+
         Button closeBtn = new Button("Close");
         closeBtn.setOnAction(e -> stage.close());
-        layout.getChildren().add(closeBtn);
+        closeBtn.setStyle(
+                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+        HBox closeBtnRow = new HBox(closeBtn);
+        closeBtnRow.setAlignment(Pos.CENTER_RIGHT);
+        layout.getChildren().add(closeBtnRow);
+
         ScrollPane scroll = new ScrollPane(layout);
         scroll.setFitToWidth(true);
-        stage.setScene(new Scene(scroll, 420, 320));
+        scroll.setStyle("-fx-background-color: white; -fx-background: white;");
+        stage.setScene(new Scene(scroll, 460, 560));
         stage.showAndWait();
     }
 

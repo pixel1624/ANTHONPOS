@@ -50,6 +50,7 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import com.example.orderingsystem.Reservation.PackageDAO;
+import com.example.orderingsystem.Reservation.PackageRequirementDAO;
 
 import java.io.File;
 import java.sql.*;
@@ -1169,66 +1170,200 @@ public class ManagementController {
         dialogStage.initModality(Modality.APPLICATION_MODAL);
         dialogStage.setTitle(isEdit ? "Edit Package" : "Add Package");
         dialogStage.setResizable(false);
+
         Label title = new Label(isEdit ? "Edit Package" : "Add New Package");
         title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
-        Label nameLabel = new Label("Package Name"); nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
-        TextField nameField = new TextField(isEdit ? existing.packageName : ""); nameField.setPromptText("e.g. Package 7..."); nameField.setPrefHeight(40);
+
+        Label nameLabel = new Label("Package Name");
+        nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField nameField = new TextField(isEdit ? existing.packageName : "");
+        nameField.setPromptText("e.g. Package 7...");
+        nameField.setPrefHeight(40);
         nameField.setStyle("-fx-font-size: 13px; -fx-background-color: #0f0f1a; -fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;");
-        Label priceLabel = new Label("Price (₱)"); priceLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
-        TextField priceField = new TextField(isEdit ? String.valueOf((int) existing.price) : ""); priceField.setPromptText("e.g. 30000"); priceField.setPrefHeight(40);
+
+        Label priceLabel = new Label("Price (₱)");
+        priceLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField priceField = new TextField(isEdit ? String.valueOf((int) existing.price) : "");
+        priceField.setPromptText("e.g. 30000");
+        priceField.setPrefHeight(40);
         priceField.setStyle("-fx-font-size: 13px; -fx-background-color: #0f0f1a; -fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;");
         priceField.textProperty().addListener((obs, oldVal, newVal) -> { if (!newVal.matches("[0-9]*\\.?[0-9]*")) priceField.setText(oldVal); });
-        Label dishLabel = new Label("Dish Count"); dishLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
-        TextField dishField = new TextField(isEdit ? (existing.dishCount == null ? "" : existing.dishCount) : ""); dishField.setPromptText("e.g. 14 dishes"); dishField.setPrefHeight(40);
+
+        Label dishLabel = new Label("Dish Count");
+        dishLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField dishField = new TextField(isEdit ? (existing.dishCount == null ? "" : existing.dishCount) : "");
+        dishField.setPromptText("e.g. 14 dishes");
+        dishField.setPrefHeight(40);
         dishField.setStyle("-fx-font-size: 13px; -fx-background-color: #0f0f1a; -fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;");
-        Label guestsLabel = new Label("Max Guests"); guestsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
-        TextField guestsField = new TextField(isEdit ? String.valueOf(existing.maxGuests) : ""); guestsField.setPromptText("e.g. 300"); guestsField.setPrefHeight(40);
+
+        Label guestsLabel = new Label("Max Guests");
+        guestsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextField guestsField = new TextField(isEdit ? String.valueOf(existing.maxGuests) : "");
+        guestsField.setPromptText("e.g. 300");
+        guestsField.setPrefHeight(40);
         guestsField.setStyle("-fx-font-size: 13px; -fx-background-color: #0f0f1a; -fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;");
         guestsField.textProperty().addListener((obs, oldVal, newVal) -> { if (!newVal.matches("[0-9]*")) guestsField.setText(oldVal); });
-        Label descLabel = new Label("Description / Inclusions"); descLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
-        TextArea descArea = new TextArea(isEdit ? (existing.description == null ? "" : existing.description) : ""); descArea.setPromptText("e.g. Good for up to 300 guests\n• 3 Soups..."); descArea.setPrefHeight(130); descArea.setWrapText(true);
+
+        Label descLabel = new Label("Description / Inclusions");
+        descLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        TextArea descArea = new TextArea(isEdit ? (existing.description == null ? "" : existing.description) : "");
+        descArea.setPromptText("e.g. Good for up to 300 guests\n• 3 Soups...");
+        descArea.setPrefHeight(100);
+        descArea.setWrapText(true);
         descArea.setStyle("-fx-font-size: 13px; -fx-control-inner-background: #0f0f1a; -fx-text-fill: #ffffff; -fx-prompt-text-fill: #4b5563; -fx-background-radius: 8; -fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;");
-        Label errorLabel = new Label(""); errorLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #ef4444; -fx-font-weight: bold;");
-        Button confirmBtn = new Button(isEdit ? "Save Changes" : "Add Package"); confirmBtn.setPrefHeight(42);
+
+        // ── NEW: Dish Requirements section ──────────────────────────────────
+        Label reqLabel = new Label("Dish Requirements");
+        reqLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        Label reqHint = new Label("Define which categories (and how many) the client must choose from.");
+        reqHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #6b7280;");
+        reqHint.setWrapText(true);
+
+        VBox requirementRows = new VBox(6);
+
+        List<Category> allCategories = CategoryDAO.getAllCategories();
+
+        java.util.function.Supplier<HBox> newRowFactory = null;
+
+        java.util.function.BiFunction<Integer, Integer, HBox> buildRow = (preselectedCategoryId, presetQty) -> {
+            HBox row = new HBox(8);
+            row.setAlignment(Pos.CENTER_LEFT);
+
+            ComboBox<Category> catCombo = new ComboBox<>();
+            catCombo.getItems().addAll(allCategories);
+            catCombo.setPrefWidth(180);
+            catCombo.setStyle("-fx-font-size: 12px;");
+            if (preselectedCategoryId != null) {
+                for (Category c : allCategories) {
+                    if (c.getId() == preselectedCategoryId) { catCombo.setValue(c); break; }
+                }
+            }
+
+            Spinner<Integer> qtySpinner = new Spinner<>(1, 50, presetQty == null ? 1 : presetQty);
+            qtySpinner.setEditable(true);
+            qtySpinner.setPrefWidth(70);
+
+            Button removeBtn = new Button("✕");
+            removeBtn.setStyle(
+                    "-fx-background-color: #2d2d4e; -fx-text-fill: #ef4444; -fx-font-size: 12px;" +
+                            "-fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand; -fx-padding: 4 10;");
+
+            row.getChildren().addAll(catCombo, qtySpinner, removeBtn);
+            removeBtn.setOnAction(e -> requirementRows.getChildren().remove(row));
+            return row;
+        };
+
+        if (isEdit) {
+            List<PackageRequirementDAO.Requirement> existingReqs =
+                    PackageRequirementDAO.getRequirementsForPackage(existing.id);
+            for (PackageRequirementDAO.Requirement r : existingReqs) {
+                requirementRows.getChildren().add(buildRow.apply(r.categoryId, r.quantityRequired));
+            }
+        }
+
+        Button addRowBtn = new Button("+ Add Requirement");
+        addRowBtn.setStyle(
+                "-fx-background-color: #2d2d4e; -fx-text-fill: #4a6cf7; -fx-font-size: 12px;" +
+                        "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: #4a6cf7;" +
+                        "-fx-border-width: 1; -fx-border-radius: 7; -fx-cursor: hand; -fx-padding: 6 14;");
+        addRowBtn.setOnAction(e -> requirementRows.getChildren().add(buildRow.apply(null, 1)));
+
+        VBox requirementsSection = new VBox(8, reqLabel, reqHint, requirementRows, addRowBtn);
+
+        Label errorLabel = new Label("");
+        errorLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #ef4444; -fx-font-weight: bold;");
+
+        Button confirmBtn = new Button(isEdit ? "Save Changes" : "Add Package");
+        confirmBtn.setPrefHeight(42);
         confirmBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 20;");
-        Button cancelBtn = new Button("Cancel"); cancelBtn.setPrefHeight(42);
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.setPrefHeight(42);
         cancelBtn.setStyle("-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af; -fx-font-size: 13px; -fx-background-radius: 8; -fx-border-color: #3d3d5e; -fx-border-width: 1; -fx-border-radius: 8; -fx-cursor: hand; -fx-padding: 8 20;");
         cancelBtn.setOnAction(e -> dialogStage.close());
+
         confirmBtn.setOnAction(e -> {
             String pkgName  = nameField.getText().trim();
             String priceStr = priceField.getText().trim();
             String dish     = dishField.getText().trim();
             String guestStr = guestsField.getText().trim();
             String desc     = descArea.getText().trim();
+
             if (pkgName.isEmpty())  { errorLabel.setText("Package name is required."); return; }
             if (priceStr.isEmpty()) { errorLabel.setText("Price is required."); return; }
             if (guestStr.isEmpty()) { errorLabel.setText("Max guests is required."); return; }
+
             double price; int maxGuests;
             try { price = Double.parseDouble(priceStr); } catch (NumberFormatException ex) { errorLabel.setText("Please enter a valid price."); return; }
             try { maxGuests = Integer.parseInt(guestStr); } catch (NumberFormatException ex) { errorLabel.setText("Please enter a valid guest count."); return; }
+
+            List<int[]> requirementPairs = new ArrayList<>();
+            for (javafx.scene.Node node : requirementRows.getChildren()) {
+                HBox row = (HBox) node;
+                ComboBox<Category> catCombo = (ComboBox<Category>) row.getChildren().get(0);
+                Spinner<Integer> qtySpinner = (Spinner<Integer>) row.getChildren().get(1);
+                Category selectedCat = catCombo.getValue();
+                if (selectedCat == null) {
+                    errorLabel.setText("Please select a category for every requirement row (or remove it).");
+                    return;
+                }
+                requirementPairs.add(new int[]{ selectedCat.getId(), qtySpinner.getValue() });
+            }
+
             Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
             confirm.setTitle(isEdit ? "Save Changes" : "Add Package");
             confirm.setHeaderText(null);
             confirm.setContentText(isEdit ? "Save changes to \"" + pkgName + "\"?" : "Add \"" + pkgName + "\" as a new package?");
             confirm.showAndWait().ifPresent(result -> {
                 if (result == ButtonType.OK) {
-                    boolean success = isEdit
-                            ? PackageDAO.updatePackage(existing.id, pkgName, price, dish, desc, maxGuests)
-                            : PackageDAO.addPackage(pkgName, price, dish, desc, maxGuests);
-                    if (success) { dialogStage.close(); loadPackages(); }
-                    else errorLabel.setText("Database error. Please try again.");
+                    boolean success;
+                    int packageId;
+                    if (isEdit) {
+                        success = PackageDAO.updatePackage(existing.id, pkgName, price, dish, desc, maxGuests);
+                        packageId = existing.id;
+                    } else {
+                        success = PackageDAO.addPackage(pkgName, price, dish, desc, maxGuests);
+                        // addPackage() currently returns boolean, not the new ID —
+                        // fetch it back by name/price match right after insert.
+                        packageId = success ? findLatestPackageIdByName(pkgName) : -1;
+                    }
+
+                    if (success && packageId > 0) {
+                        PackageRequirementDAO.replaceRequirementsForPackage(packageId, requirementPairs);
+                        dialogStage.close();
+                        loadPackages();
+                    } else {
+                        errorLabel.setText("Database error. Please try again.");
+                    }
                 }
             });
         });
+
         HBox btnRow = new HBox(10, confirmBtn, cancelBtn);
         btnRow.setAlignment(Pos.CENTER_RIGHT);
+
         VBox layout = new VBox(10, title, nameLabel, nameField, priceLabel, priceField,
-                dishLabel, dishField, guestsLabel, guestsField, descLabel, descArea, errorLabel, btnRow);
+                dishLabel, dishField, guestsLabel, guestsField, descLabel, descArea,
+                requirementsSection, errorLabel, btnRow);
         layout.setStyle("-fx-padding: 24; -fx-background-color: #1a1a2e;");
-        Scene dialogScene = new Scene(layout, 480, 580);
+
+        ScrollPane scrollWrap = new ScrollPane(layout);
+        scrollWrap.setFitToWidth(true);
+        scrollWrap.setStyle("-fx-background: #1a1a2e; -fx-background-color: #1a1a2e;");
+
+        Scene dialogScene = new Scene(scrollWrap, 500, 720);
         dialogScene.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ESCAPE) dialogStage.close(); });
         dialogStage.setScene(dialogScene);
         dialogStage.showAndWait();
+    }
+
+    private int findLatestPackageIdByName(String packageName) {
+        List<PackageDAO.Package> all = PackageDAO.getAllPackages();
+        int bestId = -1;
+        for (PackageDAO.Package p : all) {
+            if (p.packageName.equals(packageName) && p.id > bestId) bestId = p.id;
+        }
+        return bestId;
     }
 
     // ══════════════════════════════════════════════════════════════════════
