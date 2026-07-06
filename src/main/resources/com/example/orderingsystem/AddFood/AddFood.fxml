@@ -2,55 +2,29 @@
 
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
 
-<StackPane xmlns="http://javafx.com/javafx"
-           xmlns:fx="http://javafx.com/fxml"
-           fx:controller="com.example.orderingsystem.AddFood.AddFoodController"
-           prefWidth="380"
-           style="-fx-background-color: #f4f6fb;">
+<StackPane prefWidth="380" style="-fx-background-color: #616161;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.AddFood.AddFoodController">
 
-    <VBox spacing="16" maxWidth="340" alignment="CENTER_LEFT"
-          style="-fx-background-color: #ffffff;
-                 -fx-padding: 28 24 24 24;
-                 -fx-background-radius: 14;
-                 -fx-border-radius: 14;
-                 -fx-border-color: #e5e7eb;
-                 -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 12, 0, 0, 4);">
+    <VBox alignment="CENTER_LEFT" maxWidth="340" spacing="16" style="-fx-background-color: #ffffff;                  -fx-padding: 28 24 24 24;                  -fx-background-radius: 14;                  -fx-border-radius: 14;                  -fx-border-color: #e5e7eb;                  -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 12, 0, 0, 4);">
 
-        <Label text="Add Food Item"
-               style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+        <Label style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="Add Food Item" />
 
-        <Separator/>
+        <Separator />
 
         <VBox spacing="4">
-            <Label text="Food Name" style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
-            <TextField fx:id="nameField" promptText="e.g. Chicken Adobo"
-                       prefHeight="40"
-                       style="-fx-font-size: 14px; -fx-background-radius: 8;
-                              -fx-border-radius: 8; -fx-border-color: #e5e7eb; -fx-padding: 8 12;"/>
+            <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Food Name" />
+            <TextField fx:id="nameField" prefHeight="40" promptText="e.g. Chicken Adobo" style="-fx-font-size: 14px; -fx-background-radius: 8;                               -fx-border-radius: 8; -fx-border-color: #e5e7eb; -fx-padding: 8 12;" />
         </VBox>
 
         <VBox spacing="4">
-            <Label text="Selling Price (shown in ordering)"
-                   style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #6b7280;"/>
-            <TextField fx:id="sellingPriceField" promptText="e.g. 250.00"
-                       prefHeight="40"
-                       style="-fx-font-size: 14px; -fx-background-radius: 8;
-                              -fx-border-radius: 8; -fx-border-color: #e5e7eb; -fx-padding: 8 12;"/>
-            <Label text="💡 This is the price customers will pay. You can add ingredients later in Recipe Costing."
-                   style="-fx-font-size: 11px; -fx-text-fill: #9ca3af;"/>
+            <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Selling Price (shown in ordering)" />
+            <TextField fx:id="sellingPriceField" prefHeight="40" promptText="e.g. 250.00" style="-fx-font-size: 14px; -fx-background-radius: 8;                               -fx-border-radius: 8; -fx-border-color: #e5e7eb; -fx-padding: 8 12;" />
+            <Label style="-fx-font-size: 11px; -fx-text-fill: #9ca3af;" text="💡 This is the price customers will pay. You can add ingredients later in Recipe Costing." />
         </VBox>
 
         <HBox spacing="10">
-            <Button text="Cancel" onAction="#handleCancel"
-                    HBox.hgrow="ALWAYS" maxWidth="Infinity" prefHeight="40"
-                    style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;
-                           -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
-            <Button text="Save Food" onAction="#handleSave"
-                    HBox.hgrow="ALWAYS" maxWidth="Infinity" prefHeight="40"
-                    style="-fx-background-color: #4a6cf7; -fx-text-fill: white;
-                           -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;"/>
+            <Button maxWidth="Infinity" onAction="#handleCancel" prefHeight="40" style="-fx-background-color: red; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;" text="Cancel" HBox.hgrow="ALWAYS" />
+            <Button maxWidth="Infinity" onAction="#handleSave" prefHeight="40" style="-fx-background-color: green; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;" text="Save Food" HBox.hgrow="ALWAYS" />
         </HBox>
 
     </VBox>

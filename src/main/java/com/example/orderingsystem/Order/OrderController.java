@@ -146,10 +146,10 @@ public class OrderController {
         amBtn.setMinWidth(52);
         pmBtn.setMinWidth(52);
 
-        String toggleActive   = "-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+        String toggleActive   = "-fx-background-color: #000000; -fx-text-fill: white; " +
                 "-fx-font-weight: bold; -fx-font-size: 14px; " +
                 "-fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;";
-        String toggleInactive = "-fx-background-color: #e5e7eb; -fx-text-fill: #374151; " +
+        String toggleInactive = "-fx-background-color: #FFFFFF; -fx-text-fill: #000000; " +
                 "-fx-font-weight: bold; -fx-font-size: 14px; " +
                 "-fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;";
 
@@ -168,13 +168,13 @@ public class OrderController {
         spinnerRow.setAlignment(Pos.CENTER);
 
         Button setBtn = new Button("Set Time");
-        setBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+        setBtn.setStyle("-fx-background-color: #000000; -fx-text-fill: white; " +
                 "-fx-font-weight: bold; -fx-font-size: 14px; " +
                 "-fx-background-radius: 10; -fx-padding: 10 30; -fx-cursor: hand;");
         setBtn.setMaxWidth(Double.MAX_VALUE);
 
         Button cancelBtn = new Button("Cancel");
-        cancelBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151; " +
+        cancelBtn.setStyle("-fx-background-color: #FFFFFF; -fx-text-fill: #000000; " +
                 "-fx-font-size: 13px; -fx-background-radius: 10; " +
                 "-fx-padding: 10 20; -fx-cursor: hand;");
 
@@ -200,10 +200,10 @@ public class OrderController {
         HBox.setHgrow(setBtn, Priority.ALWAYS);
 
         Label title = new Label("Select Time");
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+        title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
 
         VBox layout = new VBox(18, title, spinnerRow, btnRow);
-        layout.setStyle("-fx-padding: 28; -fx-background-color: white; -fx-alignment: center;");
+        layout.setStyle("-fx-padding: 28; -fx-background-color: #616161; -fx-alignment: center;");
         layout.setPrefWidth(400);
 
         dialog.setScene(new Scene(layout));

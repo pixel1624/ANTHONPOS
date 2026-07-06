@@ -161,6 +161,16 @@ public class ReservationController {
         foodPaymentfullORdown.getItems().addAll("Full", "Down");
         foodPaymentComboBox.getItems().addAll("Cash", "GCash");
 
+        stylePaymentCombo(eventPaymentComboBox, null);
+        stylePaymentCombo(eventPaymentfullORdown, null);
+        stylePaymentCombo(foodPaymentComboBox, null);
+        stylePaymentCombo(foodPaymentfullORdown, null);
+
+        eventPaymentComboBox.valueProperty().addListener((obs, oldVal, newVal) -> stylePaymentCombo(eventPaymentComboBox, newVal));
+        eventPaymentfullORdown.valueProperty().addListener((obs, oldVal, newVal) -> stylePaymentCombo(eventPaymentfullORdown, newVal));
+        foodPaymentComboBox.valueProperty().addListener((obs, oldVal, newVal) -> stylePaymentCombo(foodPaymentComboBox, newVal));
+        foodPaymentfullORdown.valueProperty().addListener((obs, oldVal, newVal) -> stylePaymentCombo(foodPaymentfullORdown, newVal));
+
         populatePackagesList();
         populateFoodMenuList();
         loadDashboardStats();
@@ -286,13 +296,14 @@ public class ReservationController {
         }
 
         HBox orderLayout = new HBox(12);
-        orderLayout.setPrefHeight(520);
+        orderLayout.setPrefHeight(360);
+        orderLayout.setMaxHeight(360);
         VBox.setVgrow(orderLayout, Priority.ALWAYS);
 
         // LEFT: Categories
         VBox categoryPane = new VBox(8);
-        categoryPane.setPrefWidth(155);
-        categoryPane.setMinWidth(140);
+        categoryPane.setPrefWidth(135);
+        categoryPane.setMinWidth(125);
         categoryPane.setStyle(
                 "-fx-background-color: #f9fafb; -fx-background-radius: 10; " +
                         "-fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-padding: 10;");
@@ -329,8 +340,8 @@ public class ReservationController {
 
         // RIGHT: Cart
         VBox cartPane = new VBox(8);
-        cartPane.setPrefWidth(310);
-        cartPane.setMinWidth(280);
+        cartPane.setPrefWidth(260);
+        cartPane.setMinWidth(240);
         cartPane.setStyle(
                 "-fx-background-color: #f9fafb; -fx-background-radius: 10; " +
                         "-fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-padding: 10;");
@@ -437,11 +448,10 @@ public class ReservationController {
 
         VBox info = new VBox(2);
         HBox.setHgrow(info, Priority.ALWAYS);
-        Label nameL = new Label(item.name);
+        Label nameL = new Label(item.name + " - ₱" + String.format("%,.2f", item.price));
+        nameL.setWrapText(true);
         nameL.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
-        Label priceL = new Label("₱" + String.format("%,.2f", item.price));
-        priceL.setStyle("-fx-font-size: 12px; -fx-text-fill: #4a6cf7;");
-        info.getChildren().addAll(nameL, priceL);
+        info.getChildren().add(nameL);
 
         Button addBtn = new Button("+ Add");
         addBtn.setStyle(
@@ -477,7 +487,9 @@ public class ReservationController {
     // ── Cart table ─────────────────────────────────────────────────────────
     private TableView<FoodCartItem> buildFoodCartTable() {
         TableView<FoodCartItem> table = new TableView<>(foodCartItems);
-        table.setStyle("-fx-font-size: 12px;");
+        table.setPrefHeight(250);
+        table.setMinHeight(180);
+        table.setStyle("-fx-font-size: 12px; -fx-text-fill: black; -fx-control-inner-background: white; -fx-table-cell-border-color: #d1d5db;");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("No items added yet"));
 
@@ -549,7 +561,7 @@ public class ReservationController {
             {
                 btn.setStyle(
                         "-fx-background-color: transparent; -fx-font-size: 14px; " +
-                                "-fx-cursor: hand; -fx-padding: 2 4;");
+                                "-fx-text-fill: black; -fx-cursor: hand; -fx-padding: 2 4;");
                 btn.setTooltip(new Tooltip("Select packaging for this item"));
                 btn.setOnAction(e -> {
                     if (getIndex() < 0 || getIndex() >= getTableView().getItems().size()) return;
@@ -563,9 +575,9 @@ public class ReservationController {
                 FoodCartItem ci = getTableView().getItems().get(getIndex());
                 btn.setStyle(ci.hasPackaging()
                         ? "-fx-background-color: #dcfce7; -fx-background-radius: 6; " +
-                          "-fx-font-size: 13px; -fx-cursor: hand; -fx-padding: 2 4;"
+                          "-fx-text-fill: black; -fx-font-size: 13px; -fx-cursor: hand; -fx-padding: 2 4;"
                         : "-fx-background-color: #fee2e2; -fx-background-radius: 6; " +
-                          "-fx-font-size: 13px; -fx-cursor: hand; -fx-padding: 2 4;");
+                          "-fx-text-fill: black; -fx-font-size: 13px; -fx-cursor: hand; -fx-padding: 2 4;");
                 setGraphic(btn);
             }
         });
@@ -826,7 +838,7 @@ public class ReservationController {
             info.getChildren().addAll(nameLabel, guestLabel);
 
             Label priceLabel = new Label("₱" + String.format("%,.2f", pkg.price));
-            priceLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
+            priceLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #000000;");
             priceLabel.setMinWidth(Region.USE_PREF_SIZE);
             row.getChildren().addAll(info, priceLabel);
             packagesListBox.getChildren().add(row);
@@ -845,22 +857,22 @@ public class ReservationController {
             return;
         }
         for (Map.Entry<String, List<FoodReservationMenuDAO.MenuItem>> entry : menuByCategory.entrySet()) {
+            VBox categoryCard = new VBox(6);
+            categoryCard.setPadding(new Insets(9, 10, 9, 10));
+            categoryCard.setStyle("-fx-background-color: #f9fafb; -fx-background-radius: 8; " +
+                    "-fx-border-color: #e5e7eb; -fx-border-radius: 8;");
+
             Label sectionLabel = new Label("▸ " + entry.getKey());
-            sectionLabel.setStyle(
-                    "-fx-font-size: 12px; -fx-font-weight: bold; " +
-                            "-fx-text-fill: #4a6cf7; -fx-padding: 8 0 2 0;");
-            foodMenuListBox.getChildren().add(sectionLabel);
+            sectionLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+            categoryCard.getChildren().add(sectionLabel);
+
             for (FoodReservationMenuDAO.MenuItem item : entry.getValue()) {
-                HBox row = new HBox();
-                row.setAlignment(Pos.CENTER_LEFT);
-                Label nameLabel = new Label("  " + item.name);
-                nameLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #374151;");
-                HBox.setHgrow(nameLabel, Priority.ALWAYS);
-                Label priceLabel = new Label("₱" + String.format("%,.2f", item.price));
-                priceLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
-                row.getChildren().addAll(nameLabel, priceLabel);
-                foodMenuListBox.getChildren().add(row);
+                Label itemLabel = new Label(item.name + " - ₱" + String.format("%,.2f", item.price));
+                itemLabel.setWrapText(true);
+                itemLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #111827; -fx-padding: 2 0 2 12;");
+                categoryCard.getChildren().add(itemLabel);
             }
+            foodMenuListBox.getChildren().add(categoryCard);
         }
     }
 
@@ -954,10 +966,54 @@ public class ReservationController {
         clockStage.showAndWait();
     }
 
+    private String paymentComboBaseStyle() {
+        return "-fx-font-size: 14px; -fx-background-radius: 10; " +
+                "-fx-border-radius: 10; -fx-border-color: #e5e7eb; " +
+                "-fx-background-color: #ffffff; -fx-text-fill: #111827;";
+    }
+
+    private String paymentTextColor(String value) {
+        return ("GCash".equalsIgnoreCase(value) || "Down".equalsIgnoreCase(value) || "Downpayment".equalsIgnoreCase(value))
+                ? "white" : "black";
+    }
+
+    private void stylePaymentCombo(ComboBox<String> combo, String value) {
+        if (combo == null) return;
+        if ("GCash".equalsIgnoreCase(value)) {
+            combo.setStyle("-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; " +
+                    "-fx-border-color: #0ea5e9; -fx-background-color: #0ea5e9; -fx-text-fill: white;");
+        } else if ("Cash".equalsIgnoreCase(value) || "Full".equalsIgnoreCase(value)) {
+            combo.setStyle("-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; " +
+                    "-fx-border-color: #22c55e; -fx-background-color: #dcfce7; -fx-text-fill: black;");
+        } else if ("Down".equalsIgnoreCase(value) || "Downpayment".equalsIgnoreCase(value)) {
+            combo.setStyle("-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; " +
+                    "-fx-border-color: #111827; -fx-background-color: #111827; -fx-text-fill: white;");
+        } else {
+            combo.setStyle(paymentComboBaseStyle());
+        }
+
+        combo.setButtonCell(new ListCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item);
+                setStyle("-fx-text-fill: " + paymentTextColor(item) + "; -fx-font-size: 14px;");
+            }
+        });
+        combo.setCellFactory(list -> new ListCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item);
+                setStyle("-fx-text-fill: #111827; -fx-font-size: 14px;");
+            }
+        });
+    }
+
     // ── Payment handlers ───────────────────────────────────────────────────
     @FXML
     private void handlePaymentTypeChanged() {
         String selected = eventPaymentfullORdown.getValue();
+        stylePaymentCombo(eventPaymentfullORdown, selected);
+        stylePaymentCombo(eventPaymentComboBox, eventPaymentComboBox.getValue());
         boolean isDown  = "Down".equals(selected);
         eventAmountPaidField.setVisible(isDown); eventAmountPaidField.setManaged(isDown);
         eventBalanceLabel.setVisible(isDown);    eventBalanceLabel.setManaged(isDown);
@@ -993,6 +1049,8 @@ public class ReservationController {
     @FXML
     private void handleFoodPaymentTypeChanged() {
         String selected = foodPaymentfullORdown.getValue();
+        stylePaymentCombo(foodPaymentfullORdown, selected);
+        stylePaymentCombo(foodPaymentComboBox, foodPaymentComboBox.getValue());
         boolean isDown  = "Down".equals(selected);
         foodAmountPaidField.setVisible(isDown); foodAmountPaidField.setManaged(isDown);
         foodBalanceLabel.setVisible(isDown);    foodBalanceLabel.setManaged(isDown);
@@ -1516,11 +1574,13 @@ public class ReservationController {
             eventPaymentComboBox.setValue(null);
             eventPaymentComboBox.setVisible(false);
             eventPaymentComboBox.setManaged(false);
+            stylePaymentCombo(eventPaymentComboBox, null);
         }
         if (eventPaymentfullORdown != null) {
             eventPaymentfullORdown.setValue(null);
             eventPaymentfullORdown.setVisible(false);
             eventPaymentfullORdown.setManaged(false);
+            stylePaymentCombo(eventPaymentfullORdown, null);
         }
         if (eventAmountPaidField != null) {
             eventAmountPaidField.clear();
@@ -1541,10 +1601,16 @@ public class ReservationController {
         if (foodTimeField != null)      foodTimeField.clear();
         if (foodAddressField != null)   foodAddressField.clear();
         if (foodContactField != null)   foodContactField.clear();
-        if (foodPaymentComboBox != null) foodPaymentComboBox.setValue(null);
+        if (foodPaymentComboBox != null) {
+            foodPaymentComboBox.setValue(null);
+            stylePaymentCombo(foodPaymentComboBox, null);
+        }
         if (foodPackageField != null)   foodPackageField.clear();
         if (foodNotesField != null)     foodNotesField.clear();
-        if (foodPaymentfullORdown != null) foodPaymentfullORdown.setValue(null);
+        if (foodPaymentfullORdown != null) {
+            foodPaymentfullORdown.setValue(null);
+            stylePaymentCombo(foodPaymentfullORdown, null);
+        }
         if (foodAmountPaidField != null) {
             foodAmountPaidField.clear();
             foodAmountPaidField.setVisible(false);
