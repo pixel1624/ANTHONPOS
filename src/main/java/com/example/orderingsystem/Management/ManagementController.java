@@ -778,7 +778,11 @@ public class ManagementController {
                     int idx = getIndex();
                     if (idx < 0 || idx >= getTableView().getItems().size()) return;
                     ResHistoryRow row = getTableView().getItems().get(idx);
-                    showReservationItems(row.id, row.name, row.packageDisplay, row.price);
+                    if ("Food".equalsIgnoreCase(row.type)) {
+                        showReservationItems(row.id, row.name, row.packageDisplay, row.price);
+                    } else {
+                        showEventDishSelections(row.id, row.name, row.packageDisplay, row.price);
+                    }
                 });
                 completeBtn.setOnAction(e -> {
                     int idx = getIndex();
@@ -810,9 +814,9 @@ public class ManagementController {
                     return;
                 }
                 ResHistoryRow row = getTableView().getItems().get(getIndex());
-                boolean isFood = "Food".equalsIgnoreCase(row.type);
-                viewBtn.setVisible(isFood);
-                viewBtn.setManaged(isFood);
+
+                viewBtn.setVisible(true);
+                viewBtn.setManaged(true);
                 setGraphic(box);
             }
         });
@@ -1004,6 +1008,147 @@ public class ManagementController {
         VBox.setVgrow(tableWrap, Priority.ALWAYS);
 
         Scene scene = new Scene(root, 580, 500);
+        scene.setOnKeyPressed(ev -> { if (ev.getCode() == KeyCode.ESCAPE) stage.close(); });
+        stage.setScene(scene);
+        stage.showAndWait();
+    }
+
+// ══════════════════════════════════════════════════════════════════════
+// VIEW EVENT DISH SELECTIONS DIALOG
+// ══════════════════════════════════════════════════════════════════════
+
+    private void showEventDishSelections(int reservationId, String clientName,
+                                         String packageDisplay, double reservationTotal) {
+
+        String customOrder = null;
+        String sql = "SELECT custom_order FROM Reservation WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, reservationId);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) customOrder = rs.getString("custom_order");
+        } catch (SQLException e) {
+            e.printStackTrace();
+            Alert err = new Alert(Alert.AlertType.ERROR);
+            err.setTitle("Error");
+            err.setHeaderText(null);
+            err.setContentText("Failed to load dish selections for this reservation.\n" + e.getMessage());
+            err.show();
+            return;
+        }
+
+        Stage stage = new Stage();
+        stage.initModality(Modality.APPLICATION_MODAL);
+        stage.setTitle("Dish Selections — " + clientName + "  (#" + reservationId + ")");
+        stage.setResizable(true);
+        stage.setMinWidth(480);
+        stage.setMinHeight(360);
+
+        Label titleLbl = new Label("📦  Package Dish Selections");
+        titleLbl.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
+
+        Label clientLbl = new Label("Client:  " + clientName);
+        clientLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
+
+        Label packageLbl = new Label("Package:  " + (packageDisplay == null || packageDisplay.isBlank()
+                ? "—" : packageDisplay));
+        packageLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
+
+        Label idLbl = new Label("Reservation ID:  #" + reservationId);
+        idLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #4b5563;");
+
+        VBox headerBox = new VBox(4, titleLbl, clientLbl, packageLbl, idLbl);
+        headerBox.setStyle(
+                "-fx-background-color: #1a1a2e; -fx-padding: 16 20; " +
+                        "-fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;");
+
+        VBox listBox = new VBox(10);
+        listBox.setStyle("-fx-padding: 16 18; -fx-background-color: #0f0f1a;");
+        VBox.setVgrow(listBox, Priority.ALWAYS);
+
+        if (customOrder == null || customOrder.isBlank()) {
+            Label empty = new Label("No dish selections were recorded for this package\n" +
+                    "(the client may not have gone through the dish picker, or this\n" +
+                    "package had no defined dish requirements).");
+            empty.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 13px;");
+            empty.setWrapText(true);
+            listBox.getChildren().add(empty);
+        } else {
+            String[] lines = customOrder.split("\\n");
+            boolean parsedAny = false;
+            for (String line : lines) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) continue;
+                int colonIdx = trimmed.indexOf(':');
+                if (colonIdx == -1) continue;
+                parsedAny = true;
+
+                String category = trimmed.substring(0, colonIdx).trim();
+                String dishesStr = trimmed.substring(colonIdx + 1).trim();
+
+                VBox catCard = new VBox(6);
+                catCard.setStyle(
+                        "-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; " +
+                                "-fx-border-width: 1; -fx-border-radius: 10; -fx-background-radius: 10; " +
+                                "-fx-padding: 12 14;");
+
+                Label catLbl = new Label("📋  " + category);
+                catLbl.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #a78bfa;");
+                catCard.getChildren().add(catLbl);
+
+                if (dishesStr.isEmpty()) {
+                    Label noneLbl = new Label("No dishes selected.");
+                    noneLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-font-style: italic;");
+                    catCard.getChildren().add(noneLbl);
+                } else {
+                    for (String dish : dishesStr.split(",")) {
+                        String d = dish.trim();
+                        if (d.isEmpty()) continue;
+                        Label dishLbl = new Label("•  " + d);
+                        dishLbl.setStyle("-fx-font-size: 13px; -fx-text-fill: #e2e8f0; -fx-padding: 1 0 1 8;");
+                        catCard.getChildren().add(dishLbl);
+                    }
+                }
+                listBox.getChildren().add(catCard);
+            }
+            if (!parsedAny) {
+                Label raw = new Label(customOrder);
+                raw.setStyle("-fx-text-fill: #e2e8f0; -fx-font-size: 12px;");
+                raw.setWrapText(true);
+                listBox.getChildren().add(raw);
+            }
+        }
+
+        ScrollPane scroll = new ScrollPane(listBox);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: #0f0f1a; -fx-background: #0f0f1a;");
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        Label totalLbl = new Label("Package Total:  " + String.format("₱%,.2f", reservationTotal));
+        totalLbl.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #22c55e;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button closeBtn = new Button("Close");
+        closeBtn.setPrefWidth(120);
+        closeBtn.setPrefHeight(38);
+        closeBtn.setStyle(
+                "-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+                        "-fx-font-size: 13px; -fx-font-weight: bold; " +
+                        "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 24;");
+        closeBtn.setOnAction(e -> stage.close());
+
+        HBox footer = new HBox(totalLbl, spacer, closeBtn);
+        footer.setAlignment(Pos.CENTER_LEFT);
+        footer.setStyle(
+                "-fx-background-color: #1a1a2e; -fx-padding: 14 18; " +
+                        "-fx-border-color: #2d2d4e; -fx-border-width: 1 0 0 0;");
+
+        VBox root = new VBox(headerBox, scroll, footer);
+        root.setStyle("-fx-background-color: #0f0f1a;");
+
+        Scene scene = new Scene(root, 520, 480);
         scene.setOnKeyPressed(ev -> { if (ev.getCode() == KeyCode.ESCAPE) stage.close(); });
         stage.setScene(scene);
         stage.showAndWait();

@@ -417,39 +417,35 @@ public class HomeController {
         }
 
         // ── Phone ─────────────────────────────────────────────────────────────────
-        Label phoneLabel = new Label();
-        if (o.getPhoneNumber() != null && !o.getPhoneNumber().isBlank()) {
-            phoneLabel.setText("📞  " + o.getPhoneNumber());
-            phoneLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #374151;");
-            card.getChildren().add(phoneLabel);
-        }
+        String phoneDisplay = (o.getPhoneNumber() == null || o.getPhoneNumber().isBlank())
+                ? "N/A" : o.getPhoneNumber();
+        Label phoneLabel = new Label("📞  " + phoneDisplay);
+        phoneLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #374151;");
+        card.getChildren().add(phoneLabel);
 
-        // ── Location ──────────────────────────────────────────────────────────────
-        Label locLabel = new Label();
-        if (o.getLocation() != null && !o.getLocation().isBlank()) {
-            locLabel.setText("📍  " + o.getLocation());
-            locLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #374151;");
-            locLabel.setWrapText(true);
-            card.getChildren().add(locLabel);
-        }
+// ── Location ──────────────────────────────────────────────────────────────
+        String locationDisplay = (o.getLocation() == null || o.getLocation().isBlank())
+                ? "N/A" : o.getLocation();
+        Label locLabel = new Label("📍  " + locationDisplay);
+        locLabel.setStyle("-fx-font-size: 11; -fx-text-fill: #374151;");
+        locLabel.setWrapText(true);
+        card.getChildren().add(locLabel);
 
-        // ── Delivery time ─────────────────────────────────────────────────────────
-        Label deliveryTimeLabel = new Label();
-        if (o.getDeliveryTime() != null && !o.getDeliveryTime().isBlank()) {
-            deliveryTimeLabel.setText("⏰  Deliver at: " + o.getDeliveryTime());
-            deliveryTimeLabel.setStyle("-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #7c3aed;");
-            card.getChildren().add(deliveryTimeLabel);
-        }
+// ── Delivery time ─────────────────────────────────────────────────────────
+        String deliveryDisplay = (o.getDeliveryTime() == null || o.getDeliveryTime().isBlank())
+                ? "N/A" : o.getDeliveryTime();
+        Label timeLabel = new Label("⏰  Deliver at: " + deliveryDisplay);
+        timeLabel.setStyle("-fx-font-size: 11; -fx-font-weight: bold; -fx-text-fill: #7c3aed;");
+        card.getChildren().add(timeLabel);
 
-        // ── Notes ─────────────────────────────────────────────────────────────────
-        Label notesLabel = new Label();
-        if (o.getNotes() != null && !o.getNotes().isBlank()) {
-            notesLabel.setText("📝  " + o.getNotes());
-            notesLabel.setStyle(
-                    "-fx-font-size: 11; -fx-text-fill: #6b7280; -fx-font-style: italic;");
-            notesLabel.setWrapText(true);
-            card.getChildren().add(notesLabel);
-        }
+// ── Notes ─────────────────────────────────────────────────────────────────
+        String notesDisplay = (o.getNotes() == null || o.getNotes().isBlank())
+                ? "None" : o.getNotes();
+        Label notesLabel = new Label("📝  " + notesDisplay);
+        notesLabel.setStyle(
+                "-fx-font-size: 11; -fx-text-fill: #6b7280; -fx-font-style: italic;");
+        notesLabel.setWrapText(true);
+        card.getChildren().add(notesLabel);
 
         // ── Delivered badge ───────────────────────────────────────────────────────
         boolean alreadyDelivered = o.isDelivered();
@@ -543,10 +539,10 @@ public class HomeController {
                         o.setStatus(fs);
 
                         customerLabel.setText("👤  " + fn);
-                        phoneLabel.setText(fp.isEmpty() ? "" : "📞  " + fp);
-                        locLabel.setText(floc.isEmpty() ? "" : "📍  " + floc);
-                        deliveryTimeLabel.setText(fd.isEmpty() ? "" : "⏰  Deliver at: " + fd);
-                        notesLabel.setText(fnotes.isEmpty() ? "" : "📝  " + fnotes);
+                        phoneLabel.setText("📞  " + (fp.isEmpty() ? "N/A" : fp));
+                        locLabel.setText("📍  " + (floc.isEmpty() ? "N/A" : floc));
+                        timeLabel.setText("⏰  Deliver at: " + (fd.isEmpty() ? "N/A" : fd));
+                        notesLabel.setText("📝  " + (fnotes.isEmpty() ? "None" : fnotes));
                         updateChip(statusChip, fs);
 
                         if (deducted) {
@@ -1818,62 +1814,123 @@ public class HomeController {
                 stmt.setInt(1, reservationId);
                 ResultSet rs = stmt.executeQuery();
                 if (rs.next()) {
-                    String type = rs.getString("TYPE_OF_RESERVATION");
+                    Reservation r = mapReservation(rs);
+
+                    String payType = (r.paymentType == null || r.paymentType.isEmpty()) ? "Full" : r.paymentType;
+                    boolean isFood = "Food".equalsIgnoreCase(r.type);
+
                     StringBuilder sb = new StringBuilder();
-                    sb.append("Name        : ").append(rs.getString("NAME_OF_CLIENT")).append("\n");
-                    sb.append("Type        : ").append(type == null ? "N/A" : type).append("\n");
-                    sb.append("Date        : ").append(rs.getString("DATE")).append("\n");
-                    String pkgName = rs.getString("PACKAGE_NAME");
-                    int pkgNum = rs.getInt("ORDER_PACKAGE");
-                    sb.append("Package     : ").append(
-                            pkgName == null || pkgName.isEmpty()
-                                    ? "Package " + pkgNum : pkgName).append("\n");
-                    if (!"Food".equals(type))
-                        sb.append("Total Guests: ").append(rs.getInt("TOTAL_GUESTS")).append("\n");
-                    sb.append("Address     : ").append(rs.getString("ADDRESS")).append("\n");
-                    String contact = rs.getString("CONTACT_NUMBER");
-                    sb.append("Contact     : ").append(contact == null ? "N/A" : contact).append("\n");
-                    String payment = rs.getString("PAYMENT_METHOD");
-                    sb.append("Payment     : ").append(payment == null ? "N/A" : payment).append("\n");
-                    String status = rs.getString("STATUS_OF_ORDER");
-                    sb.append("Status      : ").append(status == null ? "Pending" : status).append("\n");
-                    double price = rs.getDouble("PRICE");
-                    sb.append("Price       : ").append(
-                            price <= 0 ? "Not set"
-                                    : "₱" + String.format("%,.2f", price)).append("\n");
-                    String payType = rs.getString("PAYMENT_TYPE");
-                    sb.append("Pay Type    : ").append(
-                            payType == null || payType.isEmpty() ? "Full" : payType).append("\n");
-                    sb.append("Amount Paid : ₱").append(
-                            String.format("%,.2f", rs.getDouble("AMOUNT_PAID"))).append("\n");
-                    double bal = rs.getDouble("BALANCE");
-                    sb.append("Balance     : ").append(
-                            bal <= 0 ? "None" : "₱" + String.format("%,.2f", bal)).append("\n");
-                    String compDate = rs.getString("COMPLETED_DATE");
-                    sb.append("Completed   : ").append(
-                            compDate == null || compDate.isEmpty() ? "N/A" : compDate).append("\n");
-                    if ("Food".equals(type)) {
-                        String co = rs.getString("CUSTOM_ORDER");
-                        sb.append("Order       : ").append(co == null ? "N/A" : co).append("\n");
+                    sb.append("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+                    sb.append("  RESERVATION DETAILS\n");
+                    sb.append("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+                    sb.append("Name        : ").append(r.name == null || r.name.isBlank() ? "N/A" : r.name).append("\n");
+                    sb.append("Type        : ").append(r.type == null ? "N/A" : r.type).append("\n");
+                    sb.append("Date        : ").append(r.date == null || r.date.isBlank() ? "N/A" : r.date).append("\n");
+                    if (!isFood) {
+                        String pkgDisplay = (r.packageName == null || r.packageName.isBlank())
+                                ? (r.orderPackage > 0 ? "Package " + r.orderPackage : "N/A")
+                                : r.packageName;
+                        sb.append("Package     : ").append(pkgDisplay).append("\n");
+                        sb.append("Total Guests: ").append(r.totalGuests).append("\n");
                     }
-                    String notes = rs.getString("NOTES");
-                    sb.append("Notes       : ").append(
-                            notes == null || notes.isEmpty() ? "None" : notes);
-                    String finalInfo = sb.toString();
+                    sb.append("Contact     : ").append(r.contact == null || r.contact.isBlank() ? "N/A" : r.contact).append("\n");
+                    sb.append("Address     : ").append(r.address == null || r.address.isBlank() ? "N/A" : r.address).append("\n");
+                    sb.append("Status      : ").append(r.status == null || r.status.isBlank() ? "Pending" : r.status).append("\n");
+                    sb.append("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
+                    sb.append("Price       : ").append(
+                            r.price <= 0 ? "Not set" : "₱" + String.format("%,.2f", r.price)).append("\n");
+                    sb.append("Pay Type    : ").append(payType).append("\n");
+                    sb.append("Amount Paid : ₱").append(String.format("%,.2f", r.amountPaid)).append("\n");
+                    sb.append("Balance     : ").append(
+                            r.balance <= 0 ? "None" : "₱" + String.format("%,.2f", r.balance)).append("\n");
+                    sb.append("Completed   : ").append(
+                            r.completedDate == null || r.completedDate.isEmpty() ? "N/A" : r.completedDate).append("\n");
+                    sb.append("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+
+                    final String finalInfo = sb.toString();
+
                     javafx.application.Platform.runLater(() -> {
                         Stage infoStage = new Stage();
                         infoStage.initModality(Modality.APPLICATION_MODAL);
-                        infoStage.setTitle("Reservation Info");
+                        infoStage.setTitle("Reservation Info — " + (r.name == null ? "" : r.name));
                         infoStage.setResizable(false);
+
                         Label infoLabel = new Label(finalInfo);
                         infoLabel.setWrapText(true);
-                        infoLabel.setStyle(
-                                "-fx-font-family:monospace;-fx-font-size:13;-fx-padding:20;");
+                        infoLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 12px; -fx-padding: 10;");
+
+                        VBox layout = new VBox(10, infoLabel);
+                        layout.setStyle("-fx-padding: 20; -fx-background-color: white;");
+
+                        // ── Package Selected (Event) or Food Order (Food) ──────────
+                        VBox bottomSection = new VBox(6);
+                        bottomSection.setStyle(
+                                "-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb;" +
+                                        "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8;" +
+                                        "-fx-padding: 10;");
+
+                        if (isFood) {
+                            String orderSummary = (r.customOrder == null || r.customOrder.isBlank())
+                                    ? "No food order recorded." : r.customOrder;
+                            Label orderTitle = new Label("🍽  Food Order:");
+                            orderTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
+                            Label orderLabel = new Label(orderSummary);
+                            orderLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #111827;");
+                            orderLabel.setWrapText(true);
+                            bottomSection.getChildren().addAll(orderTitle, orderLabel);
+                        } else {
+                            String pkgDisplay = (r.packageName == null || r.packageName.isBlank())
+                                    ? (r.orderPackage > 0 ? "Package " + r.orderPackage : "No package selected")
+                                    : r.packageName;
+                            String pkgPrice = r.price > 0 ? "  —  ₱" + String.format("%,.2f", r.price) : "";
+                            Label pkgTitle = new Label("📦  Package Selected:");
+                            pkgTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
+                            Label pkgLabel = new Label(pkgDisplay + pkgPrice);
+                            pkgLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+                            Button viewPkgBtn = new Button("📦  View This Package");
+                            viewPkgBtn.setStyle(
+                                    "-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-weight: bold;" +
+                                            "-fx-font-size: 12px; -fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;");
+                            viewPkgBtn.setMaxWidth(Double.MAX_VALUE);
+                            if (r.packageName == null || r.packageName.isBlank()) {
+                                viewPkgBtn.setDisable(true);
+                            } else {
+                                viewPkgBtn.setOnAction(e -> showEventPackageDetailsWindow(r));
+                            }
+                            bottomSection.getChildren().addAll(pkgTitle, pkgLabel, viewPkgBtn);
+                        }
+
+                        layout.getChildren().add(bottomSection);
+
+                        // ── Notes ────────────────────────────────────────────────────
+                        VBox notesSection = new VBox(4);
+                        notesSection.setStyle(
+                                "-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb;" +
+                                        "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8;" +
+                                        "-fx-padding: 10;");
+                        Label notesTitle = new Label("📝  Notes:");
+                        notesTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
+                        Label notesLabel = new Label(r.notes == null || r.notes.isBlank() ? "None" : r.notes);
+                        notesLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #111827; -fx-font-style: italic;");
+                        notesLabel.setWrapText(true);
+                        notesSection.getChildren().addAll(notesTitle, notesLabel);
+                        layout.getChildren().add(notesSection);
+
                         Button closeBtn = new Button("Close");
                         closeBtn.setOnAction(e -> infoStage.close());
-                        VBox layout = new VBox(15, infoLabel, closeBtn);
-                        layout.setStyle("-fx-padding:20;-fx-alignment:center;");
-                        infoStage.setScene(new Scene(layout, 420, 450));
+                        closeBtn.setStyle(
+                                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                                        "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 16;");
+
+                        HBox closeBtnRow = new HBox(closeBtn);
+                        closeBtnRow.setAlignment(Pos.CENTER_RIGHT);
+                        layout.getChildren().add(closeBtnRow);
+
+                        ScrollPane scroll = new ScrollPane(layout);
+                        scroll.setFitToWidth(true);
+                        scroll.setStyle("-fx-background-color: white; -fx-background: white;");
+
+                        infoStage.setScene(new Scene(scroll, 440, 640));
                         infoStage.showAndWait();
                     });
                 }
@@ -1882,7 +1939,6 @@ public class HomeController {
         t.setDaemon(true);
         t.start();
     }
-
     // ═══════════════════════════════════════════════════════════════
     // Reservation Monitor — complete / cancel
     // ═══════════════════════════════════════════════════════════════
