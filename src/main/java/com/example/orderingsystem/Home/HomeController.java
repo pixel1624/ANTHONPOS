@@ -8,6 +8,7 @@ import com.example.orderingsystem.Order.OrderDetail;
 import com.example.orderingsystem.Reservation.ReservationDAO;
 import com.example.orderingsystem.concurrent.BackgroundRefreshService;
 import javafx.collections.ListChangeListener;
+import javafx.scene.image.Image;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
@@ -180,6 +181,10 @@ public class HomeController {
                 stage.setScene(new Scene(root, 640, 640));
                 stage.setTitle("POS System — Login");
                 stage.setMaximized(false);
+
+                Image logoIcon = new Image(getClass().getResourceAsStream("/com/example/orderingsystem/Zeny's & Kids Cuisine Image/ZenyKidsCuisine.jpg"));
+                stage.getIcons().add(logoIcon);
+
                 stage.centerOnScreen();
                 stage.show();
             } catch (Exception e) {

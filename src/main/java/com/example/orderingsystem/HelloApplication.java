@@ -10,6 +10,7 @@ import com.example.orderingsystem.realtime.SupabaseRealtimeService;
 import com.example.orderingsystem.sync.LocalDatabase;
 import com.example.orderingsystem.sync.SyncManager;
 import javafx.application.Application;
+import javafx.scene.image.Image;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
@@ -33,6 +34,11 @@ public class HelloApplication extends Application {
         stage.setTitle("ZNK POS");
         stage.setScene(scene);
         stage.setResizable(false);
+
+        Image logoIcon = new Image(getClass().getResourceAsStream("/com/example/orderingsystem/Zeny's & Kids Cuisine Image/ZenyKidsCuisine.jpg"));
+        stage.getIcons().add(logoIcon);
+
+
         stage.show();
 
         // Phase 4: Start sync manager (initializes local SQLite DB on first run)
