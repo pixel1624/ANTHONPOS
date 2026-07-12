@@ -37,6 +37,8 @@ import com.example.orderingsystem.Inventory.PackagingDAO;
 public class ReservationController {
 
     @FXML private ComboBox<String> typeComboBox;
+    @FXML private Button eventTypeButton;
+    @FXML private Button foodTypeButton;
 
     // Event form fields
     @FXML private VBox eventForm;
@@ -175,18 +177,17 @@ public class ReservationController {
         populateFoodMenuList();
         loadDashboardStats();
 
-        typeComboBox.setOnAction(e -> {
-            String selected = typeComboBox.getValue();
-            resetAll();
-            if ("Event".equals(selected)) {
-                eventForm.setVisible(true);
-                eventForm.setManaged(true);
-            } else if ("Food".equals(selected)) {
-                foodForm.setVisible(true);
-                foodForm.setManaged(true);
-                buildInlineFoodOrderPanel();
-            }
-        });
+        typeComboBox.setOnAction(e -> showReservationType(typeComboBox.getValue(), true));
+
+        setupReservationTypeButtons();
+
+        // Food is the default form when the Reservation scene is opened.
+        // The hidden ComboBox is retained so all existing validation and save logic stays unchanged.
+        typeComboBox.setValue("Food");
+        // Build and display the default Food form immediately on the first load.
+        // This only runs during controller initialization, so the current selection
+        // is still preserved when the already-loaded scene is revisited.
+        showReservationType("Food", false);
 
         setupDatePicker(eventDatePicker);
         setupDatePicker(foodDatePicker);
@@ -215,6 +216,69 @@ public class ReservationController {
                 } catch (NumberFormatException ignored) {}
             }
         });
+    }
+
+
+    // ── Reservation type buttons ─────────────────────────────────────────────
+    @FXML
+    private void handleShowEventForm() {
+        if (!"Event".equals(typeComboBox.getValue())) typeComboBox.setValue("Event");
+        else showReservationType("Event", false);
+    }
+
+    @FXML
+    private void handleShowFoodForm() {
+        if (!"Food".equals(typeComboBox.getValue())) typeComboBox.setValue("Food");
+        else showReservationType("Food", false);
+    }
+
+    private void showReservationType(String selected, boolean clearCurrentForm) {
+        if (selected == null) return;
+        if (clearCurrentForm) resetAll();
+
+        boolean showEvent = "Event".equals(selected);
+        boolean showFood = "Food".equals(selected);
+
+        if (eventForm != null) {
+            eventForm.setVisible(showEvent);
+            eventForm.setManaged(showEvent);
+        }
+        if (foodForm != null) {
+            foodForm.setVisible(showFood);
+            foodForm.setManaged(showFood);
+        }
+        if (showFood) buildInlineFoodOrderPanel();
+        updateReservationTypeButtonStyles(selected);
+    }
+
+    private void setupReservationTypeButtons() {
+        if (eventTypeButton != null) {
+            eventTypeButton.setOnMouseEntered(e -> eventTypeButton.setStyle(typeButtonStyle("Event", true)));
+            eventTypeButton.setOnMouseExited(e -> eventTypeButton.setStyle(
+                    typeButtonStyle("Event", "Event".equals(typeComboBox.getValue()))));
+        }
+        if (foodTypeButton != null) {
+            foodTypeButton.setOnMouseEntered(e -> foodTypeButton.setStyle(typeButtonStyle("Food", true)));
+            foodTypeButton.setOnMouseExited(e -> foodTypeButton.setStyle(
+                    typeButtonStyle("Food", "Food".equals(typeComboBox.getValue()))));
+        }
+        updateReservationTypeButtonStyles(typeComboBox.getValue());
+    }
+
+    private void updateReservationTypeButtonStyles(String selected) {
+        if (eventTypeButton != null)
+            eventTypeButton.setStyle(typeButtonStyle("Event", "Event".equals(selected)));
+        if (foodTypeButton != null)
+            foodTypeButton.setStyle(typeButtonStyle("Food", "Food".equals(selected)));
+    }
+
+    private String typeButtonStyle(String type, boolean glowing) {
+        String background = "Food".equals(type) ? "#00bf63" : "#111111";
+        String glow = "Food".equals(type) ? "#00BF63B3" : "#111111B3";
+        return "-fx-background-color: " + background + "; " +
+                "-fx-text-fill: white; -fx-font-size: 18px; -fx-font-weight: bold; " +
+                "-fx-background-radius: 10; -fx-cursor: hand; " +
+                (glowing ? "-fx-effect: dropshadow(gaussian, " + glow + ", 18, 0.45, 0, 0);" : "");
     }
 
     // ── Dashboard stats ────────────────────────────────────────────────────
@@ -296,8 +360,8 @@ public class ReservationController {
         }
 
         HBox orderLayout = new HBox(12);
-        orderLayout.setPrefHeight(360);
-        orderLayout.setMaxHeight(360);
+        orderLayout.setPrefHeight(380);
+        orderLayout.setMaxHeight(380);
         VBox.setVgrow(orderLayout, Priority.ALWAYS);
 
         // LEFT: Categories
@@ -306,7 +370,7 @@ public class ReservationController {
         categoryPane.setMinWidth(125);
         categoryPane.setStyle(
                 "-fx-background-color: #f9fafb; -fx-background-radius: 10; " +
-                        "-fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-padding: 10;");
+                        "-fx-border-color: #b8bec7; -fx-border-width: 1; -fx-border-radius: 10; -fx-padding: 10;");
         Label catHeader = new Label("Categories");
         catHeader.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
         ScrollPane catScroll = new ScrollPane();
@@ -321,9 +385,11 @@ public class ReservationController {
 
         // CENTER: Food items
         VBox foodPane = new VBox(8);
+        foodPane.setMinWidth(360);
+        foodPane.setPrefWidth(500);
         foodPane.setStyle(
                 "-fx-background-color: #f9fafb; -fx-background-radius: 10; " +
-                        "-fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-padding: 10;");
+                        "-fx-border-color: #b8bec7; -fx-border-width: 1; -fx-border-radius: 10; -fx-padding: 10;");
         HBox.setHgrow(foodPane, Priority.ALWAYS);
         foodSelectedCategoryLabel = new Label("Select a category");
         foodSelectedCategoryLabel.setStyle(
@@ -340,11 +406,12 @@ public class ReservationController {
 
         // RIGHT: Cart
         VBox cartPane = new VBox(8);
-        cartPane.setPrefWidth(260);
-        cartPane.setMinWidth(240);
+        cartPane.setPrefWidth(370);
+        cartPane.setMinWidth(350);
+        cartPane.setMaxWidth(390);
         cartPane.setStyle(
                 "-fx-background-color: #f9fafb; -fx-background-radius: 10; " +
-                        "-fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-padding: 10;");
+                        "-fx-border-color: #b8bec7; -fx-border-width: 1; -fx-border-radius: 10; -fx-padding: 10;");
 
         Label cartHeader2 = new Label("Order Items");
         cartHeader2.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
@@ -461,8 +528,10 @@ public class ReservationController {
         addBtn.setOnAction(e -> addFoodToCart(item));
 
         card.setOnMouseEntered(e -> card.setStyle(
-                "-fx-background-color: #f0f4ff; -fx-background-radius: 10; " +
-                        "-fx-border-color: #4a6cf7; -fx-border-radius: 10;"));
+                "-fx-background-color: #f2f2f2; -fx-background-radius: 10; " +
+                        "-fx-border-color: #000000; -fx-border-width: 2; " +
+                        "-fx-border-radius: 10; " +
+                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 14, 0.20, 0, 0);"));
         card.setOnMouseExited(e -> card.setStyle(
                 "-fx-background-color: #ffffff; -fx-background-radius: 10; " +
                         "-fx-border-color: #e5e7eb; -fx-border-radius: 10;"));
@@ -487,34 +556,88 @@ public class ReservationController {
     // ── Cart table ─────────────────────────────────────────────────────────
     private TableView<FoodCartItem> buildFoodCartTable() {
         TableView<FoodCartItem> table = new TableView<>(foodCartItems);
-        table.setPrefHeight(250);
-        table.setMinHeight(180);
-        table.setStyle("-fx-font-size: 12px; -fx-text-fill: black; -fx-control-inner-background: white; -fx-table-cell-border-color: #d1d5db;");
+        table.setPrefHeight(275);
+        table.setMinHeight(210);
+        table.setStyle(
+                "-fx-font-size: 12px; -fx-text-fill: black; " +
+                        "-fx-control-inner-background: white; " +
+                        "-fx-table-cell-border-color: #9ca3af; " +
+                        "-fx-border-color: #9ca3af; -fx-border-width: 1;");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("No items added yet"));
 
         // Name
-        TableColumn<FoodCartItem, String> nameCol = new TableColumn<>("Item");
+        TableColumn<FoodCartItem, String> nameCol = new TableColumn<>("");
+        Label itemHeader = new Label("Item");
+        itemHeader.setStyle("-fx-text-fill: black; -fx-font-weight: bold;");
+        nameCol.setGraphic(itemHeader);
         nameCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getName()));
-        nameCol.setMinWidth(80);
+        nameCol.setMinWidth(90);
+        nameCol.setPrefWidth(110);
+        nameCol.setCellFactory(col -> new TableCell<>() {
+            private final Label itemLabel = new Label();
+            {
+                itemLabel.setWrapText(true);
+                itemLabel.setStyle("-fx-text-fill: black;");
+                itemLabel.maxWidthProperty().bind(widthProperty().subtract(10));
+            }
+
+            @Override protected void updateItem(String value, boolean empty) {
+                super.updateItem(value, empty);
+                if (empty || value == null) {
+                    itemLabel.setText(null);
+                    setGraphic(null);
+                    setTooltip(null);
+                    return;
+                }
+                itemLabel.setText(value);
+                setGraphic(itemLabel);
+                setTooltip(new Tooltip(value));
+            }
+        });
 
         // Qty with +/- controls
-        TableColumn<FoodCartItem, Integer> qtyCol = new TableColumn<>("Qty");
+        TableColumn<FoodCartItem, Integer> qtyCol = new TableColumn<>("");
+        Label qtyHeader = new Label("Qty");
+        qtyHeader.setStyle("-fx-text-fill: black; -fx-font-weight: bold;");
+        qtyCol.setGraphic(qtyHeader);
         qtyCol.setCellValueFactory(
                 d -> new SimpleIntegerProperty(d.getValue().getQuantity()).asObject());
-        qtyCol.setPrefWidth(90);
+        qtyCol.setMinWidth(105);
+        qtyCol.setPrefWidth(105);
+        qtyCol.setMaxWidth(105);
+        qtyCol.setResizable(false);
         qtyCol.setCellFactory(col -> new TableCell<>() {
-            private final Button minus    = new Button("−");
+            private final Button minus    = new Button("-");
             private final Label  qtyLabel = new Label();
             private final Button plus     = new Button("+");
-            private final HBox   box      = new HBox(4, minus, qtyLabel, plus);
+            private final HBox   box      = new HBox(3, minus, qtyLabel, plus);
             {
                 box.setAlignment(Pos.CENTER);
-                String s = "-fx-background-color:#e5e7eb; -fx-font-weight:bold; " +
-                        "-fx-background-radius:4; -fx-min-width:22; " +
-                        "-fx-min-height:22; -fx-cursor:hand;";
-                minus.setStyle(s); plus.setStyle(s);
-                qtyLabel.setMinWidth(20);
+
+                String s = "-fx-background-color:#e5e7eb; " +
+                        "-fx-text-fill:#000000; " +
+                        "-fx-border-color:#9ca3af; -fx-border-width:1; " +
+                        "-fx-font-weight:bold; -fx-font-size:14px; " +
+                        "-fx-background-radius:4; -fx-border-radius:4; " +
+                        "-fx-min-width:24; -fx-pref-width:24; -fx-max-width:24; " +
+                        "-fx-min-height:24; -fx-pref-height:24; -fx-max-height:24; " +
+                        "-fx-padding:0; -fx-content-display:center; -fx-cursor:hand;";
+
+                minus.setStyle(s);
+                plus.setStyle(s);
+                minus.setText("-");
+                plus.setText("+");
+                minus.setAlignment(Pos.CENTER);
+                plus.setAlignment(Pos.CENTER);
+                minus.setContentDisplay(ContentDisplay.CENTER);
+                plus.setContentDisplay(ContentDisplay.CENTER);
+                minus.setFocusTraversable(false);
+                plus.setFocusTraversable(false);
+
+                qtyLabel.setStyle("-fx-text-fill:#000000; -fx-font-weight:bold; -fx-font-size:13px;");
+                qtyLabel.setMinWidth(18);
+                qtyLabel.setPrefWidth(18);
                 qtyLabel.setAlignment(Pos.CENTER);
                 minus.setOnAction(e -> {
                     if (getIndex() < 0 || getIndex() >= getTableView().getItems().size()) return;
@@ -541,10 +664,16 @@ public class ReservationController {
         });
 
         // Subtotal
-        TableColumn<FoodCartItem, Double> subCol = new TableColumn<>("Subtotal");
+        TableColumn<FoodCartItem, Double> subCol = new TableColumn<>("");
+        Label subtotalHeader = new Label("Subtotal");
+        subtotalHeader.setStyle("-fx-text-fill: black; -fx-font-weight: bold;");
+        subCol.setGraphic(subtotalHeader);
         subCol.setCellValueFactory(
                 d -> new SimpleDoubleProperty(d.getValue().getSubtotal()).asObject());
-        subCol.setPrefWidth(80);
+        subCol.setMinWidth(72);
+        subCol.setPrefWidth(76);
+        subCol.setMaxWidth(82);
+        subCol.setResizable(false);
         subCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(Double val, boolean empty) {
                 super.updateItem(val, empty);
@@ -553,9 +682,14 @@ public class ReservationController {
         });
 
         // Packaging — Void column, NO setCellValueFactory
-        TableColumn<FoodCartItem, Void> pkgCol = new TableColumn<>("📦");
-        pkgCol.setPrefWidth(48);
-        pkgCol.setMaxWidth(55);
+        TableColumn<FoodCartItem, Void> pkgCol = new TableColumn<>("");
+        Label packageHeader = new Label("📦");
+        packageHeader.setStyle("-fx-text-fill: black; -fx-font-weight: bold;");
+        pkgCol.setGraphic(packageHeader);
+        pkgCol.setMinWidth(42);
+        pkgCol.setPrefWidth(42);
+        pkgCol.setMaxWidth(42);
+        pkgCol.setResizable(false);
         pkgCol.setCellFactory(col -> new TableCell<>() {
             private final Button btn = new Button("📦");
             {
@@ -879,12 +1013,24 @@ public class ReservationController {
     // ── Date picker ────────────────────────────────────────────────────────
     private void setupDatePicker(DatePicker dp) {
         if (dp == null) return;
+
+        // Keep all DatePicker/calendar colors in the requested black, white, and gray palette.
+        java.net.URL themeCss = getClass().getResource("ReservationThemeFix.css");
+        if (themeCss != null && !dp.getStylesheets().contains(themeCss.toExternalForm())) {
+            dp.getStylesheets().add(themeCss.toExternalForm());
+        }
+
         dp.setDayCellFactory(picker -> new DateCell() {
             @Override public void updateItem(LocalDate date, boolean empty) {
                 super.updateItem(date, empty);
+                if (empty || date == null) {
+                    setStyle("");
+                    return;
+                }
+                setStyle("");
                 if (date.isBefore(LocalDate.now())) {
                     setDisable(true);
-                    setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #d1d5db;");
+                    setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #000000;");
                 }
             }
         });
@@ -933,7 +1079,7 @@ public class ReservationController {
         Button confirmBtn = new Button("✔ Set Time");
         confirmBtn.setPrefWidth(180); confirmBtn.setPrefHeight(44);
         confirmBtn.setStyle(
-                "-fx-background-color: #4a6cf7; -fx-text-fill: white;" +
+                "-fx-background-color: #000000; -fx-text-fill: white;" +
                         "-fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 10; -fx-cursor: hand;");
         confirmBtn.setOnAction(e -> {
             int h    = hourSpinner.getValue();
@@ -946,20 +1092,20 @@ public class ReservationController {
         Button cancelBtn = new Button("Cancel");
         cancelBtn.setPrefWidth(100); cancelBtn.setPrefHeight(44);
         cancelBtn.setStyle(
-                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151;" +
+                "-fx-background-color: #FF0000; -fx-text-fill: #FFFFFF;" +
                         "-fx-font-size: 14px; -fx-background-radius: 10; -fx-cursor: hand;");
         cancelBtn.setOnAction(e -> clockStage.close());
 
         HBox buttonRow  = new HBox(8, confirmBtn, cancelBtn);
         buttonRow.setAlignment(Pos.CENTER);
         Label titleLabel = new Label("🕐  Select Time");
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
 
         VBox layout = new VBox(20, titleLabel, new Separator(), spinnerRow, buttonRow);
         layout.setAlignment(Pos.CENTER);
         layout.setStyle(
-                "-fx-background-color: #ffffff; -fx-padding: 30;" +
-                        "-fx-background-radius: 14; -fx-border-radius: 14; -fx-border-color: #e5e7eb;");
+                "-fx-background-color: #616161; -fx-padding: 30;" +
+                        "-fx-background-radius: 14; -fx-border-radius: 14; -fx-border-color: #616161;");
         Scene scene = new Scene(layout, 440, 220);
         scene.setFill(null);
         clockStage.setScene(scene);
@@ -1091,11 +1237,11 @@ public class ReservationController {
         pkgStage.setTitle("Choose a Package");
 
         VBox mainLayout = new VBox(16);
-        mainLayout.setStyle("-fx-padding: 24; -fx-background-color: #f4f6fb;");
+        mainLayout.setStyle("-fx-padding: 24; -fx-background-color: #616161;");
         Label title = new Label("Select a Package");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
         Label subtitle = new Label("Choose the package that best fits your event needs.");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: #6b7280;");
+        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: #FFFFFF;");
         mainLayout.getChildren().addAll(title, subtitle);
 
         List<PackageDAO.Package> livePackages = PackageDAO.getAllPackages();
@@ -1108,24 +1254,24 @@ public class ReservationController {
         for (PackageDAO.Package pkg : livePackages) {
             VBox card = new VBox(8);
             card.setStyle(
-                    "-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; " +
+                    "-fx-background-color: #ffffff; -fx-border-color: #000000; " +
                             "-fx-border-width: 1; -fx-padding: 16; " +
                             "-fx-border-radius: 12; -fx-background-radius: 12;");
             card.setOnMouseEntered(e -> card.setStyle(
-                    "-fx-background-color: #f0f4ff; -fx-border-color: #4a6cf7; " +
+                    "-fx-background-color: #DADADA; -fx-border-color: #000000; " +
                             "-fx-border-width: 2; -fx-padding: 16; " +
                             "-fx-border-radius: 12; -fx-background-radius: 12;"));
             card.setOnMouseExited(e -> card.setStyle(
-                    "-fx-background-color: #ffffff; -fx-border-color: #e5e7eb; " +
+                    "-fx-background-color: #ffffff; -fx-border-color: #000000; " +
                             "-fx-border-width: 1; -fx-padding: 16; " +
                             "-fx-border-radius: 12; -fx-background-radius: 12;"));
 
             HBox headerRow = new HBox();
             headerRow.setAlignment(Pos.CENTER_LEFT);
             Label pkgName  = new Label(pkg.packageName);
-            pkgName.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+            pkgName.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #000000;");
             Label pkgPrice = new Label("₱" + String.format("%,.2f", pkg.price));
-            pkgPrice.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
+            pkgPrice.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #000000;");
             HBox.setHgrow(pkgName, Priority.ALWAYS);
             headerRow.getChildren().addAll(pkgName, pkgPrice);
 
@@ -1139,7 +1285,7 @@ public class ReservationController {
 
             Button selectBtn = new Button("Select this Package →");
             selectBtn.setStyle(
-                    "-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+                    "-fx-background-color: #000000 ; -fx-text-fill: white; " +
                             "-fx-font-size: 13px; -fx-font-weight: bold; " +
                             "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;");
             selectBtn.setOnAction(e -> {
@@ -1200,20 +1346,20 @@ public class ReservationController {
         customStage.setResizable(false);
 
         Label title    = new Label("✨ Custom Package");
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
         Label subtitle = new Label("For large groups or special requirements exceeding standard packages.");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #ffffff;");
         subtitle.setWrapText(true);
 
         Label nameLabel = new Label("Package Name *");
-        nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+        nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
         TextField nameField = new TextField();
         nameField.setPromptText("e.g. VIP Package, Corporate Event...");
         nameField.setPrefHeight(40);
         nameField.setStyle("-fx-font-size: 13px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: #e5e7eb; -fx-padding: 8;");
 
         Label guestsLabel = new Label("Expected Number of Guests");
-        guestsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+        guestsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
         TextField guestsField = new TextField();
         guestsField.setPromptText("e.g. 300");
         guestsField.setPrefHeight(40);
@@ -1223,7 +1369,7 @@ public class ReservationController {
         });
 
         Label detailsLabel = new Label("Package Details / Inclusions");
-        detailsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+        detailsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
         TextArea detailsArea = new TextArea();
         detailsArea.setPromptText("Describe what's included in this custom package...");
         detailsArea.setPrefHeight(120);
@@ -1233,7 +1379,7 @@ public class ReservationController {
         Button confirmBtn = new Button("✔ Use This Package");
         confirmBtn.setPrefHeight(40);
         confirmBtn.setStyle(
-                "-fx-background-color: #f59e0b; -fx-text-fill: white; " +
+                "-fx-background-color: #000000; -fx-text-fill: white; " +
                         "-fx-font-size: 13px; -fx-font-weight: bold; " +
                         "-fx-background-radius: 8; -fx-padding: 8 20; -fx-cursor: hand;");
         confirmBtn.setOnAction(e -> {
@@ -1262,17 +1408,19 @@ public class ReservationController {
         Button cancelBtn = new Button("Cancel");
         cancelBtn.setPrefHeight(40);
         cancelBtn.setStyle(
-                "-fx-background-color: #f3f4f6; -fx-text-fill: #374151; " +
+                "-fx-background-color: #f8b4b4; -fx-text-fill: #000000; " +
                         "-fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 8 20; -fx-cursor: hand;");
         cancelBtn.setOnAction(e -> customStage.close());
 
         HBox btnRow = new HBox(10, confirmBtn, cancelBtn);
         btnRow.setAlignment(Pos.CENTER_RIGHT);
 
-        VBox layout = new VBox(12, title, subtitle, new Separator(),
+        Separator customSeparator = new Separator();
+        customSeparator.setStyle("-fx-background-color: #ffffff;");
+        VBox layout = new VBox(12, title, subtitle, customSeparator,
                 nameLabel, nameField, guestsLabel, guestsField,
                 detailsLabel, detailsArea, btnRow);
-        layout.setStyle("-fx-padding: 28; -fx-background-color: #ffffff;");
+        layout.setStyle("-fx-padding: 28; -fx-background-color: #616161;");
         customStage.setScene(new Scene(layout, 480, 500));
         customStage.showAndWait();
     }
@@ -1555,7 +1703,13 @@ public class ReservationController {
     }
 
     // ── Clear / reset ──────────────────────────────────────────────────────
-    @FXML private void handleClear() { typeComboBox.setValue(null); resetAll(); }
+    @FXML
+    private void handleClear() {
+        String selected = typeComboBox.getValue();
+        if (selected == null) selected = "Food";
+        resetAll();
+        showReservationType(selected, false);
+    }
 
     private void resetAll() {
         if (eventForm != null) { eventForm.setVisible(false); eventForm.setManaged(false); }
@@ -1651,14 +1805,16 @@ public class ReservationController {
         stage.setResizable(true);
 
         VBox root = new VBox(14);
-        root.setStyle("-fx-padding: 24; -fx-background-color: #ffffff;");
+        root.setStyle("-fx-padding: 24; -fx-background-color: #616161;");
 
         Label header = new Label("🍽  Choose Dishes for " + pkg.packageName);
-        header.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+        header.setStyle("-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
         Label subheader = new Label("Select the required number of dishes from each category below.");
-        subheader.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+        subheader.setStyle("-fx-font-size: 12px; -fx-text-fill: #ffffff;");
         subheader.setWrapText(true);
-        root.getChildren().addAll(header, subheader, new Separator());
+        Separator dishSeparator = new Separator();
+        dishSeparator.setStyle("-fx-background-color: #ffffff;");
+        root.getChildren().addAll(header, subheader, dishSeparator);
 
         Label errorLabel = new Label("");
         errorLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #dc2626; -fx-font-weight: bold;");
@@ -1668,8 +1824,9 @@ public class ReservationController {
         for (PackageRequirementDAO.Requirement req : requirements) {
             VBox catBox = new VBox(8);
             catBox.setStyle(
-                    "-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb;" +
-                            "-fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 14;");
+                    "-fx-background-color: #F2F2F2; -fx-border-color: #000000;" +
+                            "-fx-border-width: 2; -fx-border-radius: 10; " +
+                            "-fx-background-radius: 10; -fx-padding: 14;");
 
             Label catLabel = new Label(req.categoryName + "   (Choose " + req.quantityRequired + ")");
             catLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;");
@@ -1681,14 +1838,14 @@ public class ReservationController {
 
             if (foods.isEmpty()) {
                 Label none = new Label("No dishes available in this category yet.");
-                none.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af; -fx-font-style: italic;");
+                none.setStyle("-fx-font-size: 12px; -fx-text-fill: #000000; -fx-font-style: italic; -fx-font-weight: bold;");
                 catBox.getChildren().add(none);
             } else {
                 int maxAllowed = req.quantityRequired;
                 for (FoodOption food : foods) {
                     CheckBox cb = new CheckBox(food.name);
                     cb.setUserData(food);
-                    cb.setStyle("-fx-font-size: 12px; -fx-text-fill: #374151;");
+                    cb.setStyle("-fx-font-size: 12px; -fx-text-fill: #000000; -fx-font-weight: bold;");
                     cb.selectedProperty().addListener((obs, wasSelected, isNowSelected) -> {
                         long checkedCount = checks.stream().filter(CheckBox::isSelected).count();
                         if (isNowSelected && checkedCount > maxAllowed) {
@@ -1757,7 +1914,7 @@ public class ReservationController {
 
         ScrollPane scroll = new ScrollPane(root);
         scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: white; -fx-background: white;");
+        scroll.setStyle("-fx-background-color: #616161; -fx-background: #616161;");
 
         stage.setScene(new Scene(scroll, 480, 620));
         stage.showAndWait();

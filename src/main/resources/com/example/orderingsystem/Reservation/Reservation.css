@@ -1,0 +1,90 @@
+.nav-button-clear {
+    -fx-background-color: #FF0000;
+    -fx-font-weight: bold;
+    -fx-text-fill: #000000;
+    -fx-background-radius: 10;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);
+}
+
+.nav-button-clear:hover {
+    -fx-background-color: #FF5C5C;
+    -fx-text-fill: #000000;
+    -fx-effect: dropshadow(gaussian, #FF5C5C, 6, 0.7, 0, 0);
+}
+
+
+
+.nav-button-confirm {
+    -fx-background-color: #00A300;
+    -fx-font-weight: bold;
+    -fx-text-fill: #000000;
+    -fx-background-radius: 10;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);
+}
+
+.nav-button-confirm:hover {
+    -fx-background-color: #00FF00;
+    -fx-text-fill: #000000;
+    -fx-effect: dropshadow(gaussian, #00FF00, 6, 0.7, 0, 0);
+}
+
+.date-picker,
+.date-picker > .text-field {
+    -fx-text-fill: #000000;
+}
+
+.date-picker > .arrow-button {
+    -fx-background-color: #000000;
+    -fx-background-radius: 0 10 10 0;
+}
+
+.date-picker > .arrow-button > .arrow {
+    -fx-background-color: #ffffff;
+}
+
+.date-picker-popup {
+    -fx-background-color: #ffffff;
+}
+
+.date-picker-popup .month-year-pane,
+.date-picker-popup .calendar-grid {
+    -fx-background-color: #ffffff;
+}
+
+.date-picker-popup .month-year-pane .label,
+.date-picker-popup .day-name-cell,
+.date-picker-popup .week-number-cell,
+.date-picker-popup .date-cell {
+    -fx-text-fill: #000000;
+}
+
+.date-picker-popup .spinner .button {
+    -fx-background-color: #FFFFFF;
+    -fx-text-fill: #000000;
+}
+
+.date-picker-popup .spinner .button:hover {
+    -fx-background-color: #000000;
+}
+
+.date-picker-popup .spinner .button:hover {
+    -fx-background-color: #000000;
+}
+
+.date-picker-popup .date-cell:hover,
+.date-picker-popup .date-cell:focused,
+.date-picker-popup .date-cell:selected {
+    -fx-background-color: #000000;
+    -fx-text-fill: #ffffff;
+}
+
+.date-picker-popup .previous-month,
+.date-picker-popup .next-month {
+    -fx-text-fill: #000000;
+}
+
+.date-picker-popup .previous-month:hover,
+.date-picker-popup .next-month:hover {
+    -fx-background-color: #000000;
+    -fx-text-fill: #ffffff;
+}
