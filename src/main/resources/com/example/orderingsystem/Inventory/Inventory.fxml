@@ -37,7 +37,7 @@
                 <Label style="-fx-font-size: 20; -fx-text-fill: white; -fx-font-weight: bold;" text="🔍" />
                 <TextField fx:id="txtSearch" onKeyReleased="#filterTable" prefHeight="36" prefWidth="280" promptText="Search by name or batch no..." style="-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: black; -fx-font-size: 13px; -fx-padding: 0 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" />
                 <Region style="-fx-text-fill: white;" HBox.hgrow="ALWAYS" />
-                <Label fx:id="lblStatus" style="-fx-font-size: 12px; -fx-text-fill: #6b7280;" />
+                <Label fx:id="lblStatus" style="-fx-font-size: 12px; -fx-text-fill: #FFFFFF;" />
             </HBox>
 
             <!-- Tab pane -->
