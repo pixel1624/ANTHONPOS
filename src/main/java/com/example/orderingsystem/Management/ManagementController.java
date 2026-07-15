@@ -848,7 +848,7 @@ public class ManagementController {
             {
                 box.setAlignment(Pos.CENTER);
                 viewBtn.setStyle(
-                        "-fx-background-color:#7c3aed;-fx-text-fill:white;-fx-font-size:10px;" +
+                        "-fx-background-color:#000000;-fx-text-fill:white;-fx-font-size:10px;" +
                                 "-fx-background-radius:5;-fx-cursor:hand;-fx-padding:4 7;" +
                                 "-fx-font-weight:bold;");
                 completeBtn.setStyle(
@@ -1135,29 +1135,29 @@ public class ManagementController {
         titleLbl.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
 
         Label clientLbl = new Label("Client:  " + clientName);
-        clientLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
+        clientLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #FFFFFF;");
 
         Label packageLbl = new Label("Package:  " + (packageDisplay == null || packageDisplay.isBlank()
                 ? "—" : packageDisplay));
-        packageLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
+        packageLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #FFFFFF");
 
         Label idLbl = new Label("Reservation ID:  #" + reservationId);
-        idLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #4b5563;");
+        idLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #FFFFFF;");
 
         VBox headerBox = new VBox(4, titleLbl, clientLbl, packageLbl, idLbl);
         headerBox.setStyle(
-                "-fx-background-color: #1a1a2e; -fx-padding: 16 20; " +
-                        "-fx-border-color: #2d2d4e; -fx-border-width: 0 0 1 0;");
+                "-fx-background-color: #000000; -fx-padding: 16 20; " +
+                        "-fx-border-color: #000000; -fx-border-width: 0 0 1 0;");
 
         VBox listBox = new VBox(10);
-        listBox.setStyle("-fx-padding: 16 18; -fx-background-color: #0f0f1a;");
+        listBox.setStyle("-fx-padding: 16 18; -fx-background-color: #616161;");
         VBox.setVgrow(listBox, Priority.ALWAYS);
 
         if (customOrder == null || customOrder.isBlank()) {
             Label empty = new Label("No dish selections were recorded for this package\n" +
                     "(the client may not have gone through the dish picker, or this\n" +
                     "package had no defined dish requirements).");
-            empty.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 13px;");
+            empty.setStyle("-fx-text-fill: #000000; -fx-font-size: 13px;");
             empty.setWrapText(true);
             listBox.getChildren().add(empty);
         } else {
@@ -1175,24 +1175,24 @@ public class ManagementController {
 
                 VBox catCard = new VBox(6);
                 catCard.setStyle(
-                        "-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; " +
+                        "-fx-background-color: #F2F2F2; -fx-border-color: #000000; " +
                                 "-fx-border-width: 1; -fx-border-radius: 10; -fx-background-radius: 10; " +
                                 "-fx-padding: 12 14;");
 
                 Label catLbl = new Label("📋  " + category);
-                catLbl.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #a78bfa;");
+                catLbl.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #000000;");
                 catCard.getChildren().add(catLbl);
 
                 if (dishesStr.isEmpty()) {
                     Label noneLbl = new Label("No dishes selected.");
-                    noneLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280; -fx-font-style: italic;");
+                    noneLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #000000; -fx-font-style: italic;");
                     catCard.getChildren().add(noneLbl);
                 } else {
                     for (String dish : dishesStr.split(",")) {
                         String d = dish.trim();
                         if (d.isEmpty()) continue;
                         Label dishLbl = new Label("•  " + d);
-                        dishLbl.setStyle("-fx-font-size: 13px; -fx-text-fill: #e2e8f0; -fx-padding: 1 0 1 8;");
+                        dishLbl.setStyle("-fx-font-size: 13px; -fx-text-fill: #000000; -fx-padding: 1 0 1 8;");
                         catCard.getChildren().add(dishLbl);
                     }
                 }
@@ -1200,7 +1200,7 @@ public class ManagementController {
             }
             if (!parsedAny) {
                 Label raw = new Label(customOrder);
-                raw.setStyle("-fx-text-fill: #e2e8f0; -fx-font-size: 12px;");
+                raw.setStyle("-fx-text-fill: #FFFFFF; -fx-font-size: 12px;");
                 raw.setWrapText(true);
                 listBox.getChildren().add(raw);
             }
@@ -1208,11 +1208,11 @@ public class ManagementController {
 
         ScrollPane scroll = new ScrollPane(listBox);
         scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: #0f0f1a; -fx-background: #0f0f1a;");
+        scroll.setStyle("-fx-background-color: #000000; -fx-background: #000000;");
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
         Label totalLbl = new Label("Package Total:  " + String.format("₱%,.2f", reservationTotal));
-        totalLbl.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #22c55e;");
+        totalLbl.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -1221,7 +1221,7 @@ public class ManagementController {
         closeBtn.setPrefWidth(120);
         closeBtn.setPrefHeight(38);
         closeBtn.setStyle(
-                "-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+                "-fx-background-color: #FF0000; -fx-text-fill: #FFFFFF; " +
                         "-fx-font-size: 13px; -fx-font-weight: bold; " +
                         "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 24;");
         closeBtn.setOnAction(e -> stage.close());
@@ -1229,11 +1229,11 @@ public class ManagementController {
         HBox footer = new HBox(totalLbl, spacer, closeBtn);
         footer.setAlignment(Pos.CENTER_LEFT);
         footer.setStyle(
-                "-fx-background-color: #1a1a2e; -fx-padding: 14 18; " +
-                        "-fx-border-color: #2d2d4e; -fx-border-width: 1 0 0 0;");
+                "-fx-background-color: #000000; -fx-padding: 14 18; " +
+                        "-fx-border-color: #000000; -fx-border-width: 1 0 0 0;");
 
         VBox root = new VBox(headerBox, scroll, footer);
-        root.setStyle("-fx-background-color: #0f0f1a;");
+        root.setStyle("-fx-background-color: #000000;");
 
         Scene scene = new Scene(root, 520, 480);
         scene.setOnKeyPressed(ev -> { if (ev.getCode() == KeyCode.ESCAPE) stage.close(); });
@@ -1357,7 +1357,7 @@ public class ManagementController {
         List<PackageDAO.Package> packages = PackageDAO.getAllPackages();
         if (packages.isEmpty()) {
             Label empty = new Label("No packages found.");
-            empty.setStyle("-fx-text-fill: #6b7280; -fx-font-size: 13px;");
+            empty.setStyle("-fx-text-fill: #FFFFFF; -fx-font-size: 13px;");
             packageListBox.getChildren().add(empty);
             return;
         }
@@ -1385,12 +1385,12 @@ public class ManagementController {
             btnRow.setAlignment(Pos.CENTER_RIGHT);
             btnRow.setPadding(new Insets(6, 0, 0, 0));
             Button editBtn = new Button("Edit");
-            editBtn.setStyle("-fx-background-color: black; -fx-text-fill: white; -fx-font-size: 12px;" +
-                    "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: black;" +
+            editBtn.setStyle("-fx-background-color: #00750E; -fx-text-fill: #FFFFFF; -fx-font-size: 12px;" +
+                    "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: #00750E;" +
                     "-fx-border-width: 1; -fx-border-radius: 7; -fx-cursor: hand; -fx-padding: 6 14;");
             editBtn.setOnAction(e -> handleEditPackage(pkg));
             Button deleteBtn = new Button("Delete");
-            deleteBtn.setStyle("-fx-background-color: red; -fx-text-fill: white; -fx-font-size: 12px;" +
+            deleteBtn.setStyle("-fx-background-color: #A30000; -fx-text-fill: #FFFFFF; -fx-font-size: 12px;" +
                     "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: red;" +
                     "-fx-border-width: 1; -fx-border-radius: 7; -fx-cursor: hand; -fx-padding: 6 14;");
             deleteBtn.setOnAction(e -> handleDeletePackage(pkg));
@@ -1425,11 +1425,11 @@ public class ManagementController {
 
         // ── Shared style constants ──────────────────────────────────────────
         String fieldStyle =
-                "-fx-font-size: 13px; -fx-background-color: #0f0f1a; -fx-text-fill: #ffffff;" +
-                        "-fx-prompt-text-fill: #4b5563; -fx-background-radius: 8;" +
-                        "-fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 8;";
-        String labelStyle = "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;";
-        String sectionHeaderStyle = "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #ffffff;";
+                "-fx-font-size: 13px; -fx-background-color: #E7E7E7; -fx-text-fill: #000000;" +
+                        "-fx-prompt-text-fill: #000000; -fx-background-radius: 8;" +
+                        "-fx-border-color: #000000; -fx-border-radius: 8; -fx-padding: 8;";
+        String labelStyle = "-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #000000;";
+        String sectionHeaderStyle = "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #000000;";
 
         // ── Header ───────────────────────────────────────────────────────────
         Label title = new Label(isEdit ? "Edit Package" : "Add New Package");
@@ -1437,7 +1437,7 @@ public class ManagementController {
         Label subtitle = new Label(isEdit
                 ? "Update this package's details and dish requirements."
                 : "Define pricing, guest limits, and what the client must choose.");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #FFFFFF;");
 
         // ── SECTION 1: Basic Info card ───────────────────────────────────────
         Label basicHeader = new Label(" Basic Info");
@@ -1490,7 +1490,7 @@ public class ManagementController {
                 priceDishRow,
                 new VBox(4, guestsLabel, guestsField));
         basicCard.setStyle(
-                "-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;" +
+                "-fx-background-color: #F2F2F2; -fx-border-color: #000000;" +
                         "-fx-border-width: 1; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 16;");
 
         // ── SECTION 2: Description card ─────────────────────────────────────
@@ -1505,20 +1505,20 @@ public class ManagementController {
         descArea.setPrefHeight(90);
         descArea.setWrapText(true);
         descArea.setStyle(
-                "-fx-font-size: 13px; -fx-control-inner-background: #0f0f1a; -fx-text-fill: #ffffff;" +
-                        "-fx-prompt-text-fill: #4b5563; -fx-background-radius: 8;" +
-                        "-fx-border-color: #2d2d4e; -fx-border-radius: 8; -fx-padding: 6;");
+                "-fx-font-size: 13px; -fx-control-inner-background: #F2F2F2; -fx-text-fill: #000000;" +
+                        "-fx-prompt-text-fill: #000000; -fx-background-radius: 8;" +
+                        "-fx-border-color: #F2F2F2; -fx-border-radius: 8; -fx-padding: 6;");
 
         VBox descCard = new VBox(8, descHeader, descHint, descArea);
         descCard.setStyle(
-                "-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;" +
+                "-fx-background-color: #F2F2F2; -fx-border-color: #000000;" +
                         "-fx-border-width: 1; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 16;");
 
         // ── SECTION 3: Dish Requirements card ───────────────────────────────
         Label reqHeader = new Label(" Dish Requirements");
         reqHeader.setStyle(sectionHeaderStyle);
         Label reqHint = new Label("Define which categories (and how many) the client must choose from.");
-        reqHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #6b7280;");
+        reqHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #000000;");
         reqHint.setWrapText(true);
 
         VBox requirementRows = new VBox(8);
@@ -1529,11 +1529,11 @@ public class ManagementController {
             HBox row = new HBox(10);
             row.setAlignment(Pos.CENTER_LEFT);
             row.setStyle(
-                    "-fx-background-color: #0f0f1a; -fx-border-color: #2d2d4e;" +
+                    "-fx-background-color: #616161; -fx-border-color: #000000;" +
                             "-fx-border-width: 1; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 8 10;");
 
             Label catTag = new Label("Category:");
-            catTag.setStyle("-fx-font-size: 11px; -fx-text-fill: #6b7280;");
+            catTag.setStyle("-fx-font-size: 11px; -fx-text-fill: #FFFFFF;");
 
             ComboBox<Category> catCombo = new ComboBox<>();
             catCombo.getItems().addAll(allCategories);
@@ -1546,7 +1546,7 @@ public class ManagementController {
             }
 
             Label qtyTag = new Label("Qty:");
-            qtyTag.setStyle("-fx-font-size: 11px; -fx-text-fill: #6b7280;");
+            qtyTag.setStyle("-fx-font-size: 11px; -fx-text-fill: #FFFFFF;");
 
             Spinner<Integer> qtySpinner = new Spinner<>(1, 50, presetQty == null ? 1 : presetQty);
             qtySpinner.setEditable(true);
@@ -1587,14 +1587,14 @@ public class ManagementController {
         Button addRowBtn = new Button("+ Add Requirement");
         addRowBtn.setMaxWidth(Double.MAX_VALUE);
         addRowBtn.setStyle(
-                "-fx-background-color: #232345; -fx-text-fill: #818cf8; -fx-font-size: 12px;" +
-                        "-fx-font-weight: bold; -fx-background-radius: 8; -fx-border-color: #4a6cf7;" +
+                "-fx-background-color: #B8FFC0; -fx-text-fill: #004708; -fx-font-size: 12px;" +
+                        "-fx-font-weight: bold; -fx-background-radius: 8; -fx-border-color: #00D118;" +
                         "-fx-border-width: 1; -fx-border-radius: 8; -fx-cursor: hand; -fx-padding: 8 14;");
         addRowBtn.setOnAction(e -> requirementRows.getChildren().add(buildRow.apply(null, 1)));
 
         VBox reqCard = new VBox(10, reqHeader, reqHint, noRequirementsHint, requirementRows, addRowBtn);
         reqCard.setStyle(
-                "-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e;" +
+                "-fx-background-color: #f2f2f2; -fx-border-color: #000000;" +
                         "-fx-border-width: 1; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 16;");
 
         // ── Error + footer buttons ───────────────────────────────────────────
@@ -1606,14 +1606,14 @@ public class ManagementController {
         confirmBtn.setPrefHeight(42);
         confirmBtn.setPrefWidth(150);
         confirmBtn.setStyle(
-                "-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-size: 13px;" +
+                "-fx-background-color: #0F7401; -fx-text-fill: #FFFFFF; -fx-font-size: 13px;" +
                         "-fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
 
         Button cancelBtn = new Button("Cancel");
         cancelBtn.setPrefHeight(42);
         cancelBtn.setPrefWidth(110);
         cancelBtn.setStyle(
-                "-fx-background-color: #2d2d4e; -fx-text-fill: #9ca3af; -fx-font-size: 13px;" +
+                "-fx-background-color: #CF0202; -fx-text-fill: #FFFFFF; -fx-font-size: 13px;" +
                         "-fx-background-radius: 8; -fx-border-color: #3d3d5e; -fx-border-width: 1;" +
                         "-fx-border-radius: 8; -fx-cursor: hand;");
         cancelBtn.setOnAction(e -> dialogStage.close());
@@ -1683,11 +1683,11 @@ public class ManagementController {
                 reqCard,
                 errorLabel,
                 btnRow);
-        layout.setStyle("-fx-padding: 26; -fx-background-color: #0f0f1a;");
+        layout.setStyle("-fx-padding: 26; -fx-background-color: #000000");
 
         ScrollPane scrollWrap = new ScrollPane(layout);
         scrollWrap.setFitToWidth(true);
-        scrollWrap.setStyle("-fx-background: #0f0f1a; -fx-background-color: #0f0f1a;");
+        scrollWrap.setStyle("-fx-background: #000000; -fx-background-color: #000000;");
 
         Scene dialogScene = new Scene(scrollWrap, 560, 760);
         dialogScene.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ESCAPE) dialogStage.close(); });
