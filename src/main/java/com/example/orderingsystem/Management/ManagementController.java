@@ -27,6 +27,7 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
@@ -125,6 +126,7 @@ public class ManagementController {
     @FXML private VBox packageListBox;
 
     @FXML private UserManagementController userManagementController;
+    @FXML private Parent userManagement;
 
     private final ObservableList<ResHistoryRow> resHistRows = FXCollections.observableArrayList();
 
@@ -316,6 +318,7 @@ public class ManagementController {
         setupResHistoryTable();
         loadResHistory(null, null, null, null);
         setupPackageManagement();
+        Platform.runLater(this::setupIncludedUserManagementStyles);
 
         ordersTable.getSelectionModel().selectedItemProperty().addListener(
                 (obs, oldVal, newVal) -> { if (newVal != null) loadOrderDetails(newVal); });
@@ -325,6 +328,60 @@ public class ManagementController {
         setupSalesAutoRefresh();
         setupToggleRefreshButton();
         applyDateRange(SalesReportModel.DateRangeType.TODAY);
+    }
+
+    private static void setCellTextStyle(TableCell<?, ?> cell, String colorClass, boolean bold) {
+        cell.setStyle("");
+        cell.getStyleClass().removeAll("cell-black", "cell-green", "cell-blue", "cell-red", "cell-muted", "cell-bold");
+        cell.getStyleClass().add(colorClass);
+        if (bold) cell.getStyleClass().add("cell-bold");
+    }
+
+    private void setupIncludedUserManagementStyles() {
+        if (userManagement == null) return;
+        Node listNode = userManagement.lookup("#approvedList");
+        if (!(listNode instanceof VBox approvedList)) return;
+
+        restyleUserCards(approvedList);
+        approvedList.getChildren().addListener((javafx.collections.ListChangeListener<Node>) change ->
+                Platform.runLater(() -> restyleUserCards(approvedList)));
+    }
+
+    private void restyleUserCards(VBox approvedList) {
+        approvedList.setStyle("-fx-background-color: #616161;");
+        for (Node node : approvedList.getChildren()) {
+            if (!(node instanceof Region card)) continue;
+            card.setStyle("-fx-background-color: #f2f2f2; -fx-border-color: black; -fx-border-width: 1; " +
+                    "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10 14;");
+            styleUserNode(node);
+        }
+    }
+
+    private void styleUserNode(Node node) {
+        if (node instanceof Label label) {
+            String text = label.getText() == null ? "" : label.getText().trim();
+            if ("ADMIN".equalsIgnoreCase(text)) {
+                label.setStyle("-fx-background-color: black; -fx-text-fill: white; -fx-font-weight: bold; " +
+                        "-fx-background-radius: 5; -fx-padding: 3 9;");
+            } else if ("REGULAR".equalsIgnoreCase(text)) {
+                label.setStyle("-fx-background-color: #22c55e; -fx-text-fill: black; -fx-font-weight: bold; " +
+                        "-fx-background-radius: 5; -fx-padding: 3 9;");
+            } else {
+                label.setStyle("-fx-text-fill: black;");
+            }
+        } else if (node instanceof Button button) {
+            String text = button.getText() == null ? "" : button.getText().toLowerCase();
+            if (text.contains("change role")) {
+                button.setStyle("-fx-background-color: black; -fx-text-fill: white; -fx-font-weight: bold; " +
+                        "-fx-background-radius: 6; -fx-cursor: hand; -fx-padding: 6 12;");
+            } else if (text.contains("remove")) {
+                button.setStyle("-fx-background-color: red; -fx-text-fill: white; -fx-font-weight: bold; " +
+                        "-fx-background-radius: 6; -fx-cursor: hand; -fx-padding: 6 12;");
+            }
+        }
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) styleUserNode(child);
+        }
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -460,7 +517,7 @@ public class ManagementController {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
                 if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                setText(v); setStyle("-fx-text-fill: #e2e8f0;");
+                setText(v); setCellTextStyle(this, "cell-black", false);
             }
         });
         orderStatusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatus()));
@@ -499,7 +556,7 @@ public class ManagementController {
             @Override protected void updateItem(Double v, boolean empty) {
                 super.updateItem(v, empty);
                 if (empty || v == null || v == 0) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                setText(String.format("₱%.2f", v)); setStyle("-fx-text-fill: #e2e8f0;");
+                setText(String.format("₱%.2f", v)); setCellTextStyle(this, "cell-black", false);
             }
         });
         orderChangeCol.setCellValueFactory(data -> new SimpleDoubleProperty(data.getValue().getChangeAmount()).asObject());
@@ -516,7 +573,7 @@ public class ManagementController {
                 @Override protected void updateItem(String v, boolean empty) {
                     super.updateItem(v, empty);
                     if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                    setText(v); setStyle("-fx-text-fill: #e2e8f0;");
+                    setText(v); setCellTextStyle(this, "cell-black", false);
                 }
             });
         }
@@ -526,7 +583,7 @@ public class ManagementController {
                 @Override protected void updateItem(String v, boolean empty) {
                     super.updateItem(v, empty);
                     if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                    setText(v); setStyle("-fx-text-fill: #e2e8f0;");
+                    setText(v); setCellTextStyle(this, "cell-black", false);
                     setWrapText(true);
                 }
             });
@@ -663,8 +720,7 @@ public class ManagementController {
                 super.updateItem(v, empty);
                 if (empty || v == null) { setText(null); setStyle(""); return; }
                 setText(v);
-                String color = "Event".equalsIgnoreCase(v) ? "#a78bfa" : "#34d399";
-                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+                setCellTextStyle(this, "Event".equalsIgnoreCase(v) ? "cell-black" : "cell-green", true);
             }
         });
         rhDateCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().date));
@@ -678,8 +734,7 @@ public class ManagementController {
                 super.updateItem(v, empty);
                 if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
                 setText(v);
-                String color = "GCash".equalsIgnoreCase(v) ? "#06b6d4" : "#a78bfa";
-                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+                setCellTextStyle(this, "GCash".equalsIgnoreCase(v) ? "cell-blue" : "cell-green", true);
             }
         });
         rhPaymentTypeCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().paymentType));
@@ -688,8 +743,7 @@ public class ManagementController {
                 super.updateItem(v, empty);
                 if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
                 setText(v);
-                String color = "Full".equalsIgnoreCase(v) ? "#22c55e" : "#f59e0b";
-                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+                setCellTextStyle(this, "Full".equalsIgnoreCase(v) ? "cell-green" : "cell-red", true);
             }
         });
         rhPriceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().price).asObject());
@@ -707,7 +761,7 @@ public class ManagementController {
                 super.updateItem(v, empty);
                 if (empty || v == null) { setText(null); return; }
                 setText(v <= 0 ? "—" : String.format("₱%.2f", v));
-                setStyle("-fx-text-fill: #4a6cf7; -fx-font-weight: bold;");
+                setCellTextStyle(this, "cell-black", true);
             }
         });
         rhBalanceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().balance).asObject());
@@ -717,7 +771,7 @@ public class ManagementController {
                 if (empty || v == null) { setText(null); return; }
                 if (v <= 0) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
                 setText(String.format("₱%.2f", v));
-                setStyle("-fx-text-fill: #f59e0b; -fx-font-weight: bold;");
+                setCellTextStyle(this, "cell-red", true);
             }
         });
         rhStatusCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().status));
@@ -748,7 +802,7 @@ public class ManagementController {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
                 if (empty || v == null || v.isBlank()) { setText("—"); setStyle("-fx-text-fill: #6b7280;"); return; }
-                setText(v); setStyle("-fx-text-fill: #e2e8f0;");
+                setText(v); setCellTextStyle(this, "cell-black", false);
             }
         });
 
@@ -1276,33 +1330,35 @@ public class ManagementController {
         }
         for (PackageDAO.Package pkg : packages) {
             VBox card = new VBox(6);
-            card.setStyle("-fx-background-color: #1a1a2e; -fx-border-color: #2d2d4e; -fx-border-width: 1;" +
+            card.setStyle("-fx-background-color: #f2f2f2; -fx-border-color: black; -fx-border-width: 1;" +
                     "-fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 14 16;");
             HBox headerRow = new HBox();
             headerRow.setAlignment(Pos.CENTER_LEFT);
             Label nameLabel = new Label(pkg.packageName);
-            nameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
+            nameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: black;");
             HBox.setHgrow(nameLabel, Priority.ALWAYS);
             Label priceLabel = new Label("₱" + String.format("%,.2f", pkg.price));
-            priceLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #4a6cf7;");
-            headerRow.getChildren().addAll(nameLabel, priceLabel);
+            priceLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: black;");
+            VBox titlePriceBox = new VBox(2, nameLabel, priceLabel);
+            HBox.setHgrow(titlePriceBox, Priority.ALWAYS);
+            headerRow.getChildren().add(titlePriceBox);
             Label infoLabel = new Label("🍽 " + (pkg.dishCount == null ? "—" : pkg.dishCount) +
                     "   👥 Up to " + pkg.maxGuests + " guests");
-            infoLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #6b7280;");
+            infoLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: black;");
             Label descLabel = new Label(pkg.description == null ? "" : pkg.description);
-            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #9ca3af;");
+            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: black;");
             descLabel.setWrapText(true);
             HBox btnRow = new HBox(8);
             btnRow.setAlignment(Pos.CENTER_RIGHT);
             btnRow.setPadding(new Insets(6, 0, 0, 0));
             Button editBtn = new Button("Edit");
-            editBtn.setStyle("-fx-background-color: #2d2d4e; -fx-text-fill: #f59e0b; -fx-font-size: 12px;" +
-                    "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: #f59e0b;" +
+            editBtn.setStyle("-fx-background-color: black; -fx-text-fill: white; -fx-font-size: 12px;" +
+                    "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: black;" +
                     "-fx-border-width: 1; -fx-border-radius: 7; -fx-cursor: hand; -fx-padding: 6 14;");
             editBtn.setOnAction(e -> handleEditPackage(pkg));
             Button deleteBtn = new Button("Delete");
-            deleteBtn.setStyle("-fx-background-color: #2d2d4e; -fx-text-fill: #ef4444; -fx-font-size: 12px;" +
-                    "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: #ef4444;" +
+            deleteBtn.setStyle("-fx-background-color: red; -fx-text-fill: white; -fx-font-size: 12px;" +
+                    "-fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: red;" +
                     "-fx-border-width: 1; -fx-border-radius: 7; -fx-cursor: hand; -fx-padding: 6 14;");
             deleteBtn.setOnAction(e -> handleDeletePackage(pkg));
             btnRow.getChildren().addAll(editBtn, deleteBtn);

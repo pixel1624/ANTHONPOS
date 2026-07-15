@@ -34,7 +34,7 @@
                 <!-- STAT CARDS -->
                 <HBox spacing="12">
 
-                    <VBox maxWidth="Infinity" prefHeight="82.0" spacing="4" style="-fx-background-color: #ffffff;                  -fx-padding: 16 20;                  -fx-background-radius: 12;                  -fx-border-color: #e5e7eb;                  -fx-border-width: 1;                  -fx-border-radius: 12;                  -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" HBox.hgrow="ALWAYS">
+                    <VBox maxWidth="Infinity" prefHeight="82.0" spacing="4" style="-fx-background-color: #f2f2f2; -fx-padding: 16 20; -fx-background-radius: 12; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 12; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" HBox.hgrow="ALWAYS">
 
                         <HBox alignment="CENTER" spacing="8">
                             <VBox alignment="CENTER" maxWidth="Infinity">
@@ -45,7 +45,7 @@
 
                     </VBox>
 
-                    <VBox maxWidth="Infinity" prefHeight="82.0" spacing="4" style="-fx-background-color: #ffffff;                  -fx-padding: 16 20;                  -fx-background-radius: 12;                  -fx-border-color: #e5e7eb;                  -fx-border-width: 1;                  -fx-border-radius: 12;                  -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" HBox.hgrow="ALWAYS">
+                    <VBox maxWidth="Infinity" prefHeight="82.0" spacing="4" style="-fx-background-color: #f2f2f2; -fx-padding: 16 20; -fx-background-radius: 12; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 12; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" HBox.hgrow="ALWAYS">
 
                         <HBox alignment="CENTER" spacing="8">
                             <VBox alignment="CENTER" maxWidth="Infinity">
@@ -59,7 +59,7 @@
                 </HBox>
 
                 <!-- CALENDAR -->
-                <VBox prefHeight="489.0" prefWidth="336.0" spacing="10" style="-fx-background-color: #ffffff;              -fx-padding: 16;              -fx-background-radius: 14;              -fx-border-color: #e5e7eb;              -fx-border-width: 1;              -fx-border-radius: 14;              -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" VBox.vgrow="ALWAYS">
+                <VBox prefHeight="489.0" prefWidth="336.0" spacing="10" style="-fx-background-color: #f2f2f2; -fx-padding: 16; -fx-background-radius: 14; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" VBox.vgrow="ALWAYS">
 
                     <HBox alignment="CENTER" prefHeight="33.0" prefWidth="304.0" spacing="0" style="-fx-background-color: black; -fx-background-radius: 8; -fx-padding: 4 6; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);">
 
@@ -88,7 +88,7 @@
             </VBox>
 
             <!-- ORDER MONITOR -->
-            <VBox prefHeight="585.0" prefWidth="382.0" spacing="10" style="-fx-background-color: #ffffff; -fx-padding: 16; -fx-background-radius: 14; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" HBox.hgrow="ALWAYS">
+            <VBox prefHeight="585.0" prefWidth="382.0" spacing="10" style="-fx-background-color: #f2f2f2; -fx-padding: 16; -fx-background-radius: 14; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" HBox.hgrow="ALWAYS">
 
                 <HBox alignment="CENTER_LEFT" prefHeight="35.0" prefWidth="383.0" spacing="10" style="-fx-background-color: black; -fx-background-radius: 8; -fx-padding: 4 6; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);">
 
@@ -112,7 +112,7 @@
 
     <!-- RIGHT PANEL — Reservation Monitor only, no history button -->
     <right>
-        <VBox prefHeight="617.0" prefWidth="408.0" spacing="10" style="-fx-background-color: #ffffff; -fx-padding: 16; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 0 1; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);">
+        <VBox prefHeight="617.0" prefWidth="408.0" spacing="10" style="-fx-background-color: #f2f2f2; -fx-padding: 16; -fx-border-color: #e5e7eb; -fx-border-width: 0 0 0 1; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);">
 
             <HBox alignment="TOP_CENTER" spacing="8" style="-fx-background-color: black; -fx-background-radius: 8; -fx-padding: 4 6; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);">
                 <Label style="-fx-font-size: 16px; -fx-text-fill: white;" text="📋" />

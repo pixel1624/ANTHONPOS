@@ -3,7 +3,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<BorderPane prefHeight="640.0" prefWidth="596.0" style="-fx-background-color: white;" stylesheets="@Login.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Auth.LoginController">
+<BorderPane prefHeight="640.0" prefWidth="596.0" style="-fx-background-color: #f2f2f2;" stylesheets="@Login.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Auth.LoginController">
 
     <center>
         <VBox alignment="CENTER" maxHeight="700" maxWidth="420" spacing="0">

@@ -26,7 +26,7 @@
     <center>
         <VBox spacing="10" style="-fx-background-color: #616161; -fx-padding: 16 20;">
             <Label style="-fx-font-size: 12px; -fx-text-fill: white;" text="Select a food item then click 'Recipe Costing' to manage its ingredients." />
-            <TableView fx:id="foodTable" style="-fx-background-color: #ffffff;                               -fx-border-color: #e5e7eb;                               -fx-border-radius: 10;                               -fx-background-radius: 10;                               -fx-font-size: 13px;" VBox.vgrow="ALWAYS">
+            <TableView fx:id="foodTable" style="-fx-background-color: #f2f2f2; -fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-background-radius: 10; -fx-font-size: 13px;" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn fx:id="nameCol" prefWidth="280" text="Food Name" />
                     <TableColumn fx:id="ingredientCostCol" prefWidth="170" text="Ingredient Cost" />

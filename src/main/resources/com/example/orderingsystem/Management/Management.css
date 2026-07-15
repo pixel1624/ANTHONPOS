@@ -1,0 +1,84 @@
+.management-tab-pane {
+    -fx-background-color: #f2f2f2;
+    -fx-tab-min-width: 160px;
+    -fx-tab-max-width: 200px;
+}
+.management-tab-pane > .tab-header-area {
+    -fx-padding: 5 5 0 5;
+}
+.management-tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: #000000;
+}
+.management-tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #000000;
+    -fx-border-width: 1;
+    -fx-background-radius: 10 10 0 0;
+    -fx-border-radius: 10 10 0 0;
+    -fx-padding: 6 18;
+    -fx-cursor: hand;
+}
+.management-tab-pane > .tab-header-area > .headers-region > .tab .tab-label {
+    -fx-text-fill: #000000;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+.management-tab-pane > .tab-header-area > .headers-region > .tab:hover {
+    -fx-background-color: #808080;
+    -fx-effect: dropshadow(gaussian, #adadad, 8, 0.5, 0, 0);
+}
+.management-tab-pane > .tab-header-area > .headers-region > .tab:hover .tab-label,
+.management-tab-pane > .tab-header-area > .headers-region > .tab:selected .tab-label {
+    -fx-text-fill: white;
+}
+.management-tab-pane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: #494949;
+    -fx-border-color: #494949;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.management-table {
+    -fx-background-color: #ffffff;
+    -fx-border-color: black;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-font-size: 12px;
+}
+.management-table .table-row-cell,
+.management-table .table-cell {
+    -fx-text-fill: black;
+}
+.management-table .table-row-cell:selected,
+.management-table .table-row-cell:selected .table-cell,
+.management-table .table-row-cell:selected .text {
+    -fx-background-color: #808080;
+    -fx-text-fill: white;
+    -fx-fill: white;
+}
+.management-table .table-row-cell:hover:filled:not(:selected),
+.management-table .table-row-cell:hover:filled:not(:selected) .table-cell,
+.management-table .table-row-cell:hover:filled:not(:selected) .text {
+    -fx-background-color: #b0b0b0;
+    -fx-text-fill: white;
+    -fx-fill: white;
+}
+.user-list { -fx-background-color: #f2f2f2; }
+.scroll-pane, .scroll-pane > .viewport { -fx-background-color: transparent; }
+.management-table .cell-black { -fx-text-fill: black; }
+.management-table .cell-green { -fx-text-fill: #16a34a; }
+.management-table .cell-blue  { -fx-text-fill: #0077ff; }
+.management-table .cell-red   { -fx-text-fill: #ef4444; }
+.management-table .cell-muted { -fx-text-fill: #6b7280; }
+.management-table .cell-bold  { -fx-font-weight: bold; }
+.management-table .table-row-cell:selected .cell-black,
+.management-table .table-row-cell:selected .cell-green,
+.management-table .table-row-cell:selected .cell-blue,
+.management-table .table-row-cell:selected .cell-red,
+.management-table .table-row-cell:selected .cell-muted,
+.management-table .table-row-cell:hover:filled:not(:selected) .cell-black,
+.management-table .table-row-cell:hover:filled:not(:selected) .cell-green,
+.management-table .table-row-cell:hover:filled:not(:selected) .cell-blue,
+.management-table .table-row-cell:hover:filled:not(:selected) .cell-red,
+.management-table .table-row-cell:hover:filled:not(:selected) .cell-muted {
+    -fx-text-fill: white;
+}

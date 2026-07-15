@@ -4,7 +4,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<BorderPane prefHeight="680" prefWidth="720" style="-fx-background-color: #f4f6fb;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.AddFood.FoodSettingsController">
+<BorderPane prefHeight="680" prefWidth="720" style="-fx-background-color: #f2f2f2;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.AddFood.FoodSettingsController">
 
     <top>
         <VBox style="-fx-background-color: #000000; -fx-border-color: #000000; -fx-border-width: 0 0 1 0;">
@@ -21,7 +21,7 @@
             <VBox spacing="12" style="-fx-background-color: #616161; -fx-padding: 16; -fx-border-color: #616161;">
 
                 <!-- ── Recipe Ingredients Table Card ── -->
-                <VBox spacing="10" style="-fx-background-color: #ffffff;                              -fx-border-color: #e5e7eb;                              -fx-border-radius: 10;                              -fx-background-radius: 10;                              -fx-padding: 16 20;">
+                <VBox spacing="10" style="-fx-background-color: #f2f2f2; -fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 16 20;">
 
                     <HBox alignment="CENTER_LEFT" spacing="10">
                         <Label style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="Recipe Ingredients" />
@@ -30,7 +30,7 @@
                         <Button onAction="#handleClose" style="-fx-background-color: #000000; -fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-border-color: #e5e7eb; -fx-border-width: 1; -fx-border-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;" text="✕  Close" />
                     </HBox>
 
-                    <Label style="-fx-font-size: 11px; -fx-text-fill: #9ca3af;" text="Click a row to edit it. Quantity deducts from stock when an order is completed." wrapText="true" />
+                    <Label style="-fx-font-size: 11px; -fx-text-fill: black;" text="Click a row to edit it. Quantity deducts from stock when an order is completed." wrapText="true" />
 
                     <TableView fx:id="recipeTable" prefHeight="230" style="-fx-background-color: #f9fafb;                                       -fx-border-color: #e5e7eb;                                       -fx-border-radius: 8;                                       -fx-background-radius: 8;                                       -fx-font-size: 13px;">
                         <columns>
@@ -94,13 +94,13 @@
                 <!-- ── Cost Summary + Selling Price Row ── -->
                 <HBox spacing="12">
 
-                    <VBox spacing="6" style="-fx-background-color: #ffffff;                                  -fx-border-color: #e5e7eb;                                  -fx-border-radius: 10;                                  -fx-background-radius: 10;                                  -fx-padding: 14 16;" HBox.hgrow="ALWAYS">
+                    <VBox spacing="6" style="-fx-background-color: #f2f2f2; -fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 14 16;" HBox.hgrow="ALWAYS">
                         <Label style="-fx-font-size: 11px; -fx-text-fill: #6b7280; -fx-font-weight: bold;" text="Total Ingredient Cost" />
                         <Label fx:id="ingredientCostLabel" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="PHP 0.00" />
                         <Label fx:id="foodCostPctLabel" style="-fx-font-size: 12px; -fx-text-fill: #f59e0b; -fx-font-weight: bold;" text="--" />
                     </VBox>
 
-                    <VBox spacing="8" style="-fx-background-color: #ffffff;                                  -fx-border-color: #e5e7eb;                                  -fx-border-radius: 10;                                  -fx-background-radius: 10;                                  -fx-padding: 14 16;" HBox.hgrow="ALWAYS">
+                    <VBox spacing="8" style="-fx-background-color: #f2f2f2; -fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 14 16;" HBox.hgrow="ALWAYS">
                         <Label style="-fx-font-size: 11px; -fx-text-fill: #6b7280; -fx-font-weight: bold;" text="Selling Price (PHP)" />
                         <HBox alignment="CENTER_LEFT" spacing="8">
                             <TextField fx:id="sellingPriceField" promptText="0.00" style="-fx-font-size: 16px; -fx-font-weight: bold;                                               -fx-background-radius: 8; -fx-border-color: #e5e7eb;                                               -fx-border-radius: 8; -fx-padding: 6 10;" HBox.hgrow="ALWAYS" />
