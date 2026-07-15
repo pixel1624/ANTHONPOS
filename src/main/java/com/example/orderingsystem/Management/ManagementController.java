@@ -246,6 +246,7 @@ public class ManagementController {
     // ── Loading Overlay ───────────────────────────────────────────────────
     @FXML private StackPane loadingOverlay;
     @FXML private Label     lblLoading;
+    @FXML private TabPane   reportTabPane;
 
     // ── Internal State ────────────────────────────────────────────────────
     private final SalesReportService       salesService = new SalesReportService();
@@ -290,12 +291,12 @@ public class ManagementController {
 
     // Pie palettes — index-stable so colors never shift between refreshes
     private static final Color[] PAYMENT_COLORS = {
-            Color.web("#14b8a6"), Color.web("#3b82f6"), Color.web("#a855f7"),
-            Color.web("#f59e0b"), Color.web("#ef4444"), Color.web("#22c55e"),
-            Color.web("#f97316")
+            Color.web("#22c55e"), Color.web("#3b82f6"), Color.web("#6b7280"),
+            Color.web("#f59e0b"), Color.web("#ef4444"), Color.web("#16a34a"),
+            Color.web("#111111")
     };
     private static final Color[] REVENUE_SOURCE_COLORS = {
-            Color.web("#3b82f6"), Color.web("#22c55e"), Color.web("#f97316")
+            Color.web("#3b82f6"), Color.web("#22c55e"), Color.web("#000000")
     };
     private static final Color[] STATUS_COLORS_MAP_ORDER = {
             // Completed, Pending, Confirmed, Cancelled, fallback
@@ -327,7 +328,39 @@ public class ManagementController {
         setupSalesDateFilter();
         setupSalesAutoRefresh();
         setupToggleRefreshButton();
+        setupReportTabSizing();
         applyDateRange(SalesReportModel.DateRangeType.TODAY);
+    }
+
+
+    /**
+     * Keeps the selected sales-report tab only as tall as its own content.
+     * This prevents shorter tabs from inheriting the height of the Charts tab
+     * and leaving a large unused gray area underneath their content.
+     */
+    private void setupReportTabSizing() {
+        if (reportTabPane == null) return;
+
+        Runnable resize = () -> Platform.runLater(() -> {
+            int index = reportTabPane.getSelectionModel().getSelectedIndex();
+            double height = switch (index) {
+                case 0 -> 455;  // Orders
+                case 1 -> 820;  // Reservations
+                case 2 -> 625;  // Products
+                case 3 -> 650;  // Costs
+                case 4 -> 585;  // Profit
+                case 5 -> 710;  // Charts
+                default -> 600;
+            };
+
+            reportTabPane.setMinHeight(height);
+            reportTabPane.setPrefHeight(height);
+            reportTabPane.setMaxHeight(height);
+        });
+
+        reportTabPane.getSelectionModel().selectedItemProperty().addListener(
+                (obs, oldTab, newTab) -> resize.run());
+        resize.run();
     }
 
     private static void setCellTextStyle(TableCell<?, ?> cell, String colorClass, boolean bold) {
@@ -2058,7 +2091,11 @@ public class ManagementController {
             slices.add(new PieSlice(
                     r.getPaymentMethod() + " (" + String.format("%.0f%%", pct) + ")",
                     r.getRevenue(),
-                    PAYMENT_COLORS[i % PAYMENT_COLORS.length]));
+                    "GCash".equalsIgnoreCase(r.getPaymentMethod())
+                            ? Color.web("#3b82f6")
+                            : "Cash".equalsIgnoreCase(r.getPaymentMethod())
+                              ? Color.web("#22c55e")
+                              : PAYMENT_COLORS[i % PAYMENT_COLORS.length]));
         }
         return slices;
     }
@@ -2119,7 +2156,7 @@ public class ManagementController {
 
         // ── Title ──────────────────────────────────────────────────────────
         Label titleLbl = new Label(title);
-        titleLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #9ca3af;");
+        titleLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: black;");
         titleLbl.setLayoutX(8);
         titleLbl.setLayoutY(6);
         pane.getChildren().add(titleLbl);
@@ -2150,8 +2187,8 @@ public class ManagementController {
             Arc arc = new Arc(cx, cy, outerR, outerR, startAngle, sweep);
             arc.setType(ArcType.ROUND);
             arc.setFill(slice.color);
-            arc.setStroke(Color.web("#0f0f1a"));
-            arc.setStrokeWidth(2.0);
+            arc.setStroke(Color.TRANSPARENT);
+            arc.setStrokeWidth(0);
             pane.getChildren().add(arc);
 
             // Inner circle punches the donut hole — drawn per slice as white
@@ -2161,14 +2198,14 @@ public class ManagementController {
 
         // ── Donut hole (solid background circle) ──────────────────────────
         Circle hole = new Circle(cx, cy, innerR);
-        hole.setFill(Color.web("#1a1a2e"));
+        hole.setFill(Color.web("#f2f2f2"));
         hole.setStroke(Color.TRANSPARENT);
         pane.getChildren().add(hole);
 
         // ── Center label (total count / value) ───────────────────────────
         int sliceCount = slices.size();
         Label cntLbl = new Label(sliceCount + (sliceCount == 1 ? " type" : " types"));
-        cntLbl.setStyle("-fx-font-size: 10px; -fx-text-fill: #6b7280;");
+        cntLbl.setStyle("-fx-font-size: 10px; -fx-text-fill: black;");
         // Position is approximate — use layout after render if needed
         cntLbl.setLayoutX(cx - 22);
         cntLbl.setLayoutY(cy - 8);
@@ -2193,7 +2230,7 @@ public class ManagementController {
 
             // Label
             Label lbl = new Label(slice.label);
-            lbl.setStyle("-fx-font-size: 10px; -fx-text-fill: #cbd5e1;");
+            lbl.setStyle("-fx-font-size: 10px; -fx-text-fill: black;");
             lbl.setLayoutX(legendX + 14);
             lbl.setLayoutY(y + (rowHeight - 14) / 2.0);
             lbl.setPrefWidth(paneW - legendX - 18);
@@ -2224,7 +2261,7 @@ public class ManagementController {
         Platform.runLater(() -> {
             applyLineSeriesColor(revenueLineChart, 0, "#3b82f6");
             applyLineSeriesColor(revenueLineChart, 1, "#22c55e");
-            applyLineSeriesColor(revenueLineChart, 2, "#f97316");
+            applyLineSeriesColor(revenueLineChart, 2, "#000000");
         });
     }
 
@@ -2285,8 +2322,8 @@ public class ManagementController {
             for (XYChart.Data<String, Number> dp : series.getData()) {
                 if (dp.getNode() != null) {
                     dp.getNode().setStyle(
-                            "-fx-background-color: " + hexColor + ", white;" +
-                                    "-fx-background-radius: 5px; -fx-padding: 5px;");
+                            "-fx-background-color: " + hexColor + ";" +
+                                    "-fx-background-radius: 5px; -fx-padding: 4px;");
                 }
             }
         } catch (Exception ignored) {}

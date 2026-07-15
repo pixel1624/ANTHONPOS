@@ -51,9 +51,9 @@
 .management-table .table-row-cell:selected,
 .management-table .table-row-cell:selected .table-cell,
 .management-table .table-row-cell:selected .text {
-    -fx-background-color: #808080;
-    -fx-text-fill: white;
-    -fx-fill: white;
+    -fx-background-color: #E7E7E7;
+    -fx-text-fill: black;
+    -fx-fill: black;
 }
 .management-table .table-row-cell:hover:filled:not(:selected),
 .management-table .table-row-cell:hover:filled:not(:selected) .table-cell,
@@ -74,7 +74,10 @@
 .management-table .table-row-cell:selected .cell-green,
 .management-table .table-row-cell:selected .cell-blue,
 .management-table .table-row-cell:selected .cell-red,
-.management-table .table-row-cell:selected .cell-muted,
+.management-table .table-row-cell:selected .cell-muted {
+    -fx-text-fill: black;
+}
+
 .management-table .table-row-cell:hover:filled:not(:selected) .cell-black,
 .management-table .table-row-cell:hover:filled:not(:selected) .cell-green,
 .management-table .table-row-cell:hover:filled:not(:selected) .cell-blue,
@@ -82,3 +85,90 @@
 .management-table .table-row-cell:hover:filled:not(:selected) .cell-muted {
     -fx-text-fill: white;
 }
+
+/* Sales report cleanup */
+.report-tab-pane {
+    -fx-background-color: #616161;
+    -fx-tab-min-width: 100px;
+    -fx-tab-max-width: 150px;
+    -fx-tab-min-height: 30px;
+}
+
+.report-tab-pane > .tab-header-area {
+    -fx-padding: 0;
+}
+
+.report-tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: #616161;
+}
+
+.report-tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: #B6B6B6;
+    -fx-border-color: #000000;
+    -fx-border-width: 1;
+    -fx-background-radius: 8 8 0 0;
+    -fx-border-radius: 8 8 0 0;
+    -fx-padding: 5 12;
+    -fx-cursor: hand;
+}
+
+.report-tab-pane > .tab-header-area > .headers-region > .tab .tab-label {
+    -fx-text-fill: #000000;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.report-tab-pane > .tab-header-area > .headers-region > .tab:hover {
+    -fx-background-color: #6E6E6E;
+    -fx-effect: dropshadow(gaussian, #adadad, 8, 0.5, 0, 0);
+}
+
+.report-tab-pane > .tab-header-area > .headers-region > .tab:hover .tab-label,
+.report-tab-pane > .tab-header-area > .headers-region > .tab:selected .tab-label {
+    -fx-text-fill: white;
+}
+
+.report-tab-pane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: #3D3D3D;
+    -fx-border-color: #000000;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+.report-tab-pane > .tab-content-area,
+.report-tab-pane > .tab-content-area > *,
+.report-tab-pane .scroll-pane,
+.report-tab-pane .scroll-pane > .viewport {
+    -fx-background-color: #000000;
+}
+
+.kpi-section {
+    -fx-border-color: #c8c8c8;
+    -fx-border-width: 1;
+    -fx-border-radius: 16;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.16), 10, 0.12, 0, 3);
+}
+
+.kpi-card {
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 8, 0.12, 0, 2);
+}
+
+.report-table {
+    -fx-background-color: #f2f2f2;
+    -fx-control-inner-background: #f2f2f2;
+    -fx-border-color: #bdbdbd;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+}
+
+.report-table .virtual-flow,
+.report-table .clipped-container,
+.report-table .sheet,
+.report-table .table-row-cell:empty {
+    -fx-background-color: #f2f2f2;
+}
+
+.chart-plot-background { -fx-background-color: transparent; }
+.chart-vertical-grid-lines, .chart-horizontal-grid-lines { -fx-stroke: #d6d6d6; }
+.axis, .axis-label, .axis-tick-mark, .axis-minor-tick-mark { -fx-tick-label-fill: black; -fx-text-fill: black; }
