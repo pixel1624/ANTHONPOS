@@ -33,6 +33,7 @@ import javafx.stage.Stage;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -78,6 +79,28 @@ public class OrderController {
 
     // Tracks the last saved order ID for receipt / invoice printing
     private int lastOrderId = -1;
+    // Tracks the last saved invoice number (e.g. INV-20260715-0042) for receipt / invoice printing
+    private String lastInvoiceNumber = null;
+
+    // ── Snapshot of the most recently PLACED order ──────────────────────────
+    // Cart, customer fields, and payment fields all get cleared right after an
+    // order is saved. Without this snapshot, Print Receipt / Generate Invoice
+    // would have nothing real to render afterward and would fall back to
+    // "PREVIEW" placeholders forever. This snapshot is what lets those buttons
+    // reprint the ACTUAL saved order (with its real Order ID + Invoice #)
+    // even after the cart has been emptied.
+    private final List<CartItem> lastOrderItems = new ArrayList<>();
+    private double lastOrderTotal;
+    private String lastOrderCustomerName   = "";
+    private String lastOrderNotes          = "";
+    private String lastOrderPaymentMethod  = "";
+    private String lastOrderGcashRef       = "";
+    private String lastOrderPhone          = "";
+    private String lastOrderLocation       = "";
+    private String lastOrderDeliveryTime   = "";
+    private double lastOrderAmountReceived;
+    private double lastOrderChangeAmount;
+    private LocalDateTime lastOrderDateTime;
 
     // Business info (shared by Receipt + Sales Invoice)
     private static final String BIZ_NAME     = "Zeny's and Kids Cuisine";
@@ -751,6 +774,24 @@ public class OrderController {
 
                 if (orderId > 0) {
                     lastOrderId = orderId; // store for receipt / invoice
+                    lastInvoiceNumber = OrderDAO.getInvoiceNumber(orderId); // store invoice number too
+
+                    // ── Snapshot everything BEFORE the cart/fields are cleared below.
+                    // This is what makes printing the ACTUAL saved order possible afterward.
+                    lastOrderItems.clear();
+                    lastOrderItems.addAll(cartItems);
+                    lastOrderTotal           = total;
+                    lastOrderCustomerName    = customerName;
+                    lastOrderNotes           = notes;
+                    lastOrderPaymentMethod   = paymentMethod;
+                    lastOrderGcashRef        = finalGcashRef;
+                    lastOrderPhone           = finalPhone;
+                    lastOrderLocation        = finalLocation;
+                    lastOrderDeliveryTime    = finalDeliveryTime;
+                    lastOrderAmountReceived  = finalAmountReceived;
+                    lastOrderChangeAmount    = finalChangeAmount;
+                    lastOrderDateTime        = LocalDateTime.now();
+
                     cartItems.clear();
                     updateTotal();
                     customerNameField.clear();
@@ -780,13 +821,28 @@ public class OrderController {
                                 finalAmountReceived, finalChangeAmount);
                     else
                         successMsg += "\nGCash Ref: " + finalGcashRef;
-                    successMsg += "\n\nInventory will be deducted when the order is marked Complete.";
+                    if (lastInvoiceNumber != null)
+                        successMsg += "\nInvoice #: " + lastInvoiceNumber;
+                    successMsg += "\n\nInventory will be deducted when the order is marked Complete." +
+                            "\n\nWould you like to print the receipt or invoice now?";
 
-                    Alert success = new Alert(Alert.AlertType.INFORMATION);
+                    Alert success = new Alert(Alert.AlertType.CONFIRMATION);
                     success.setTitle("Success");
                     success.setHeaderText("Order Placed!");
                     success.setContentText(successMsg);
-                    success.showAndWait();
+
+                    ButtonType printReceiptBtn = new ButtonType("Print Receipt");
+                    ButtonType printInvoiceBtn = new ButtonType("Print Invoice");
+                    ButtonType closeOnlyBtn    = new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE);
+                    success.getButtonTypes().setAll(printReceiptBtn, printInvoiceBtn, closeOnlyBtn);
+
+                    success.showAndWait().ifPresent(btn -> {
+                        if (btn == printReceiptBtn) {
+                            printLastOrderReceipt();
+                        } else if (btn == printInvoiceBtn) {
+                            printLastOrderInvoice();
+                        }
+                    });
                 } else {
                     new Alert(Alert.AlertType.ERROR, "Failed to save order. Please try again.").show();
                 }
@@ -798,10 +854,18 @@ public class OrderController {
 
     @FXML
     private void handlePrintReceipt() {
-        if (cartItems.isEmpty()) {
+        if (!cartItems.isEmpty()) {
+            printReceiptFromCurrentCart();
+        } else if (lastOrderId > 0 && !lastOrderItems.isEmpty()) {
+            // Cart was cleared after placing an order — reprint the real saved order instead.
+            printLastOrderReceipt();
+        } else {
             new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to print.").show();
-            return;
         }
+    }
+
+    /** Builds a receipt PREVIEW from whatever is currently in the cart (not yet saved). */
+    private void printReceiptFromCurrentCart() {
         String customerName = customerNameField.getText().trim();
         if (customerName.isEmpty()) {
             new Alert(Alert.AlertType.WARNING,
@@ -828,27 +892,42 @@ public class OrderController {
             gcashRef = gcashReferenceField.getText().trim();
         }
 
-        // Use lastOrderId if available, else show placeholder
-        String displayOrderId = (lastOrderId > 0) ? String.valueOf(lastOrderId) : "PREVIEW";
-
         VBox receiptNode = buildReceiptNode(
-                displayOrderId, customerName, total, notes, paymentMethod,
+                "PREVIEW", "PREVIEW", customerName, total, notes, paymentMethod,
                 amountReceived, changeAmount, gcashRef, phone, loc,
-                selectedDeliveryTime, LocalDateTime.now());
+                selectedDeliveryTime, LocalDateTime.now(), cartItems);
 
-        showPrintableDocument(receiptNode, "Receipt Preview — Order #" + displayOrderId, 480);
+        showPrintableDocument(receiptNode, "Receipt Preview (Unsaved Order)", 480);
+    }
+
+    /** Reprints the receipt for the most recently PLACED order, with its real ID + invoice #. */
+    private void printLastOrderReceipt() {
+        if (lastOrderId <= 0 || lastOrderItems.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "No completed order available to print yet.").show();
+            return;
+        }
+        VBox receiptNode = buildReceiptNode(
+                String.valueOf(lastOrderId),
+                lastInvoiceNumber != null ? lastInvoiceNumber : "N/A",
+                lastOrderCustomerName, lastOrderTotal, lastOrderNotes, lastOrderPaymentMethod,
+                lastOrderAmountReceived, lastOrderChangeAmount, lastOrderGcashRef,
+                lastOrderPhone, lastOrderLocation, lastOrderDeliveryTime,
+                lastOrderDateTime, lastOrderItems);
+
+        showPrintableDocument(receiptNode, "Receipt — Order #" + lastOrderId, 480);
     }
 
     /**
      * Builds the receipt as a plain JavaFX node tree (VBox/GridPane/Label),
      * matching the Zeny's and Kids Cuisine receipt format.
      */
-    private VBox buildReceiptNode(String orderId,
+    private VBox buildReceiptNode(String orderId, String invoiceNumber,
                                   String customerName, double total, String notes,
                                   String paymentMethod, double amountReceived,
                                   double changeAmount, String gcashRef,
                                   String phone, String loc,
-                                  String deliveryTime, LocalDateTime orderDateTime) {
+                                  String deliveryTime, LocalDateTime orderDateTime,
+                                  List<CartItem> items) {
 
         DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("MM/dd/yyyy");
         DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("hh:mm a");
@@ -884,7 +963,7 @@ public class OrderController {
         HBox orderMeta = new HBox();
         orderMeta.setAlignment(Pos.CENTER);
         Label orderIdLbl = boldLabel("Order ID: " + orderId, 13);
-        Label invoiceLbl = boldLabel("Invoice: " + orderId, 13);
+        Label invoiceLbl = boldLabel("Invoice: " + invoiceNumber, 13);
         Region metaSpacer = new Region();
         HBox.setHgrow(metaSpacer, Priority.ALWAYS);
         orderMeta.getChildren().addAll(orderIdLbl, metaSpacer, invoiceLbl);
@@ -934,7 +1013,7 @@ public class OrderController {
         table.addRow(0, thItem, thQty, thAmt);
 
         int row = 1;
-        for (CartItem ci : cartItems) {
+        for (CartItem ci : items) {
             Label nameLbl = new Label(ci.getName());
             nameLbl.setFont(Font.font("System", 12));
             nameLbl.setWrapText(true);
@@ -1027,10 +1106,18 @@ public class OrderController {
 
     @FXML
     private void handleGenerateInvoice() {
-        if (cartItems.isEmpty()) {
+        if (!cartItems.isEmpty()) {
+            printInvoiceFromCurrentCart();
+        } else if (lastOrderId > 0 && !lastOrderItems.isEmpty()) {
+            // Cart was cleared after placing an order — reprint the real saved order instead.
+            printLastOrderInvoice();
+        } else {
             new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to invoice.").show();
-            return;
         }
+    }
+
+    /** Builds a sales-invoice PREVIEW from whatever is currently in the cart (not yet saved). */
+    private void printInvoiceFromCurrentCart() {
         String customerName = customerNameField.getText().trim();
         if (customerName.isEmpty()) {
             new Alert(Alert.AlertType.WARNING,
@@ -1052,14 +1139,33 @@ public class OrderController {
             reference = ref.isEmpty() ? "-" : ref;
         }
 
-        String displayOrderId = (lastOrderId > 0) ? String.valueOf(lastOrderId) : "PREVIEW";
+        VBox invoiceNode = buildSalesInvoiceNode(
+                "PREVIEW", "PREVIEW", customerName, phone, loc,
+                selectedDeliveryTime, paymentMethod, reference,
+                total, LocalDateTime.now(), cartItems);
+
+        showPrintableDocument(invoiceNode, "Sales Invoice Preview (Unsaved Order)", 960);
+    }
+
+    /** Reprints the invoice for the most recently PLACED order, with its real ID + invoice #. */
+    private void printLastOrderInvoice() {
+        if (lastOrderId <= 0 || lastOrderItems.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "No completed order available to invoice yet.").show();
+            return;
+        }
+
+        String reference = "Cash".equalsIgnoreCase(lastOrderPaymentMethod)
+                ? "-"
+                : (lastOrderGcashRef == null || lastOrderGcashRef.isEmpty() ? "-" : lastOrderGcashRef);
 
         VBox invoiceNode = buildSalesInvoiceNode(
-                displayOrderId, customerName, phone, loc,
-                selectedDeliveryTime, paymentMethod, reference,
-                total, LocalDateTime.now());
+                String.valueOf(lastOrderId),
+                lastInvoiceNumber != null ? lastInvoiceNumber : "N/A",
+                lastOrderCustomerName, lastOrderPhone, lastOrderLocation,
+                lastOrderDeliveryTime, lastOrderPaymentMethod, reference,
+                lastOrderTotal, lastOrderDateTime, lastOrderItems);
 
-        showPrintableDocument(invoiceNode, "Sales Invoice — Order #" + displayOrderId, 960);
+        showPrintableDocument(invoiceNode, "Sales Invoice — Order #" + lastOrderId, 960);
     }
 
     /**
@@ -1067,10 +1173,11 @@ public class OrderController {
      * "Provisional Invoice" layout (business header, Bill To / Order Details,
      * itemized table, total box, BIR disclaimer, footer).
      */
-    private VBox buildSalesInvoiceNode(String orderId,
+    private VBox buildSalesInvoiceNode(String orderId, String invoiceNumber,
                                        String customerName, String phone, String loc,
                                        String deliveryTime, String paymentMethod, String reference,
-                                       double total, LocalDateTime dateTime) {
+                                       double total, LocalDateTime dateTime,
+                                       List<CartItem> items) {
 
         DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("MM/dd/yyyy");
         DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("hh:mm a");
@@ -1117,7 +1224,7 @@ public class OrderController {
         int mRow = 0;
         metaGrid.addRow(mRow++, plainLabel("Date:", 12), boldLabel(dateStr, 12));
         metaGrid.addRow(mRow++, plainLabel("Order ID:", 12), boldLabel("#" + orderId, 12));
-        metaGrid.addRow(mRow++, plainLabel("Invoice #:", 12), boldLabel(orderId, 12));
+        metaGrid.addRow(mRow++, plainLabel("Invoice #:", 12), boldLabel(invoiceNumber, 12));
         metaGrid.addRow(mRow++, plainLabel("Payment Method:", 12), boldLabel(paymentMethod, 12));
         metaGrid.addRow(mRow++, plainLabel("Payment Reference:", 12), boldLabel(reference, 12));
 
@@ -1173,7 +1280,7 @@ public class OrderController {
 
         int itemRow = 1;
         int itemNo = 1;
-        for (CartItem ci : cartItems) {
+        for (CartItem ci : items) {
             Label noLbl   = new Label(String.valueOf(itemNo++));
             Label descLbl = new Label(ci.getName());
             descLbl.setWrapText(true);

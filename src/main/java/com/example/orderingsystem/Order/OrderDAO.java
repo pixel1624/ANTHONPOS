@@ -5,10 +5,23 @@ import javafx.collections.ObservableList;
 
 import java.sql.*;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
 public class OrderDAO {
+
+    private static final DateTimeFormatter INVOICE_DATE_FMT =
+            DateTimeFormatter.ofPattern("yyyyMMdd");
+
+    /**
+     * Builds an invoice number in the format INV-YYYYMMDD-0000,
+     * where the numeric part is the Order ID, zero-padded to 4 digits.
+     * Same order id will always produce the same invoice number.
+     */
+    public static String generateInvoiceNumber(int orderId, LocalDateTime orderDateTime) {
+        return "INV-" + orderDateTime.format(INVOICE_DATE_FMT) + "-" + String.format("%04d", orderId);
+    }
 
     // ── SAVE ORDER ────────────────────────────────────────────────────────────
     public static int saveOrder(ObservableList<CartItem> cartItems, double totalAmount,
@@ -30,6 +43,11 @@ public class OrderDAO {
         String packagingSql =
                 "INSERT INTO order_packaging(order_id, packaging_id, quantity) VALUES (?,?,?)";
 
+        String invoiceSql =
+                "UPDATE orders SET invoice_number = ? WHERE id = ?";
+
+        LocalDateTime orderDateTime = LocalDateTime.now();
+
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
 
@@ -37,7 +55,7 @@ public class OrderDAO {
 
             try (PreparedStatement stmt = conn.prepareStatement(orderSql, Statement.RETURN_GENERATED_KEYS)) {
                 stmt.setString(1, customerName);
-                stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+                stmt.setTimestamp(2, Timestamp.valueOf(orderDateTime));
                 stmt.setDouble(3, totalAmount);
                 stmt.setString(4, "Pending");
                 stmt.setString(5, (notes == null || notes.isEmpty()) ? null : notes);
@@ -54,6 +72,14 @@ public class OrderDAO {
                 ResultSet rs = stmt.getGeneratedKeys();
                 if (rs.next()) orderId = rs.getInt(1);
                 else { conn.rollback(); return -1; }
+            }
+
+            // Now that we know the generated Order ID, build and store the invoice number
+            try (PreparedStatement stmt = conn.prepareStatement(invoiceSql)) {
+                String invoiceNumber = generateInvoiceNumber(orderId, orderDateTime);
+                stmt.setString(1, invoiceNumber);
+                stmt.setInt(2, orderId);
+                stmt.executeUpdate();
             }
 
             try (PreparedStatement stmt = conn.prepareStatement(detailSql)) {
@@ -93,6 +119,20 @@ public class OrderDAO {
         }
     }
 
+    // ── GET INVOICE NUMBER ────────────────────────────────────────────────────
+    public static String getInvoiceNumber(int orderId) {
+        String sql = "SELECT invoice_number FROM orders WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, orderId);
+            ResultSet rs = stmt.executeQuery();
+            if (rs.next()) return rs.getString("invoice_number");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
     // ── MARK DELIVERED ────────────────────────────────────────────────────────
     public static void markDelivered(int orderId) {
         String sql = "UPDATE orders SET delivered = TRUE WHERE id = ?";
@@ -111,7 +151,7 @@ public class OrderDAO {
         String sql =
                 "SELECT id, customer_name, order_date, total_amount, status, notes, " +
                         "payment_method, gcash_reference, amount_received, change_amount, " +
-                        "phone_number, location, delivery_time, delivered " +
+                        "phone_number, location, delivery_time, delivered, invoice_number " +
                         "FROM orders ORDER BY order_date DESC";
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -133,7 +173,8 @@ public class OrderDAO {
                         rs.getString("phone_number"),
                         rs.getString("location"),
                         rs.getString("delivery_time"),
-                        rs.getBoolean("delivered")
+                        rs.getBoolean("delivered"),
+                        rs.getString("invoice_number")
                 ));
             }
 

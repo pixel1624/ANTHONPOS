@@ -14,18 +14,24 @@ import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.HPos;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.print.*;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Line;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextAlignment;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
@@ -50,10 +56,8 @@ public class OrderController {
     @FXML private TextField customerNameField;
     @FXML private TextArea  orderNotesField;
 
-    // NEW fields
     @FXML private TextField phoneNumberField;
     @FXML private TextField locationField;
-    // deliveryTimeField replaced by time-picker button display
     private String selectedDeliveryTime = "";
 
     @FXML private ToggleGroup paymentToggleGroup;
@@ -65,13 +69,26 @@ public class OrderController {
     @FXML private Label       changeLabel;
     @FXML private TextField   gcashReferenceField;
 
-    // Time picker display button — created programmatically
-    private Button timePickerBtn;
+    @FXML private Button timePickerBtn;
 
     private final ObservableList<CartItem> cartItems = FXCollections.observableArrayList();
     private Category currentCategory;
 
     private TableColumn<CartItem, Void> cartPackagingCol;
+
+    // Tracks the last saved order ID for receipt / invoice printing
+    private int lastOrderId = -1;
+    // Tracks the last saved invoice number (e.g. INV-20260715-0042) for receipt / invoice printing
+    private String lastInvoiceNumber = null;
+
+    // Business info (shared by Receipt + Sales Invoice)
+    private static final String BIZ_NAME     = "Zeny's and Kids Cuisine";
+    private static final String BIZ_ADDRESS  = "376 Banana St. NAPICO Manggahan Pasig City";
+    private static final String BIZ_PHONE    = "(02) 7955 3994";
+    private static final String BIZ_WEBSITE  = "www.facebook.com/zenyscuisine";
+    private static final String BIZ_CONTACT_NAME  = "Anthon Ramos";
+    private static final String BIZ_CONTACT_PHONE = "(02) 955 3994";
+    private static final String BIZ_CONTACT_EMAIL = "Anthonr50@gmail.com";
 
     @FXML
     public void initialize() {
@@ -95,23 +112,16 @@ public class OrderController {
 
     private void setupPhoneNumberField() {
         if (phoneNumberField == null) return;
-        // Only allow digits, max 11
         phoneNumberField.textProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal == null) return;
             String digits = newVal.replaceAll("[^0-9]", "");
             if (digits.length() > 11) digits = digits.substring(0, 11);
-            if (!digits.equals(newVal)) {
-                phoneNumberField.setText(digits);
-            }
+            if (!digits.equals(newVal)) phoneNumberField.setText(digits);
         });
     }
 
     // ── Time picker ───────────────────────────────────────────────────────────
 
-    /**
-     * Opens a modal time-picker dialog (hour spinner : minute spinner + AM/PM).
-     * Called from the FXML button's onAction or programmatically.
-     */
     @FXML
     private void handleSelectTime() {
         Stage dialog = new Stage();
@@ -119,30 +129,29 @@ public class OrderController {
         dialog.setTitle("Select Time");
         dialog.setResizable(false);
 
-        // Hour spinner 1–12
         Spinner<Integer> hourSpinner = new Spinner<>(1, 12, 7);
         hourSpinner.setEditable(true);
-        hourSpinner.setPrefWidth(90);
+        hourSpinner.setPrefWidth(70);
         hourSpinner.getEditor().setStyle("-fx-font-size: 16px; -fx-alignment: center;");
 
-        // Minute spinner 0–59 step 1
         Spinner<Integer> minSpinner = new Spinner<>(0, 59, 0, 1);
         minSpinner.setEditable(true);
-        minSpinner.setPrefWidth(90);
+        minSpinner.setPrefWidth(70);
         minSpinner.getEditor().setStyle("-fx-font-size: 16px; -fx-alignment: center;");
 
-        // AM / PM toggle
         ToggleGroup amPmGroup = new ToggleGroup();
         ToggleButton amBtn = new ToggleButton("AM");
         ToggleButton pmBtn = new ToggleButton("PM");
         amBtn.setToggleGroup(amPmGroup);
         pmBtn.setToggleGroup(amPmGroup);
         amBtn.setSelected(true);
+        amBtn.setMinWidth(52);
+        pmBtn.setMinWidth(52);
 
-        String toggleActive   = "-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+        String toggleActive   = "-fx-background-color: #000000; -fx-text-fill: white; " +
                 "-fx-font-weight: bold; -fx-font-size: 14px; " +
                 "-fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;";
-        String toggleInactive = "-fx-background-color: #e5e7eb; -fx-text-fill: #374151; " +
+        String toggleInactive = "-fx-background-color: #FFFFFF; -fx-text-fill: #000000; " +
                 "-fx-font-weight: bold; -fx-font-size: 14px; " +
                 "-fx-background-radius: 8; -fx-padding: 8 16; -fx-cursor: hand;";
 
@@ -150,8 +159,8 @@ public class OrderController {
         pmBtn.setStyle(toggleInactive);
 
         amPmGroup.selectedToggleProperty().addListener((obs, o, n) -> {
-            if (n == amBtn) { amBtn.setStyle(toggleActive);   pmBtn.setStyle(toggleInactive); }
-            else            { pmBtn.setStyle(toggleActive);   amBtn.setStyle(toggleInactive); }
+            if (n == amBtn) { amBtn.setStyle(toggleActive); pmBtn.setStyle(toggleInactive); }
+            else            { pmBtn.setStyle(toggleActive); amBtn.setStyle(toggleInactive); }
         });
 
         Label colon = new Label(":");
@@ -161,13 +170,13 @@ public class OrderController {
         spinnerRow.setAlignment(Pos.CENTER);
 
         Button setBtn = new Button("Set Time");
-        setBtn.setStyle("-fx-background-color: #4a6cf7; -fx-text-fill: white; " +
+        setBtn.setStyle("-fx-background-color: #000000; -fx-text-fill: white; " +
                 "-fx-font-weight: bold; -fx-font-size: 14px; " +
                 "-fx-background-radius: 10; -fx-padding: 10 30; -fx-cursor: hand;");
         setBtn.setMaxWidth(Double.MAX_VALUE);
 
         Button cancelBtn = new Button("Cancel");
-        cancelBtn.setStyle("-fx-background-color: #f3f4f6; -fx-text-fill: #374151; " +
+        cancelBtn.setStyle("-fx-background-color: #FFFFFF; -fx-text-fill: #000000; " +
                 "-fx-font-size: 13px; -fx-background-radius: 10; " +
                 "-fx-padding: 10 20; -fx-cursor: hand;");
 
@@ -193,11 +202,11 @@ public class OrderController {
         HBox.setHgrow(setBtn, Priority.ALWAYS);
 
         Label title = new Label("Select Time");
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #111827;");
+        title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
 
         VBox layout = new VBox(18, title, spinnerRow, btnRow);
-        layout.setStyle("-fx-padding: 28; -fx-background-color: white; -fx-alignment: center;");
-        layout.setPrefWidth(360);
+        layout.setStyle("-fx-padding: 28; -fx-background-color: #616161; -fx-alignment: center;");
+        layout.setPrefWidth(400);
 
         dialog.setScene(new Scene(layout));
         dialog.showAndWait();
@@ -236,17 +245,14 @@ public class OrderController {
             double change   = received - total;
             if (change < 0) {
                 changeLabel.setText("Change:  ₱0.00  ⚠ Insufficient");
-                changeLabel.setStyle(
-                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #ef4444;");
+                changeLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #ef4444;");
             } else {
                 changeLabel.setText(String.format("Change:  ₱%.2f", change));
-                changeLabel.setStyle(
-                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #22c55e;");
+                changeLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #22c55e;");
             }
         } catch (NumberFormatException e) {
             changeLabel.setText("Change:  ₱0.00");
-            changeLabel.setStyle(
-                    "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
+            changeLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #6b7280;");
         }
     }
 
@@ -266,8 +272,7 @@ public class OrderController {
         }
 
         if (currentCategory != null) {
-            boolean stillExists = cats.stream()
-                    .anyMatch(c -> c.getId() == currentCategory.getId());
+            boolean stillExists = cats.stream().anyMatch(c -> c.getId() == currentCategory.getId());
             if (!stillExists) {
                 currentCategory = null;
                 selectedCategoryLabel.setText("");
@@ -305,7 +310,7 @@ public class OrderController {
                         "-fx-font-weight:bold;" +
                         "-fx-cursor:hand;" +
                         "-fx-text-fill:white;" +
-                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);";
+                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0)";
 
         String active =
                 "-fx-background-color: #242424;" +
@@ -392,7 +397,7 @@ public class OrderController {
                         "-fx-border-width:2;" +
                         "-fx-border-radius:16;" +
                         "-fx-background-radius:16;" +
-                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0)" +
+                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" +
                         "-fx-cursor:hand;" +
                         "-fx-translate-y:-4;";
 
@@ -505,7 +510,6 @@ public class OrderController {
             }
         });
 
-        // ── Packaging column (📦 button) ──────────────────────────────────────
         cartPackagingCol = new TableColumn<>("📦");
         cartPackagingCol.setPrefWidth(50);
         cartPackagingCol.setMinWidth(45);
@@ -619,7 +623,6 @@ public class OrderController {
             return;
         }
 
-        // ── Packaging check: all cart items must have packaging ───────────────
         List<String> unpackaged = cartItems.stream()
                 .filter(ci -> !ci.hasPackaging())
                 .map(CartItem::getName)
@@ -638,7 +641,6 @@ public class OrderController {
             return;
         }
 
-        // ── Optional phone validation ─────────────────────────────────────────
         String phone = (phoneNumberField != null) ? phoneNumberField.getText().trim() : "";
         if (!phone.isEmpty() && phone.length() != 11) {
             new Alert(Alert.AlertType.WARNING,
@@ -660,15 +662,13 @@ public class OrderController {
         if (isCash) {
             String receivedText = amountReceivedField.getText().trim();
             if (receivedText.isEmpty()) {
-                new Alert(Alert.AlertType.WARNING,
-                        "Please enter the amount received.").show();
+                new Alert(Alert.AlertType.WARNING, "Please enter the amount received.").show();
                 return;
             }
             try {
                 amountReceived = Double.parseDouble(receivedText);
             } catch (NumberFormatException e) {
-                new Alert(Alert.AlertType.WARNING,
-                        "Amount received must be a valid number.").show();
+                new Alert(Alert.AlertType.WARNING, "Amount received must be a valid number.").show();
                 return;
             }
             if (amountReceived < total) {
@@ -681,20 +681,17 @@ public class OrderController {
         } else {
             gcashReference = gcashReferenceField.getText().trim();
             if (gcashReference.isEmpty()) {
-                new Alert(Alert.AlertType.WARNING,
-                        "Please enter the GCash reference number.").show();
+                new Alert(Alert.AlertType.WARNING, "Please enter the GCash reference number.").show();
                 return;
             }
         }
 
-        // Low-stock check (ingredients)
         List<String> menuItemNames = cartItems.stream()
                 .map(CartItem::getName)
                 .collect(Collectors.toList());
         try {
             InventoryDAO inventoryDAO = new InventoryDAO();
-            List<String> lowStock =
-                    inventoryDAO.getLowStockIngredientsForMenuItems(menuItemNames);
+            List<String> lowStock = inventoryDAO.getLowStockIngredientsForMenuItems(menuItemNames);
             if (!lowStock.isEmpty()) {
                 StringBuilder warning = new StringBuilder(
                         "⚠️  The following ingredient(s) are running LOW on stock:\n\n");
@@ -708,7 +705,6 @@ public class OrderController {
             }
         } catch (Exception e) { e.printStackTrace(); }
 
-        // Build order summary
         StringBuilder summary = new StringBuilder("Order Summary:\n\n");
         summary.append("Customer : ").append(customerName).append("\n");
         if (!phone.isEmpty())        summary.append("Phone    : ").append(phone).append("\n");
@@ -756,6 +752,8 @@ public class OrderController {
                         finalPhone, finalLocation, finalDeliveryTime);
 
                 if (orderId > 0) {
+                    lastOrderId = orderId; // store for receipt / invoice
+                    lastInvoiceNumber = OrderDAO.getInvoiceNumber(orderId); // store invoice number too
                     cartItems.clear();
                     updateTotal();
                     customerNameField.clear();
@@ -785,8 +783,9 @@ public class OrderController {
                                 finalAmountReceived, finalChangeAmount);
                     else
                         successMsg += "\nGCash Ref: " + finalGcashRef;
-                    successMsg +=
-                            "\n\nInventory will be deducted when the order is marked Complete.";
+                    if (lastInvoiceNumber != null)
+                        successMsg += "\nInvoice #: " + lastInvoiceNumber;
+                    successMsg += "\n\nInventory will be deducted when the order is marked Complete.";
 
                     Alert success = new Alert(Alert.AlertType.INFORMATION);
                     success.setTitle("Success");
@@ -794,14 +793,13 @@ public class OrderController {
                     success.setContentText(successMsg);
                     success.showAndWait();
                 } else {
-                    new Alert(Alert.AlertType.ERROR,
-                            "Failed to save order. Please try again.").show();
+                    new Alert(Alert.AlertType.ERROR, "Failed to save order. Please try again.").show();
                 }
             }
         });
     }
 
-    // ── Print Receipt ─────────────────────────────────────────────────────────
+    // ── Print Receipt — Preview + Print (pure JavaFX, no WebView) ─────────────
 
     @FXML
     private void handlePrintReceipt() {
@@ -816,11 +814,11 @@ public class OrderController {
             return;
         }
 
-        double total  = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
-        String notes  = orderNotesField.getText().trim();
-        String phone  = (phoneNumberField != null) ? phoneNumberField.getText().trim() : "";
-        String loc    = (locationField != null) ? locationField.getText().trim() : "";
-        boolean isCash = cashRadio.isSelected();
+        double total     = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+        String notes     = orderNotesField.getText().trim();
+        String phone     = (phoneNumberField != null) ? phoneNumberField.getText().trim() : "";
+        String loc       = (locationField != null) ? locationField.getText().trim() : "";
+        boolean isCash   = cashRadio.isSelected();
         String paymentMethod = isCash ? "Cash" : "GCash";
 
         double amountReceived = 0;
@@ -828,780 +826,1306 @@ public class OrderController {
         String gcashRef       = "";
 
         if (isCash) {
-            try {
-                amountReceived = Double.parseDouble(amountReceivedField.getText().trim());
-            } catch (Exception ignored) {}
+            try { amountReceived = Double.parseDouble(amountReceivedField.getText().trim()); }
+            catch (Exception ignored) {}
             changeAmount = Math.max(0, amountReceived - total);
         } else {
             gcashRef = gcashReferenceField.getText().trim();
         }
 
-        String receiptText = buildReceiptText(customerName, total, notes, paymentMethod,
-                amountReceived, changeAmount, gcashRef, phone, loc, selectedDeliveryTime);
+        // Use lastOrderId / lastInvoiceNumber if available, else show placeholders
+        String displayOrderId = (lastOrderId > 0) ? String.valueOf(lastOrderId) : "PREVIEW";
+        String displayInvoiceNumber = (lastOrderId > 0 && lastInvoiceNumber != null)
+                ? lastInvoiceNumber : "PREVIEW";
 
-        javafx.scene.text.Text printText = new javafx.scene.text.Text(receiptText);
-        printText.setFont(Font.font("Monospace", 12));
-        VBox printNode = new VBox(printText);
-        printNode.setPadding(new Insets(20));
+        VBox receiptNode = buildReceiptNode(
+                displayOrderId, displayInvoiceNumber, customerName, total, notes, paymentMethod,
+                amountReceived, changeAmount, gcashRef, phone, loc,
+                selectedDeliveryTime, LocalDateTime.now());
 
-        javafx.print.Printer printer = javafx.print.Printer.getDefaultPrinter();
-        if (printer == null) {
-            new Alert(Alert.AlertType.ERROR, "No printer found on this system.").show();
-            return;
-        }
-        javafx.print.PrinterJob job = javafx.print.PrinterJob.createPrinterJob();
-        if (job == null) {
-            new Alert(Alert.AlertType.ERROR, "Could not create a print job.").show();
-            return;
-        }
-
-        Stage stage = (Stage) customerNameField.getScene().getWindow();
-        if (job.showPrintDialog(stage)) {
-            javafx.print.PageLayout pageLayout = job.getJobSettings().getPageLayout();
-            printNode.setMaxWidth(pageLayout.getPrintableWidth());
-            printNode.setPrefWidth(pageLayout.getPrintableWidth());
-            printNode.applyCss();
-            printNode.layout();
-            if (job.printPage(printNode)) {
-                job.endJob();
-                Alert s = new Alert(Alert.AlertType.INFORMATION);
-                s.setTitle("Printed");
-                s.setHeaderText(null);
-                s.setContentText("Receipt sent to printer successfully!");
-                s.showAndWait();
-            } else {
-                new Alert(Alert.AlertType.ERROR, "Printing failed. Please try again.").show();
-            }
-        }
+        showPrintableDocument(receiptNode, "Receipt Preview — Order #" + displayOrderId, 480);
     }
 
-    private String buildReceiptText(String customerName, double total, String notes,
-                                    String paymentMethod, double amountReceived,
-                                    double changeAmount, String gcashRef,
-                                    String phone, String location, String deliveryTime) {
-        StringBuilder sb = new StringBuilder();
-        String line  = "================================\n";
-        String dline = "--------------------------------\n";
-        sb.append(line)
-                .append("                ZNK             \n")
-                .append("              Receipt            \n")
-                .append(line);
-        sb.append(String.format("Customer : %s%n", customerName));
-        if (!phone.isEmpty())        sb.append(String.format("Phone    : %s%n", phone));
-        if (!location.isEmpty())     sb.append(String.format("Location : %s%n", location));
-        if (!deliveryTime.isEmpty()) sb.append(String.format("Time     : %s%n", deliveryTime));
-        sb.append(String.format("Date     : %s%n",
-                java.time.LocalDateTime.now().format(
-                        DateTimeFormatter.ofPattern("MMM dd, yyyy  HH:mm"))));
-        sb.append(String.format("Payment  : %s%n", paymentMethod));
-        if (!notes.isEmpty()) sb.append(String.format("Notes    : %s%n", notes));
-        sb.append(dline)
-                .append(String.format("%-18s %4s  %8s%n", "Item", "Qty", "Subtotal"))
-                .append(dline);
-        for (CartItem item : cartItems) {
-            sb.append(String.format("%-18s x%-3d  ₱%7.2f%n",
-                    item.getName(), item.getQuantity(), item.getSubtotal()));
-            if (item.hasPackaging()) {
-                for (SelectedPackaging sp : item.getSelectedPackaging()) {
-                    sb.append(String.format("  + %-16s%.0f %s%n",
-                            sp.getName(), sp.getQuantity(), sp.getUnit()));
+    /**
+     * Builds the receipt as a plain JavaFX node tree (VBox/GridPane/Label),
+     * matching the Zeny's and Kids Cuisine receipt format.
+     */
+    private VBox buildReceiptNode(String orderId, String invoiceNumber,
+                                  String customerName, double total, String notes,
+                                  String paymentMethod, double amountReceived,
+                                  double changeAmount, String gcashRef,
+                                  String phone, String loc,
+                                  String deliveryTime, LocalDateTime orderDateTime) {
+
+        DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("MM/dd/yyyy");
+        DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("hh:mm a");
+        String dateStr = orderDateTime.format(dateFmt);
+        String timeStr = orderDateTime.format(timeFmt);
+
+        VBox receipt = new VBox(6);
+        receipt.setPadding(new Insets(24, 28, 24, 28));
+        receipt.setPrefWidth(480);
+        receipt.setMaxWidth(480);
+        receipt.setStyle("-fx-background-color: white;");
+
+        // ── HEADER ────────────────────────────────────────────────────────────
+        VBox header = new VBox(2);
+        header.setAlignment(Pos.CENTER);
+
+        Label bizName = new Label(BIZ_NAME);
+        bizName.setFont(Font.font("System", FontWeight.BOLD, 18));
+
+        Label bizAddr = new Label(BIZ_ADDRESS);
+        bizAddr.setFont(Font.font("System", FontWeight.BOLD, 12));
+
+        Label bizContact = new Label(BIZ_PHONE + "\n" + BIZ_WEBSITE);
+        bizContact.setFont(Font.font("System", FontWeight.BOLD, 12));
+        bizContact.setTextAlignment(TextAlignment.CENTER);
+        bizContact.setStyle("-fx-padding: 6 0 0 0;");
+
+        header.getChildren().addAll(bizName, bizAddr, bizContact);
+        receipt.getChildren().add(header);
+        receipt.getChildren().add(solidDivider(480));
+
+        // ── ORDER META ────────────────────────────────────────────────────────
+        HBox orderMeta = new HBox();
+        orderMeta.setAlignment(Pos.CENTER);
+        Label orderIdLbl = boldLabel("Order ID: " + orderId, 13);
+        Label invoiceLbl = boldLabel("Invoice: " + invoiceNumber, 13);
+        Region metaSpacer = new Region();
+        HBox.setHgrow(metaSpacer, Priority.ALWAYS);
+        orderMeta.getChildren().addAll(orderIdLbl, metaSpacer, invoiceLbl);
+        receipt.getChildren().add(orderMeta);
+        receipt.getChildren().add(solidDivider(480));
+
+        // ── DATE / TIME ───────────────────────────────────────────────────────
+        HBox dateTimeRow = new HBox();
+        dateTimeRow.setAlignment(Pos.CENTER);
+        Label dateLbl = boldLabel("Date: " + dateStr, 14);
+        Label timeLbl = boldLabel("Time: " + timeStr, 14);
+        Region dtSpacer = new Region();
+        HBox.setHgrow(dtSpacer, Priority.ALWAYS);
+        dateTimeRow.getChildren().addAll(dateLbl, dtSpacer, timeLbl);
+        receipt.getChildren().add(dateTimeRow);
+
+        // ── CUSTOMER / DELIVERY INFO ─────────────────────────────────────────
+        receipt.getChildren().add(infoRow("Customer:", customerName, true));
+        if (!phone.isEmpty())        receipt.getChildren().add(infoRow("Phone:", phone, false));
+        if (!loc.isEmpty())          receipt.getChildren().add(infoRow("Delivery Address:", loc, false));
+        if (!deliveryTime.isEmpty()) receipt.getChildren().add(infoRow("Delivery Time:", deliveryTime, false));
+
+        receipt.getChildren().add(dashedDivider(480));
+
+        // ── ORDER DETAILS TABLE ──────────────────────────────────────────────
+        Label sectionLabel = boldLabel("Order Details:", 13);
+        sectionLabel.setMaxWidth(Double.MAX_VALUE);
+        sectionLabel.setAlignment(Pos.CENTER);
+        receipt.getChildren().add(sectionLabel);
+
+        GridPane table = new GridPane();
+        table.setHgap(6);
+        table.setVgap(3);
+        ColumnConstraints itemCol = new ColumnConstraints();
+        itemCol.setPercentWidth(58);
+        ColumnConstraints qtyCol = new ColumnConstraints();
+        qtyCol.setPercentWidth(20);
+        qtyCol.setHalignment(HPos.CENTER);
+        ColumnConstraints amtCol = new ColumnConstraints();
+        amtCol.setPercentWidth(22);
+        amtCol.setHalignment(HPos.RIGHT);
+        table.getColumnConstraints().addAll(itemCol, qtyCol, amtCol);
+
+        Label thItem = boldLabel("Item", 12);
+        Label thQty  = boldLabel("Qty", 12);
+        Label thAmt  = boldLabel("Amount", 12);
+        table.addRow(0, thItem, thQty, thAmt);
+
+        int row = 1;
+        for (CartItem ci : cartItems) {
+            Label nameLbl = new Label(ci.getName());
+            nameLbl.setFont(Font.font("System", 12));
+            nameLbl.setWrapText(true);
+
+            Label qtyLbl = new Label(String.valueOf(ci.getQuantity()));
+            qtyLbl.setFont(Font.font("System", 12));
+
+            Label amtLbl = boldLabel(String.format("%.2f", ci.getSubtotal()), 12);
+
+            table.addRow(row++, nameLbl, qtyLbl, amtLbl);
+
+            if (ci.hasPackaging()) {
+                for (SelectedPackaging sp : ci.getSelectedPackaging()) {
+                    Label pkgLbl = new Label("    + " + sp.getName() +
+                            " (" + (int) sp.getQuantity() + " " + sp.getUnit() + ")");
+                    pkgLbl.setFont(Font.font("System", 11));
+                    pkgLbl.setStyle("-fx-text-fill: #444;");
+                    table.addRow(row++, pkgLbl);
                 }
             }
         }
-        sb.append(dline)
-                .append(String.format("%-18s       ₱%7.2f%n", "TOTAL:", total));
-        sb.append(dline);
-        if ("Cash".equals(paymentMethod)) {
-            sb.append(String.format("%-18s       ₱%7.2f%n", "Received:", amountReceived));
-            sb.append(String.format("%-18s       ₱%7.2f%n", "Change:", changeAmount));
+        receipt.getChildren().add(table);
+        receipt.getChildren().add(solidDivider(480));
+
+        // ── TOTAL ────────────────────────────────────────────────────────────
+        HBox totalRow = new HBox();
+        totalRow.setAlignment(Pos.CENTER_RIGHT);
+        Label totalLbl = boldLabel("Total:  " + String.format("%.2f", total), 14);
+        totalRow.getChildren().add(totalLbl);
+        receipt.getChildren().add(totalRow);
+        receipt.getChildren().add(solidDivider(480));
+
+        // ── PAYMENT ──────────────────────────────────────────────────────────
+        boolean isCash = "Cash".equalsIgnoreCase(paymentMethod);
+        if (isCash) {
+            receipt.getChildren().add(rightAlignedRow("Received:", String.format("%.2f", amountReceived)));
+            receipt.getChildren().add(rightAlignedRow("Change:", String.format("%.2f", changeAmount)));
         } else {
-            sb.append(String.format("GCash Ref: %s%n", gcashRef));
+            Label gcashLbl = new Label("GCash Reference: " + gcashRef);
+            gcashLbl.setFont(Font.font("System", 11));
+            gcashLbl.setMaxWidth(Double.MAX_VALUE);
+            gcashLbl.setAlignment(Pos.CENTER);
+            receipt.getChildren().add(gcashLbl);
         }
-        sb.append(line)
-                .append("      Thank you for dining!     \n")
-                .append("       Please come again 🙂     \n")
-                .append(line);
-        return sb.toString();
+
+        if (!notes.isEmpty()) {
+            Label notesLbl = new Label("Note: " + notes);
+            notesLbl.setFont(Font.font("System", 11));
+            notesLbl.setStyle("-fx-text-fill: #555;");
+            notesLbl.setWrapText(true);
+            receipt.getChildren().add(notesLbl);
+        }
+
+        receipt.getChildren().add(solidDivider(480));
+
+        // ── PAYMENT METHOD ───────────────────────────────────────────────────
+        receipt.getChildren().add(infoRow("Payment Method:", paymentMethod, true));
+        if (!gcashRef.isEmpty()) {
+            receipt.getChildren().add(infoRow("Reference:", gcashRef, false));
+        }
+
+        receipt.getChildren().add(solidDivider(480));
+
+        // ── BIR DISCLAIMER ───────────────────────────────────────────────────
+        VBox birBox = new VBox(2);
+        birBox.setAlignment(Pos.CENTER);
+        Label birTitle = boldLabel("Note: NOT VALID FOR BIR /\nTAX PURPOSES.", 14);
+        birTitle.setTextAlignment(TextAlignment.CENTER);
+        Label birSub = new Label("This document is not a BIR-Authorized sales Invoice");
+        birSub.setFont(Font.font("System", 11));
+        birSub.setStyle("-fx-text-fill: #333;");
+        birBox.getChildren().addAll(birTitle, birSub);
+        receipt.getChildren().add(birBox);
+
+        receipt.getChildren().add(dashedDivider(480));
+
+        // ── FOOTER ───────────────────────────────────────────────────────────
+        VBox footer = new VBox(3);
+        footer.setAlignment(Pos.CENTER);
+        Label contact1 = smallLabel("If you have any questions about this invoice, please contact");
+        Label contact2 = smallLabel(BIZ_CONTACT_NAME + ", Phone " + BIZ_CONTACT_PHONE + ", " + BIZ_CONTACT_EMAIL);
+        Label thankYou = boldLabel("Thank You For Your Ordering!", 13);
+        footer.getChildren().addAll(contact1, contact2, thankYou);
+        receipt.getChildren().add(footer);
+
+        return receipt;
     }
-}
 
-package com.example.orderingsystem.Order;
+    // ── Sales Invoice — Preview + Print/Save PDF (pure JavaFX, no WebView) ────
 
-public class OrderDetail {
+    @FXML
+    private void handleGenerateInvoice() {
+        if (cartItems.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to invoice.").show();
+            return;
+        }
+        String customerName = customerNameField.getText().trim();
+        if (customerName.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING,
+                    "Please enter the customer name before generating the invoice.").show();
+            return;
+        }
 
-    private int id;
-    private int orderId;
-    private int foodId;
-    private String foodName;
-    private int quantity;
-    private double price;
-    private double subtotal;
+        double total  = cartItems.stream().mapToDouble(CartItem::getSubtotal).sum();
+        String phone  = (phoneNumberField != null) ? phoneNumberField.getText().trim() : "";
+        String loc    = (locationField != null) ? locationField.getText().trim() : "";
+        boolean isCash = cashRadio.isSelected();
+        String paymentMethod = isCash ? "Cash" : "GCash";
 
-    public OrderDetail(int orderId, int foodId, String foodName, int quantity, double price) {
-        this.orderId = orderId;
-        this.foodId = foodId;
-        this.foodName = foodName;
-        this.quantity = quantity;
-        this.price = price;
-        this.subtotal = quantity * price;
+        String reference;
+        if (isCash) {
+            reference = "-";
+        } else {
+            String ref = gcashReferenceField.getText().trim();
+            reference = ref.isEmpty() ? "-" : ref;
+        }
+
+        // Use lastOrderId / lastInvoiceNumber if available, else show placeholders
+        String displayOrderId = (lastOrderId > 0) ? String.valueOf(lastOrderId) : "PREVIEW";
+        String displayInvoiceNumber = (lastOrderId > 0 && lastInvoiceNumber != null)
+                ? lastInvoiceNumber : "PREVIEW";
+
+        VBox invoiceNode = buildSalesInvoiceNode(
+                displayOrderId, displayInvoiceNumber, customerName, phone, loc,
+                selectedDeliveryTime, paymentMethod, reference,
+                total, LocalDateTime.now());
+
+        showPrintableDocument(invoiceNode, "Sales Invoice — Order #" + displayOrderId, 960);
     }
 
-    public int getId() { return id; }
-    public int getOrderId() { return orderId; }
-    public int getFoodId() { return foodId; }
-    public String getFoodName() { return foodName; }
-    public int getQuantity() { return quantity; }
-    public double getPrice() { return price; }
-    public double getSubtotal() { return subtotal; }
+    /**
+     * Builds the Sales Invoice as a plain JavaFX node tree, matching the
+     * "Provisional Invoice" layout (business header, Bill To / Order Details,
+     * itemized table, total box, BIR disclaimer, footer).
+     */
+    private VBox buildSalesInvoiceNode(String orderId, String invoiceNumber,
+                                       String customerName, String phone, String loc,
+                                       String deliveryTime, String paymentMethod, String reference,
+                                       double total, LocalDateTime dateTime) {
+
+        DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("MM/dd/yyyy");
+        DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("hh:mm a");
+        String dateStr = dateTime.format(dateFmt);
+        String timeStr = dateTime.format(timeFmt);
+
+        double pageWidth = 960;
+
+        VBox invoice = new VBox(14);
+        invoice.setPadding(new Insets(30, 40, 30, 40));
+        invoice.setPrefWidth(pageWidth);
+        invoice.setMaxWidth(pageWidth);
+        invoice.setStyle("-fx-background-color: white;");
+
+        // ── TITLE ────────────────────────────────────────────────────────────
+        Label docTitle = new Label("Provisional Invoice");
+        docTitle.setFont(Font.font("Serif", FontWeight.BOLD, 30));
+        docTitle.setMaxWidth(Double.MAX_VALUE);
+        docTitle.setAlignment(Pos.CENTER);
+        invoice.getChildren().add(docTitle);
+
+        // ── BUSINESS INFO (left) + INVOICE META (right) ────────────────────
+        HBox topRow = new HBox(30);
+
+        VBox bizBox = new VBox(6);
+        Label bizNameLbl = new Label(BIZ_NAME);
+        bizNameLbl.setFont(Font.font("Serif", FontWeight.BOLD, 24));
+        bizNameLbl.setTextFill(Color.web("#c9973b"));
+        bizBox.getChildren().add(bizNameLbl);
+        bizBox.getChildren().add(labelValueRow("Address:", BIZ_ADDRESS));
+        bizBox.getChildren().add(labelValueRow("Phone:", BIZ_PHONE));
+        bizBox.getChildren().add(labelValueRow("Website:", BIZ_WEBSITE));
+        HBox.setHgrow(bizBox, Priority.ALWAYS);
+
+        GridPane metaGrid = new GridPane();
+        metaGrid.setHgap(20);
+        metaGrid.setVgap(6);
+        ColumnConstraints metaLabelCol = new ColumnConstraints();
+        metaLabelCol.setHalignment(HPos.RIGHT);
+        ColumnConstraints metaValueCol = new ColumnConstraints();
+        metaValueCol.setHalignment(HPos.LEFT);
+        metaGrid.getColumnConstraints().addAll(metaLabelCol, metaValueCol);
+
+        int mRow = 0;
+        metaGrid.addRow(mRow++, plainLabel("Date:", 12), boldLabel(dateStr, 12));
+        metaGrid.addRow(mRow++, plainLabel("Order ID:", 12), boldLabel("#" + orderId, 12));
+        metaGrid.addRow(mRow++, plainLabel("Invoice #:", 12), boldLabel(invoiceNumber, 12));
+        metaGrid.addRow(mRow++, plainLabel("Payment Method:", 12), boldLabel(paymentMethod, 12));
+        metaGrid.addRow(mRow++, plainLabel("Payment Reference:", 12), boldLabel(reference, 12));
+
+        topRow.getChildren().addAll(bizBox, metaGrid);
+        invoice.getChildren().add(topRow);
+
+        // ── BILL TO / ORDER DETAILS BARS ────────────────────────────────────
+        HBox barsRow = new HBox(20);
+
+        VBox billToBox = new VBox(6);
+        billToBox.getChildren().add(grayBar("Bill To:", pageWidth / 2 - 10));
+        billToBox.getChildren().add(labelValueRow("Name:", customerName));
+        billToBox.getChildren().add(labelValueRow("Phone:", phone.isEmpty() ? "-" : phone));
+        billToBox.getChildren().add(labelValueRow("Location:", loc.isEmpty() ? "-" : loc));
+        HBox.setHgrow(billToBox, Priority.ALWAYS);
+
+        VBox orderDetailsBox = new VBox(6);
+        orderDetailsBox.getChildren().add(grayBar("Order Details:", pageWidth / 2 - 10));
+        orderDetailsBox.getChildren().add(labelValueRow("Date of Delivery:", dateStr));
+        orderDetailsBox.getChildren().add(labelValueRow("Time of Delivery:", deliveryTime.isEmpty() ? "-" : deliveryTime));
+        orderDetailsBox.getChildren().add(labelValueRow("Location of Delivery:", loc.isEmpty() ? "-" : loc));
+        HBox.setHgrow(orderDetailsBox, Priority.ALWAYS);
+
+        barsRow.getChildren().addAll(billToBox, orderDetailsBox);
+        invoice.getChildren().add(barsRow);
+
+        // ── ITEM TABLE ───────────────────────────────────────────────────────
+        GridPane itemTable = new GridPane();
+        itemTable.setHgap(10);
+        itemTable.setVgap(6);
+
+        ColumnConstraints cNo   = new ColumnConstraints(); cNo.setPercentWidth(6);  cNo.setHalignment(HPos.CENTER);
+        ColumnConstraints cDesc = new ColumnConstraints(); cDesc.setPercentWidth(44);
+        ColumnConstraints cQty  = new ColumnConstraints(); cQty.setPercentWidth(12); cQty.setHalignment(HPos.CENTER);
+        ColumnConstraints cUnit = new ColumnConstraints(); cUnit.setPercentWidth(16); cUnit.setHalignment(HPos.RIGHT);
+        ColumnConstraints cTot  = new ColumnConstraints(); cTot.setPercentWidth(22); cTot.setHalignment(HPos.RIGHT);
+        itemTable.getColumnConstraints().addAll(cNo, cDesc, cQty, cUnit, cTot);
+
+        // Header row with gray background
+        Label hNo   = tableHeaderLabel("Item");
+        Label hDesc = tableHeaderLabel("Description:");
+        Label hQty  = tableHeaderLabel("Qty");
+        Label hUnit = tableHeaderLabel("Unit Price");
+        Label hTot  = tableHeaderLabel("Total");
+        itemTable.addRow(0, hNo, hDesc, hQty, hUnit, hTot);
+        GridPane.setColumnSpan(hDesc, 1);
+        for (Label h : List.of(hNo, hDesc, hQty, hUnit, hTot)) {
+            h.setMaxWidth(Double.MAX_VALUE);
+        }
+        RowConstraints headerRowConstraints = new RowConstraints();
+        headerRowConstraints.setMinHeight(30);
+        itemTable.getRowConstraints().add(headerRowConstraints);
+
+        int itemRow = 1;
+        int itemNo = 1;
+        for (CartItem ci : cartItems) {
+            Label noLbl   = new Label(String.valueOf(itemNo++));
+            Label descLbl = new Label(ci.getName());
+            descLbl.setWrapText(true);
+            Label qtyLbl  = new Label(String.valueOf(ci.getQuantity()));
+            Label unitLbl = new Label(String.format("%.0f", ci.getPrice()));
+            Label totLbl  = new Label(String.format("%.0f", ci.getSubtotal()));
+
+            for (Label l : List.of(noLbl, descLbl, qtyLbl, unitLbl, totLbl)) {
+                l.setFont(Font.font("System", 12));
+            }
+            itemTable.addRow(itemRow++, noLbl, descLbl, qtyLbl, unitLbl, totLbl);
+
+            if (ci.hasPackaging()) {
+                for (SelectedPackaging sp : ci.getSelectedPackaging()) {
+                    Label pkgLbl = new Label("    + " + sp.getName() +
+                            " (" + (int) sp.getQuantity() + " " + sp.getUnit() + ")");
+                    pkgLbl.setFont(Font.font("System", 10));
+                    pkgLbl.setStyle("-fx-text-fill: #555;");
+                    itemTable.add(pkgLbl, 1, itemRow++);
+                }
+            }
+        }
+
+        VBox tableWrapper = new VBox(itemTable);
+        tableWrapper.setStyle("-fx-border-color:#111111; -fx-border-width:1;");
+        tableWrapper.setPadding(new Insets(4));
+        invoice.getChildren().add(tableWrapper);
+
+        // ── NOTE (left) + TOTAL BOX (right) ─────────────────────────────────
+        HBox bottomRow = new HBox(30);
+        bottomRow.setAlignment(Pos.TOP_LEFT);
+
+        VBox noteBox = new VBox(2);
+        Label birTitle = boldLabel("Note: NOT VALID FOR BIR / TAX PURPOSES.", 14);
+        Label birSub = smallLabel("This document is not a BIR-Authorized sales Invoice");
+        noteBox.getChildren().addAll(birTitle, birSub);
+        HBox.setHgrow(noteBox, Priority.ALWAYS);
+
+        HBox totalBox = new HBox();
+        totalBox.setAlignment(Pos.CENTER_RIGHT);
+        totalBox.setSpacing(10);
+        Label totalCaption = boldLabel("Total:", 13);
+        Label totalValue = boldLabel(String.format("₱ %,.2f", total), 14);
+        totalValue.setStyle("-fx-border-color:#111111; -fx-border-width:1.5; -fx-padding:4 14;");
+        totalBox.getChildren().addAll(totalCaption, totalValue);
+
+        bottomRow.getChildren().addAll(noteBox, totalBox);
+        invoice.getChildren().add(bottomRow);
+
+        // ── PAYABLE TO ───────────────────────────────────────────────────────
+        HBox payableRow = new HBox();
+        payableRow.setAlignment(Pos.CENTER_RIGHT);
+        VBox payableBox = new VBox(2);
+        payableBox.setAlignment(Pos.CENTER_RIGHT);
+        Label payableLine1 = smallLabel("Make all checks payable to");
+        Label payableLine2 = boldLabel(BIZ_NAME, 12);
+        payableBox.getChildren().addAll(payableLine1, payableLine2);
+        payableRow.getChildren().add(payableBox);
+        invoice.getChildren().add(payableRow);
+
+        // ── FOOTER ───────────────────────────────────────────────────────────
+        VBox footer = new VBox(3);
+        footer.setAlignment(Pos.CENTER);
+        Label contact1 = smallLabel("If you have any questions about this invoice, please contact");
+        Label contact2 = smallLabel(BIZ_CONTACT_NAME + ", Phone " + BIZ_CONTACT_PHONE + ", " + BIZ_CONTACT_EMAIL);
+        Label thankYou = boldLabel("Thank You For Your Ordering!", 13);
+        footer.getChildren().addAll(contact1, contact2, thankYou);
+        invoice.getChildren().add(footer);
+
+        return invoice;
+    }
+
+    // ── Shared preview / print / "save as PDF" window ──────────────────────
+
+    /**
+     * Opens a preview window for any printable JavaFX node (Receipt or Sales
+     * Invoice). The Print button opens the OS print dialog, which on macOS and
+     * Windows includes a built-in "Save as PDF" / "Microsoft Print to PDF"
+     * option — this is how PDF generation is achieved without extra libraries
+     * or the javafx.web module.
+     */
+    private void showPrintableDocument(Region documentNode, String windowTitle, double prefContentWidth) {
+
+        Stage previewStage = new Stage();
+        previewStage.initModality(Modality.APPLICATION_MODAL);
+        previewStage.setTitle(windowTitle);
+        previewStage.setResizable(true);
+
+        ScrollPane scrollPane = new ScrollPane(documentNode);
+        scrollPane.setFitToWidth(prefContentWidth <= 600);
+        scrollPane.setStyle("-fx-background: #e5e7eb; -fx-background-color: #e5e7eb;");
+        scrollPane.setPrefWidth(Math.min(prefContentWidth + 60, 1040));
+        scrollPane.setPrefHeight(800);
+
+        Button printBtn = new Button("🖨  Print / Save as PDF");
+        printBtn.setStyle(
+                "-fx-background-color: #1d1d1d; -fx-text-fill: white; " +
+                        "-fx-font-size: 14px; -fx-font-weight: bold; " +
+                        "-fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 10 28;");
+        printBtn.setOnAction(e -> {
+            PrinterJob job = PrinterJob.createPrinterJob();
+            if (job == null) {
+                new Alert(Alert.AlertType.ERROR, "No printer found on this system.").show();
+                return;
+            }
+
+            Printer printer = job.getPrinter();
+            PageLayout pageLayout = printer.createPageLayout(
+                    Paper.A4,
+                    PageOrientation.PORTRAIT,
+                    Printer.MarginType.DEFAULT);
+            job.getJobSettings().setPageLayout(pageLayout);
+
+            Stage ownerStage = (Stage) printBtn.getScene().getWindow();
+            if (job.showPrintDialog(ownerStage)) {
+                double scaleX = pageLayout.getPrintableWidth() / documentNode.getBoundsInParent().getWidth();
+                if (scaleX > 0 && scaleX < 1) {
+                    documentNode.getTransforms().add(new javafx.scene.transform.Scale(scaleX, scaleX));
+                }
+
+                boolean printed = job.printPage(documentNode);
+
+                if (printed) {
+                    job.endJob();
+                    previewStage.close();
+                    Alert ok = new Alert(Alert.AlertType.INFORMATION);
+                    ok.setTitle("Done");
+                    ok.setHeaderText(null);
+                    ok.setContentText("Document sent successfully!\n\n" +
+                            "Tip: choose \"Save as PDF\" (macOS) or \"Microsoft Print to PDF\" (Windows) " +
+                            "in the print dialog's printer list to save a PDF file instead of printing on paper.");
+                    ok.showAndWait();
+                } else {
+                    new Alert(Alert.AlertType.ERROR, "Printing failed. Please try again.").show();
+                }
+            }
+        });
+
+        Button closeBtn = new Button("✕  Close");
+        closeBtn.setStyle(
+                "-fx-background-color: #e5e7eb; -fx-text-fill: #374151; " +
+                        "-fx-font-size: 13px; -fx-background-radius: 8; " +
+                        "-fx-cursor: hand; -fx-padding: 10 20;");
+        closeBtn.setOnAction(e -> previewStage.close());
+
+        HBox btnRow = new HBox(12, printBtn, closeBtn);
+        btnRow.setAlignment(Pos.CENTER);
+        btnRow.setPadding(new Insets(12, 16, 16, 16));
+        btnRow.setStyle("-fx-background-color: #f9fafb; -fx-border-color: #e5e7eb; -fx-border-width: 1 0 0 0;");
+
+        VBox root = new VBox(scrollPane, btnRow);
+        VBox.setVgrow(scrollPane, Priority.ALWAYS);
+
+        Scene scene = new Scene(root, Math.min(prefContentWidth + 60, 1040), 860);
+        previewStage.setScene(scene);
+        previewStage.show();
+    }
+
+    // ── Shared small builder helpers ────────────────────────────────────────
+
+    private Label boldLabel(String text, double size) {
+        Label l = new Label(text);
+        l.setFont(Font.font("System", FontWeight.BOLD, size));
+        return l;
+    }
+
+    private Label plainLabel(String text, double size) {
+        Label l = new Label(text);
+        l.setFont(Font.font("System", size));
+        return l;
+    }
+
+    private Label smallLabel(String text) {
+        Label l = new Label(text);
+        l.setFont(Font.font("System", 11));
+        l.setStyle("-fx-text-fill: #333;");
+        return l;
+    }
+
+    private HBox infoRow(String label, String value, boolean boldValue) {
+        HBox row = new HBox();
+        row.setAlignment(Pos.CENTER_LEFT);
+        Label l = new Label(label);
+        l.setFont(Font.font("System", 12));
+        Label v = boldValue ? boldLabel(value, 12) : new Label(value);
+        if (!boldValue) v.setFont(Font.font("System", 12));
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        row.getChildren().addAll(l, spacer, v);
+        return row;
+    }
+
+    private HBox labelValueRow(String label, String value) {
+        HBox row = new HBox(6);
+        row.setAlignment(Pos.CENTER_LEFT);
+        Label l = new Label(label);
+        l.setFont(Font.font("System", 12));
+        Label v = boldLabel(value, 12);
+        v.setWrapText(true);
+        row.getChildren().addAll(l, v);
+        return row;
+    }
+
+    private HBox rightAlignedRow(String label, String value) {
+        HBox row = new HBox();
+        row.setAlignment(Pos.CENTER_RIGHT);
+        Label l = new Label(label + "  ");
+        l.setFont(Font.font("System", 13));
+        Label v = boldLabel(value, 13);
+        row.getChildren().addAll(l, v);
+        return row;
+    }
+
+    private Label grayBar(String text, double width) {
+        Label bar = new Label(text);
+        bar.setFont(Font.font("System", FontWeight.BOLD, 13));
+        bar.setTextFill(Color.WHITE);
+        bar.setStyle("-fx-background-color:#9ca3af;");
+        bar.setPadding(new Insets(6, 10, 6, 10));
+        bar.setPrefWidth(width);
+        bar.setMaxWidth(width);
+        return bar;
+    }
+
+    private Label tableHeaderLabel(String text) {
+        Label l = new Label(text);
+        l.setFont(Font.font("System", FontWeight.BOLD, 12));
+        l.setTextFill(Color.WHITE);
+        l.setStyle("-fx-background-color:#9ca3af;");
+        l.setPadding(new Insets(6, 6, 6, 6));
+        l.setMaxWidth(Double.MAX_VALUE);
+        l.setAlignment(Pos.CENTER_LEFT);
+        return l;
+    }
+
+    private Line solidDivider(double width) {
+        Line line = new Line(0, 0, width, 0);
+        line.setStrokeWidth(2);
+        line.setStroke(Color.web("#111111"));
+        return line;
+    }
+
+    private Line dashedDivider(double width) {
+        Line line = new Line(0, 0, width, 0);
+        line.setStrokeWidth(2);
+        line.setStroke(Color.web("#555555"));
+        line.getStrokeDashArray().addAll(4.0, 4.0);
+        return line;
+    }
 }package com.example.orderingsystem.Order;
 
- import com.example.orderingsystem.Database.DatabaseConnection;
- import javafx.collections.ObservableList;
-
- import java.sql.*;
  import java.time.LocalDateTime;
- import java.util.ArrayList;
  import java.util.List;
 
- public class OrderDAO {
+ public class Order {
 
-     // ── SAVE ORDER ────────────────────────────────────────────────────────────
-     public static int saveOrder(ObservableList<CartItem> cartItems, double totalAmount,
-                                 String customerName, String notes,
-                                 String paymentMethod, String gcashReference,
-                                 double amountReceived, double changeAmount,
-                                 String phoneNumber, String location, String deliveryTime) {
+     private int id;
+     private String customerName;
+     private LocalDateTime orderDate;
+     private double totalAmount;
+     private String status;
+     private List<OrderDetail> orderDetails;
+     private String notes;
 
-         String orderSql =
-                 "INSERT INTO orders(customer_name, order_date, total_amount, status, notes, " +
-                         "payment_method, gcash_reference, amount_received, change_amount, " +
-                         "phone_number, location, delivery_time, delivered) " +
-                         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)";
+     // Payment fields
+     private String paymentMethod;
+     private String gcashReference;
+     private double amountReceived;
+     private double changeAmount;
 
-         String detailSql =
-                 "INSERT INTO order_details(order_id, food_id, food_name, quantity, price, subtotal) " +
-                         "VALUES (?,?,?,?,?,?)";
+     // NEW fields
+     private String phoneNumber;
+     private String location;
+     private String deliveryTime;
+     private boolean delivered;
 
-         String packagingSql =
-                 "INSERT INTO order_packaging(order_id, packaging_id, quantity) VALUES (?,?,?)";
+     // Invoice number (separate from the numeric Order ID)
+     private String invoiceNumber;
 
-         try (Connection conn = DatabaseConnection.getConnection()) {
-             conn.setAutoCommit(false);
-
-             int orderId;
-
-             try (PreparedStatement stmt = conn.prepareStatement(orderSql, Statement.RETURN_GENERATED_KEYS)) {
-                 stmt.setString(1, customerName);
-                 stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
-                 stmt.setDouble(3, totalAmount);
-                 stmt.setString(4, "Pending");
-                 stmt.setString(5, (notes == null || notes.isEmpty()) ? null : notes);
-                 stmt.setString(6, (paymentMethod == null || paymentMethod.isEmpty()) ? "Cash" : paymentMethod);
-                 stmt.setString(7, (gcashReference == null || gcashReference.isEmpty()) ? null : gcashReference);
-                 stmt.setDouble(8, amountReceived);
-                 stmt.setDouble(9, changeAmount);
-                 stmt.setString(10, (phoneNumber == null || phoneNumber.isEmpty()) ? null : phoneNumber);
-                 stmt.setString(11, (location == null || location.isEmpty()) ? null : location);
-                 stmt.setString(12, (deliveryTime == null || deliveryTime.isEmpty()) ? null : deliveryTime);
-                 stmt.setBoolean(13, false);
-                 stmt.executeUpdate();
-
-                 ResultSet rs = stmt.getGeneratedKeys();
-                 if (rs.next()) orderId = rs.getInt(1);
-                 else { conn.rollback(); return -1; }
-             }
-
-             try (PreparedStatement stmt = conn.prepareStatement(detailSql)) {
-                 for (CartItem item : cartItems) {
-                     stmt.setInt(1, orderId);
-                     stmt.setInt(2, item.getId());
-                     stmt.setString(3, item.getName());
-                     stmt.setInt(4, item.getQuantity());
-                     stmt.setDouble(5, item.getPrice());
-                     stmt.setDouble(6, item.getSubtotal());
-                     stmt.addBatch();
-                 }
-                 stmt.executeBatch();
-             }
-
-             try (PreparedStatement stmt = conn.prepareStatement(packagingSql)) {
-                 boolean hasBatch = false;
-                 for (CartItem item : cartItems) {
-                     if (!item.hasPackaging()) continue;
-                     for (SelectedPackaging sp : item.getSelectedPackaging()) {
-                         stmt.setInt(1, orderId);
-                         stmt.setInt(2, sp.getId());
-                         stmt.setDouble(3, sp.getQuantity() * item.getQuantity());
-                         stmt.addBatch();
-                         hasBatch = true;
-                     }
-                 }
-                 if (hasBatch) stmt.executeBatch();
-             }
-
-             conn.commit();
-             return orderId;
-
-         } catch (Exception e) {
-             e.printStackTrace();
-             return -1;
-         }
+     public Order(int id, String customerName, LocalDateTime orderDate,
+                  double totalAmount, String status, String notes) {
+         this.id           = id;
+         this.customerName = customerName;
+         this.orderDate    = orderDate;
+         this.totalAmount  = totalAmount;
+         this.status       = status;
+         this.notes        = notes;
      }
 
-     // ── MARK DELIVERED ────────────────────────────────────────────────────────
-     public static void markDelivered(int orderId) {
-         String sql = "UPDATE orders SET delivered = TRUE WHERE id = ?";
-         try (Connection conn = DatabaseConnection.getConnection();
-              PreparedStatement stmt = conn.prepareStatement(sql)) {
-             stmt.setInt(1, orderId);
-             stmt.executeUpdate();
-         } catch (Exception e) {
-             e.printStackTrace();
-         }
+     public Order(int id, String customerName, LocalDateTime orderDate,
+                  double totalAmount, String status, String notes,
+                  String paymentMethod, String gcashReference,
+                  double amountReceived, double changeAmount) {
+         this.id             = id;
+         this.customerName   = customerName;
+         this.orderDate      = orderDate;
+         this.totalAmount    = totalAmount;
+         this.status         = status;
+         this.notes          = notes;
+         this.paymentMethod  = paymentMethod;
+         this.gcashReference = gcashReference;
+         this.amountReceived = amountReceived;
+         this.changeAmount   = changeAmount;
      }
 
-     // ── GET ALL ORDERS ────────────────────────────────────────────────────────
-     public static List<Order> getAllOrders() {
-         List<Order> orders = new ArrayList<>();
-         String sql =
-                 "SELECT id, customer_name, order_date, total_amount, status, notes, " +
-                         "payment_method, gcash_reference, amount_received, change_amount, " +
-                         "phone_number, location, delivery_time, delivered " +
-                         "FROM orders ORDER BY order_date DESC";
-
-         try (Connection conn = DatabaseConnection.getConnection();
-              PreparedStatement stmt = conn.prepareStatement(sql);
-              ResultSet rs = stmt.executeQuery()) {
-
-             while (rs.next()) {
-                 orders.add(new Order(
-                         rs.getInt("id"),
-                         rs.getString("customer_name"),
-                         rs.getTimestamp("order_date").toLocalDateTime(),
-                         rs.getDouble("total_amount"),
-                         rs.getString("status"),
-                         rs.getString("notes"),
-                         rs.getString("payment_method"),
-                         rs.getString("gcash_reference"),
-                         rs.getDouble("amount_received"),
-                         rs.getDouble("change_amount"),
-                         rs.getString("phone_number"),
-                         rs.getString("location"),
-                         rs.getString("delivery_time"),
-                         rs.getBoolean("delivered")
-                 ));
-             }
-
-         } catch (Exception e) {
-             e.printStackTrace();
-         }
-
-         return orders;
+     public Order(int id, String customerName, LocalDateTime orderDate,
+                  double totalAmount, String status, String notes,
+                  String paymentMethod, String gcashReference,
+                  double amountReceived, double changeAmount,
+                  String phoneNumber, String location, String deliveryTime,
+                  boolean delivered) {
+         this.id             = id;
+         this.customerName   = customerName;
+         this.orderDate      = orderDate;
+         this.totalAmount    = totalAmount;
+         this.status         = status;
+         this.notes          = notes;
+         this.paymentMethod  = paymentMethod;
+         this.gcashReference = gcashReference;
+         this.amountReceived = amountReceived;
+         this.changeAmount   = changeAmount;
+         this.phoneNumber    = phoneNumber;
+         this.location       = location;
+         this.deliveryTime   = deliveryTime;
+         this.delivered      = delivered;
      }
 
-     // ── GET ORDER DETAILS ─────────────────────────────────────────────────────
-     public static List<OrderDetail> getOrderDetails(int orderId) {
-         List<OrderDetail> details = new ArrayList<>();
-         String sql = "SELECT * FROM order_details WHERE order_id = ?";
-
-         try (Connection conn = DatabaseConnection.getConnection();
-              PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-             stmt.setInt(1, orderId);
-             ResultSet rs = stmt.executeQuery();
-             while (rs.next()) {
-                 details.add(new OrderDetail(
-                         orderId,
-                         rs.getInt("food_id"),
-                         rs.getString("food_name"),
-                         rs.getInt("quantity"),
-                         rs.getDouble("price")
-                 ));
-             }
-
-         } catch (Exception e) {
-             e.printStackTrace();
-         }
-
-         return details;
+     // NEW: full constructor including invoiceNumber
+     public Order(int id, String customerName, LocalDateTime orderDate,
+                  double totalAmount, String status, String notes,
+                  String paymentMethod, String gcashReference,
+                  double amountReceived, double changeAmount,
+                  String phoneNumber, String location, String deliveryTime,
+                  boolean delivered, String invoiceNumber) {
+         this.id             = id;
+         this.customerName   = customerName;
+         this.orderDate      = orderDate;
+         this.totalAmount    = totalAmount;
+         this.status         = status;
+         this.notes          = notes;
+         this.paymentMethod  = paymentMethod;
+         this.gcashReference = gcashReference;
+         this.amountReceived = amountReceived;
+         this.changeAmount   = changeAmount;
+         this.phoneNumber    = phoneNumber;
+         this.location       = location;
+         this.deliveryTime   = deliveryTime;
+         this.delivered      = delivered;
+         this.invoiceNumber  = invoiceNumber;
      }
 
-     // ── DEDUCT INVENTORY (INGREDIENTS) BY ORDER ID ───────────────────────────
-     public static void deductInventoryByOrderId(int orderId) {
-         String selectSql =
-                 "SELECT od.quantity AS order_qty, mi.inventory_id, mi.quantity_required " +
-                         "FROM order_details od " +
-                         "JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
-                         "WHERE od.order_id = ?";
+     public int getId()                         { return id; }
+     public String getCustomerName()            { return customerName; }
+     public LocalDateTime getOrderDate()        { return orderDate; }
+     public double getTotalAmount()             { return totalAmount; }
+     public String getStatus()                  { return status; }
+     public List<OrderDetail> getOrderDetails() { return orderDetails; }
+     public String getNotes()                   { return notes; }
+     public String getPaymentMethod()           { return paymentMethod; }
+     public String getGcashReference()          { return gcashReference; }
+     public double getAmountReceived()          { return amountReceived; }
+     public double getChangeAmount()            { return changeAmount; }
+     public String getPhoneNumber()             { return phoneNumber; }
+     public String getLocation()                { return location; }
+     public String getDeliveryTime()            { return deliveryTime; }
+     public boolean isDelivered()               { return delivered; }
+     public String getInvoiceNumber()           { return invoiceNumber; }
 
-         String deductSql =
-                 "UPDATE inventory SET quantity = GREATEST(0, quantity - ?) WHERE id = ?";
+     public void setStatus(String status)                     { this.status = status; }
+     public void setCustomerName(String customerName)         { this.customerName = customerName; }
+     public void setNotes(String notes)                       { this.notes = notes; }
+     public void setPaymentMethod(String paymentMethod)       { this.paymentMethod = paymentMethod; }
+     public void setGcashReference(String gcashReference)     { this.gcashReference = gcashReference; }
+     public void setAmountReceived(double amountReceived)     { this.amountReceived = amountReceived; }
+     public void setChangeAmount(double changeAmount)         { this.changeAmount = changeAmount; }
+     public void setPhoneNumber(String phoneNumber)           { this.phoneNumber = phoneNumber; }
+     public void setLocation(String location)                 { this.location = location; }
+     public void setDeliveryTime(String deliveryTime)         { this.deliveryTime = deliveryTime; }
+     public void setDelivered(boolean delivered)              { this.delivered = delivered; }
+     public void setInvoiceNumber(String invoiceNumber)       { this.invoiceNumber = invoiceNumber; }
+ }package com.example.orderingsystem.Order;
 
-         try (Connection conn = DatabaseConnection.getConnection();
-              PreparedStatement selectStmt = conn.prepareStatement(selectSql);
-              PreparedStatement deductStmt = conn.prepareStatement(deductSql)) {
+  import com.example.orderingsystem.Database.DatabaseConnection;
+  import javafx.collections.ObservableList;
 
-             selectStmt.setInt(1, orderId);
-             ResultSet rs = selectStmt.executeQuery();
-             int rowCount = 0;
+  import java.sql.*;
+  import java.time.LocalDateTime;
+  import java.time.format.DateTimeFormatter;
+  import java.util.ArrayList;
+  import java.util.List;
 
-             while (rs.next()) {
-                 rowCount++;
-                 int    orderQty         = rs.getInt("order_qty");
-                 int    inventoryId      = rs.getInt("inventory_id");
-                 double quantityRequired = rs.getDouble("quantity_required");
-                 double totalDeduct      = quantityRequired * orderQty;
+  public class OrderDAO {
 
-                 deductStmt.setDouble(1, totalDeduct);
-                 deductStmt.setInt(2, inventoryId);
-                 deductStmt.addBatch();
-             }
+      private static final DateTimeFormatter INVOICE_DATE_FMT =
+              DateTimeFormatter.ofPattern("yyyyMMdd");
 
-             if (rowCount > 0) deductStmt.executeBatch();
+      /**
+       * Builds an invoice number in the format INV-YYYYMMDD-0000,
+       * where the numeric part is the Order ID, zero-padded to 4 digits.
+       * Same order id will always produce the same invoice number.
+       */
+      public static String generateInvoiceNumber(int orderId, LocalDateTime orderDateTime) {
+          return "INV-" + orderDateTime.format(INVOICE_DATE_FMT) + "-" + String.format("%04d", orderId);
+      }
 
-         } catch (Exception e) {
-             e.printStackTrace();
-         }
-     }
+      // ── SAVE ORDER ────────────────────────────────────────────────────────────
+      public static int saveOrder(ObservableList<CartItem> cartItems, double totalAmount,
+                                  String customerName, String notes,
+                                  String paymentMethod, String gcashReference,
+                                  double amountReceived, double changeAmount,
+                                  String phoneNumber, String location, String deliveryTime) {
 
-     // ── DEDUCT PACKAGING BY ORDER ID ─────────────────────────────────────────
-     public static void deductPackagingByOrderId(int orderId) {
-         String selectSql =
-                 "SELECT packaging_id, quantity FROM order_packaging WHERE order_id = ?";
-         String deductSql =
-                 "UPDATE packaging SET quantity = GREATEST(0, quantity - ?) WHERE id = ?";
+          String orderSql =
+                  "INSERT INTO orders(customer_name, order_date, total_amount, status, notes, " +
+                          "payment_method, gcash_reference, amount_received, change_amount, " +
+                          "phone_number, location, delivery_time, delivered) " +
+                          "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)";
 
-         try (Connection conn = DatabaseConnection.getConnection();
-              PreparedStatement selectStmt = conn.prepareStatement(selectSql);
-              PreparedStatement deductStmt = conn.prepareStatement(deductSql)) {
+          String detailSql =
+                  "INSERT INTO order_details(order_id, food_id, food_name, quantity, price, subtotal) " +
+                          "VALUES (?,?,?,?,?,?)";
 
-             selectStmt.setInt(1, orderId);
-             ResultSet rs = selectStmt.executeQuery();
-             int rowCount = 0;
+          String packagingSql =
+                  "INSERT INTO order_packaging(order_id, packaging_id, quantity) VALUES (?,?,?)";
 
-             while (rs.next()) {
-                 rowCount++;
-                 deductStmt.setDouble(1, rs.getDouble("quantity"));
-                 deductStmt.setInt(2, rs.getInt("packaging_id"));
-                 deductStmt.addBatch();
-             }
+          String invoiceSql =
+                  "UPDATE orders SET invoice_number = ? WHERE id = ?";
 
-             if (rowCount > 0) deductStmt.executeBatch();
+          LocalDateTime orderDateTime = LocalDateTime.now();
 
-         } catch (Exception e) {
-             e.printStackTrace();
-         }
-     }
+          try (Connection conn = DatabaseConnection.getConnection()) {
+              conn.setAutoCommit(false);
 
-     // ── LOW STOCK WARNINGS BY ORDER ID ───────────────────────────────────────
-     public static List<String> getLowStockWarningsByOrderId(int orderId) {
-         List<String> warnings = new ArrayList<>();
-         String sql =
-                 "SELECT DISTINCT i.ingredient_name FROM inventory i " +
-                         "JOIN menu_ingredients mi ON mi.inventory_id = i.id " +
-                         "JOIN order_details od    ON od.food_id = mi.food_id " +
-                         "WHERE od.order_id = ? AND i.quantity <= i.low_stock_threshold";
+              int orderId;
 
-         try (Connection conn = DatabaseConnection.getConnection();
-              PreparedStatement stmt = conn.prepareStatement(sql)) {
-             stmt.setInt(1, orderId);
-             ResultSet rs = stmt.executeQuery();
-             while (rs.next()) warnings.add(rs.getString("ingredient_name"));
-         } catch (Exception e) {
-             e.printStackTrace();
-         }
+              try (PreparedStatement stmt = conn.prepareStatement(orderSql, Statement.RETURN_GENERATED_KEYS)) {
+                  stmt.setString(1, customerName);
+                  stmt.setTimestamp(2, Timestamp.valueOf(orderDateTime));
+                  stmt.setDouble(3, totalAmount);
+                  stmt.setString(4, "Pending");
+                  stmt.setString(5, (notes == null || notes.isEmpty()) ? null : notes);
+                  stmt.setString(6, (paymentMethod == null || paymentMethod.isEmpty()) ? "Cash" : paymentMethod);
+                  stmt.setString(7, (gcashReference == null || gcashReference.isEmpty()) ? null : gcashReference);
+                  stmt.setDouble(8, amountReceived);
+                  stmt.setDouble(9, changeAmount);
+                  stmt.setString(10, (phoneNumber == null || phoneNumber.isEmpty()) ? null : phoneNumber);
+                  stmt.setString(11, (location == null || location.isEmpty()) ? null : location);
+                  stmt.setString(12, (deliveryTime == null || deliveryTime.isEmpty()) ? null : deliveryTime);
+                  stmt.setBoolean(13, false);
+                  stmt.executeUpdate();
 
-         return warnings;
-     }
+                  ResultSet rs = stmt.getGeneratedKeys();
+                  if (rs.next()) orderId = rs.getInt(1);
+                  else { conn.rollback(); return -1; }
+              }
 
-     // ── UPDATE STATUS ─────────────────────────────────────────────────────────
-     public static void updateOrderStatus(int orderId, String status) {
-         String sql = "UPDATE orders SET status = ? WHERE id = ?";
-         try (Connection conn = DatabaseConnection.getConnection();
-              PreparedStatement stmt = conn.prepareStatement(sql)) {
-             stmt.setString(1, status);
-             stmt.setInt(2, orderId);
-             stmt.executeUpdate();
-         } catch (Exception e) {
-             e.printStackTrace();
-         }
-     }
+              // Now that we know the generated Order ID, build and store the invoice number
+              try (PreparedStatement stmt = conn.prepareStatement(invoiceSql)) {
+                  String invoiceNumber = generateInvoiceNumber(orderId, orderDateTime);
+                  stmt.setString(1, invoiceNumber);
+                  stmt.setInt(2, orderId);
+                  stmt.executeUpdate();
+              }
 
-     // ── DELETE ORDER ──────────────────────────────────────────────────────────
-     public static void deleteOrder(int orderId) {
-         String sql = "DELETE FROM orders WHERE id = ?";
-         try (Connection conn = DatabaseConnection.getConnection();
-              PreparedStatement stmt = conn.prepareStatement(sql)) {
-             stmt.setInt(1, orderId);
-             stmt.executeUpdate();
-         } catch (Exception e) {
-             e.printStackTrace();
-         }
-     }
- }
- -- WARNING: This schema is for context only and is not meant to be run.
- -- Table order and constraints may not be valid for execution.
+              try (PreparedStatement stmt = conn.prepareStatement(detailSql)) {
+                  for (CartItem item : cartItems) {
+                      stmt.setInt(1, orderId);
+                      stmt.setInt(2, item.getId());
+                      stmt.setString(3, item.getName());
+                      stmt.setInt(4, item.getQuantity());
+                      stmt.setDouble(5, item.getPrice());
+                      stmt.setDouble(6, item.getSubtotal());
+                      stmt.addBatch();
+                  }
+                  stmt.executeBatch();
+              }
 
- CREATE TABLE public.categories (
-   id integer NOT NULL DEFAULT nextval('categories_id_seq'::regclass),
-   name text NOT NULL UNIQUE,
-   CONSTRAINT categories_pkey PRIMARY KEY (id)
- );
- CREATE TABLE public.foods (
-   id integer NOT NULL DEFAULT nextval('foods_id_seq'::regclass),
-   name text NOT NULL,
-   price numeric NOT NULL DEFAULT 0,
-   selling_price numeric NOT NULL DEFAULT 0,
-   category_id integer,
-   CONSTRAINT foods_pkey PRIMARY KEY (id),
-   CONSTRAINT foods_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id)
- );
- CREATE TABLE public.food_ingredients (
-   id integer NOT NULL DEFAULT nextval('food_ingredients_id_seq'::regclass),
-   food_id integer NOT NULL,
-   name text NOT NULL,
-   quantity text NOT NULL DEFAULT ''::text,
-   price numeric NOT NULL DEFAULT 0,
-   CONSTRAINT food_ingredients_pkey PRIMARY KEY (id),
-   CONSTRAINT food_ingredients_food_id_fkey FOREIGN KEY (food_id) REFERENCES public.foods(id)
- );
- CREATE TABLE public.reservation (
-   id integer NOT NULL DEFAULT nextval('reservation_id_seq'::regclass),
-   type_of_reservation text,
-   name_of_client text,
-   date text,
-   order_package integer,
-   total_guests integer,
-   address text,
-   status_of_order text,
-   price numeric,
-   package_name text,
-   payment_method text,
-   notes text,
-   contact_number text,
-   custom_order text,
-   payment_type text,
-   amount_paid numeric,
-   balance numeric,
-   completed_date text,
-   CONSTRAINT reservation_pkey PRIMARY KEY (id)
- );
- CREATE TABLE public.orders (
-   id integer NOT NULL DEFAULT nextval('orders_id_seq'::regclass),
-   order_date timestamp without time zone NOT NULL,
-   total_amount numeric NOT NULL,
-   customer_name text,
-   status text NOT NULL CHECK (status = ANY (ARRAY['Pending'::text, 'Completed'::text, 'Cancelled'::text])),
-   notes text,
-   payment_method text,
-   gcash_reference text,
-   amount_received numeric DEFAULT 0,
-   change_amount numeric DEFAULT 0,
-   phone_number character varying,
-   location text,
-   delivery_time character varying,
-   delivered boolean NOT NULL DEFAULT false,
-   CONSTRAINT orders_pkey PRIMARY KEY (id)
- );
- CREATE TABLE public.order_details (
-   id integer NOT NULL DEFAULT nextval('order_details_id_seq'::regclass),
-   order_id integer NOT NULL,
-   food_id integer NOT NULL,
-   food_name text NOT NULL,
-   quantity integer NOT NULL,
-   price numeric NOT NULL,
-   subtotal numeric NOT NULL,
-   CONSTRAINT order_details_pkey PRIMARY KEY (id),
-   CONSTRAINT order_details_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id),
-   CONSTRAINT order_details_food_id_fkey FOREIGN KEY (food_id) REFERENCES public.foods(id),
-   CONSTRAINT fk_order_details_food FOREIGN KEY (food_id) REFERENCES public.foods(id)
- );
- CREATE TABLE public.inventory (
-   id integer NOT NULL DEFAULT nextval('inventory_id_seq'::regclass),
-   ingredient_name text NOT NULL,
-   quantity double precision NOT NULL DEFAULT 0,
-   unit text NOT NULL,
-   price double precision NOT NULL DEFAULT 0,
-   low_stock_threshold double precision NOT NULL DEFAULT 0,
-   category_id integer,
-   price_quantity numeric NOT NULL DEFAULT 1.0,
-   CONSTRAINT inventory_pkey PRIMARY KEY (id),
-   CONSTRAINT inventory_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.ingredient_categories(id)
- );
- CREATE TABLE public.menu_ingredients (
-   id integer NOT NULL DEFAULT nextval('menu_ingredients_id_seq'::regclass),
-   menu_item_name text NOT NULL,
-   inventory_id integer,
-   quantity_required double precision NOT NULL DEFAULT 0,
-   food_id integer,
-   CONSTRAINT menu_ingredients_pkey PRIMARY KEY (id),
-   CONSTRAINT menu_ingredients_inventory_id_fkey FOREIGN KEY (inventory_id) REFERENCES public.inventory(id),
-   CONSTRAINT fk_menu_ingredients_food FOREIGN KEY (food_id) REFERENCES public.foods(id),
-   CONSTRAINT fk_menu_ingredients_inventory FOREIGN KEY (inventory_id) REFERENCES public.inventory(id)
- );
- CREATE TABLE public.packaging (
-   id integer NOT NULL DEFAULT nextval('packaging_id_seq'::regclass),
-   packaging_name text NOT NULL,
-   quantity numeric NOT NULL DEFAULT 0,
-   unit text NOT NULL,
-   price numeric NOT NULL DEFAULT 0,
-   low_stock_threshold numeric NOT NULL DEFAULT 0,
-   created_at timestamp with time zone DEFAULT now(),
-   category_id integer,
-   price_quantity double precision NOT NULL DEFAULT 1,
-   CONSTRAINT packaging_pkey PRIMARY KEY (id),
-   CONSTRAINT packaging_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.packaging_categories(id)
- );
- CREATE TABLE public.menu_packaging (
-   id integer NOT NULL DEFAULT nextval('menu_packaging_id_seq'::regclass),
-   menu_item_name text NOT NULL,
-   packaging_id integer NOT NULL,
-   quantity_required numeric NOT NULL DEFAULT 1,
-   CONSTRAINT menu_packaging_pkey PRIMARY KEY (id),
-   CONSTRAINT menu_packaging_packaging_id_fkey FOREIGN KEY (packaging_id) REFERENCES public.packaging(id)
- );
- CREATE TABLE public.cookware (
-   id integer NOT NULL DEFAULT nextval('cookware_id_seq'::regclass),
-   cookware_name text NOT NULL,
-   date_bought date NOT NULL,
-   batch_no text NOT NULL DEFAULT ''::text,
-   depreciation_months integer NOT NULL CHECK (depreciation_months > 0),
-   purchase_cost numeric NOT NULL DEFAULT 0,
-   quantity integer NOT NULL DEFAULT 1 CHECK (quantity >= 0),
-   condition text NOT NULL DEFAULT 'Good'::text CHECK (condition = ANY (ARRAY['Good'::text, 'Needs Repair'::text, 'Condemned'::text])),
-   notes text NOT NULL DEFAULT ''::text,
-   created_at timestamp with time zone NOT NULL DEFAULT now(),
-   updated_at timestamp with time zone NOT NULL DEFAULT now(),
-   depreciation_date date DEFAULT ((date_bought + ((depreciation_months)::double precision * '1 mon'::interval)))::date,
-   category_id integer,
-   CONSTRAINT cookware_pkey PRIMARY KEY (id),
-   CONSTRAINT cookware_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.cookware_categories(id)
- );
- CREATE TABLE public.users (
-   id uuid NOT NULL DEFAULT gen_random_uuid(),
-   email text NOT NULL UNIQUE,
-   password text NOT NULL,
-   role text NOT NULL CHECK (role = ANY (ARRAY['admin'::text, 'regular'::text])),
-   approved boolean NOT NULL DEFAULT false,
-   created_at timestamp with time zone DEFAULT now(),
-   CONSTRAINT users_pkey PRIMARY KEY (id)
- );
- CREATE TABLE public.pending_users (
-   id uuid NOT NULL DEFAULT gen_random_uuid(),
-   email text NOT NULL UNIQUE,
-   request_date timestamp with time zone DEFAULT now(),
-   CONSTRAINT pending_users_pkey PRIMARY KEY (id)
- );
- CREATE TABLE public.packages (
-   id integer NOT NULL DEFAULT nextval('packages_id_seq'::regclass),
-   package_name text NOT NULL,
-   price numeric NOT NULL,
-   dish_count text,
-   description text,
-   max_guests integer NOT NULL,
-   CONSTRAINT packages_pkey PRIMARY KEY (id)
- );
- CREATE TABLE public.ingredient_categories (
-   id integer NOT NULL DEFAULT nextval('ingredient_categories_id_seq'::regclass),
-   name text NOT NULL UNIQUE,
-   CONSTRAINT ingredient_categories_pkey PRIMARY KEY (id)
- );
- CREATE TABLE public.packaging_categories (
-   id integer NOT NULL DEFAULT nextval('packaging_categories_id_seq'::regclass),
-   name text NOT NULL UNIQUE,
-   CONSTRAINT packaging_categories_pkey PRIMARY KEY (id)
- );
- CREATE TABLE public.cookware_categories (
-   id integer NOT NULL DEFAULT nextval('cookware_categories_id_seq'::regclass),
-   name text NOT NULL UNIQUE,
-   CONSTRAINT cookware_categories_pkey PRIMARY KEY (id)
- );
- CREATE TABLE public.order_packaging (
-   id bigint NOT NULL DEFAULT nextval('order_packaging_id_seq'::regclass),
-   order_id bigint NOT NULL,
-   packaging_id bigint NOT NULL,
-   quantity numeric NOT NULL CHECK (quantity > 0::numeric),
-   created_at timestamp with time zone NOT NULL DEFAULT now(),
-   CONSTRAINT order_packaging_pkey PRIMARY KEY (id),
-   CONSTRAINT order_packaging_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id),
-   CONSTRAINT order_packaging_packaging_id_fkey FOREIGN KEY (packaging_id) REFERENCES public.packaging(id)
- );
- CREATE TABLE public.reservation_food_items (
-   id bigint NOT NULL DEFAULT nextval('reservation_food_items_id_seq'::regclass),
-   reservation_id integer NOT NULL,
-   food_id integer NOT NULL,
-   food_name character varying NOT NULL,
-   quantity integer NOT NULL DEFAULT 1,
-   price numeric NOT NULL DEFAULT 0.00,
-   CONSTRAINT reservation_food_items_pkey PRIMARY KEY (id)
- );
- CREATE TABLE public.reservation_packaging (
-   id bigint NOT NULL DEFAULT nextval('reservation_packaging_id_seq'::regclass),
-   reservation_id integer NOT NULL,
-   packaging_id integer NOT NULL,
-   quantity numeric NOT NULL DEFAULT 1,
-   deducted boolean NOT NULL DEFAULT false,
-   CONSTRAINT reservation_packaging_pkey PRIMARY KEY (id)
- );
- <?xml version="1.0" encoding="UTF-8"?>
+              try (PreparedStatement stmt = conn.prepareStatement(packagingSql)) {
+                  boolean hasBatch = false;
+                  for (CartItem item : cartItems) {
+                      if (!item.hasPackaging()) continue;
+                      for (SelectedPackaging sp : item.getSelectedPackaging()) {
+                          stmt.setInt(1, orderId);
+                          stmt.setInt(2, sp.getId());
+                          stmt.setDouble(3, sp.getQuantity() * item.getQuantity());
+                          stmt.addBatch();
+                          hasBatch = true;
+                      }
+                  }
+                  if (hasBatch) stmt.executeBatch();
+              }
 
- <?import javafx.geometry.*?>
- <?import javafx.scene.control.*?>
- <?import javafx.scene.layout.*?>
+              conn.commit();
+              return orderId;
 
- <BorderPane prefHeight="700" prefWidth="1100" style="-fx-background-color: #616161;" stylesheets="@Order.css" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.orderingsystem.Order.OrderController">
+          } catch (Exception e) {
+              e.printStackTrace();
+              return -1;
+          }
+      }
 
-     <!-- TOP BAR -->
-     <top>
-         <HBox alignment="CENTER_LEFT" spacing="16" style="-fx-background-color: black; -fx-border-color: #616161; -fx-border-width: 0 0 1 0; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);">
-             <padding><Insets bottom="14" left="20" right="20" top="14" /></padding>
-             <Label style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: white;" text="Place Order" />
-             <Region HBox.hgrow="ALWAYS" />
-             <Button onAction="#handlePrintReceipt" style="-fx-background-color: white; -fx-text-fill: black; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;" text="🖨 Print Receipt" />
-         </HBox>
-     </top>
+      // ── GET INVOICE NUMBER ────────────────────────────────────────────────────
+      public static String getInvoiceNumber(int orderId) {
+          String sql = "SELECT invoice_number FROM orders WHERE id = ?";
+          try (Connection conn = DatabaseConnection.getConnection();
+               PreparedStatement stmt = conn.prepareStatement(sql)) {
+              stmt.setInt(1, orderId);
+              ResultSet rs = stmt.executeQuery();
+              if (rs.next()) return rs.getString("invoice_number");
+          } catch (Exception e) {
+              e.printStackTrace();
+          }
+          return null;
+      }
 
-     <center>
-         <HBox spacing="0" style="-fx-background-color: #616161;" BorderPane.alignment="CENTER">
+      // ── MARK DELIVERED ────────────────────────────────────────────────────────
+      public static void markDelivered(int orderId) {
+          String sql = "UPDATE orders SET delivered = TRUE WHERE id = ?";
+          try (Connection conn = DatabaseConnection.getConnection();
+               PreparedStatement stmt = conn.prepareStatement(sql)) {
+              stmt.setInt(1, orderId);
+              stmt.executeUpdate();
+          } catch (Exception e) {
+              e.printStackTrace();
+          }
+      }
 
-             <!-- LEFT: Category Panel -->
-             <VBox maxWidth="320.0" minWidth="210" prefHeight="638.0" prefWidth="320.0" spacing="10" style="-fx-background-color: white; -fx-border-color: #616161; -fx-border-width: 15 15 15 15; -fx-border-radius: 14 14 14 14; -fx-background-radius: 26 26 26 26;">
-                 <padding><Insets bottom="16" left="12" right="12" top="16" /></padding>
+      // ── GET ALL ORDERS ────────────────────────────────────────────────────────
+      public static List<Order> getAllOrders() {
+          List<Order> orders = new ArrayList<>();
+          String sql =
+                  "SELECT id, customer_name, order_date, total_amount, status, notes, " +
+                          "payment_method, gcash_reference, amount_received, change_amount, " +
+                          "phone_number, location, delivery_time, delivered, invoice_number " +
+                          "FROM orders ORDER BY order_date DESC";
 
-                 <Label alignment="TOP_CENTER" contentDisplay="CENTER" prefHeight="30.0" prefWidth="250.0" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: black;" text="Category" textAlignment="CENTER" textFill="WHITE" />
+          try (Connection conn = DatabaseConnection.getConnection();
+               PreparedStatement stmt = conn.prepareStatement(sql);
+               ResultSet rs = stmt.executeQuery()) {
 
-                 <Separator />
+              while (rs.next()) {
+                  orders.add(new Order(
+                          rs.getInt("id"),
+                          rs.getString("customer_name"),
+                          rs.getTimestamp("order_date").toLocalDateTime(),
+                          rs.getDouble("total_amount"),
+                          rs.getString("status"),
+                          rs.getString("notes"),
+                          rs.getString("payment_method"),
+                          rs.getString("gcash_reference"),
+                          rs.getDouble("amount_received"),
+                          rs.getDouble("change_amount"),
+                          rs.getString("phone_number"),
+                          rs.getString("location"),
+                          rs.getString("delivery_time"),
+                          rs.getBoolean("delivered"),
+                          rs.getString("invoice_number")
+                  ));
+              }
 
-                 <ScrollPane fitToWidth="true" hbarPolicy="NEVER" style="-fx-background-color: white; -fx-background-radius: 12; -fx-border-color: white; -fx-padding: 2; -fx-border-radius: 12;" vbarPolicy="AS_NEEDED">
-                     <VBox fx:id="categoryContainer" alignment="TOP_CENTER" fillWidth="false" spacing="10" style="-fx-background-color: white; -fx-border-color: white;" />
-                 </ScrollPane>
-             </VBox>
+          } catch (Exception e) {
+              e.printStackTrace();
+          }
 
-             <!-- MIDDLE: Food Items Panel -->
-             <VBox prefHeight="636.0" prefWidth="537.0" spacing="10" style="-fx-background-color: white; -fx-background-radius: 28 28 28 28; -fx-border-radius: 18 18 18 18; -fx-border-color: #616161; -fx-border-width: 15 15 15 15;" HBox.hgrow="ALWAYS">
-                 <padding>
-                     <Insets bottom="16" left="16" right="16" top="16" />
-                 </padding>
+          return orders;
+      }
 
-                 <HBox alignment="CENTER_LEFT" spacing="10" style="-fx-border-color: white;">
-                     <Label style="-fx-text-fill: black; -fx-font-size: 14px;" text="Menu /" />
+      // ── GET ORDER DETAILS ─────────────────────────────────────────────────────
+      public static List<OrderDetail> getOrderDetails(int orderId) {
+          List<OrderDetail> details = new ArrayList<>();
+          String sql = "SELECT * FROM order_details WHERE order_id = ?";
 
-                     <Label fx:id="selectedCategoryLabel" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: black;" text="Select a Category" />
-                 </HBox>
+          try (Connection conn = DatabaseConnection.getConnection();
+               PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-                 <Separator />
+              stmt.setInt(1, orderId);
+              ResultSet rs = stmt.executeQuery();
+              while (rs.next()) {
+                  details.add(new OrderDetail(
+                          orderId,
+                          rs.getInt("food_id"),
+                          rs.getString("food_name"),
+                          rs.getInt("quantity"),
+                          rs.getDouble("price")
+                  ));
+              }
 
-                 <StackPane style="-fx-background-color: white; -fx-background-radius: 15; -fx-border-radius: 15;" VBox.vgrow="ALWAYS">
+          } catch (Exception e) {
+              e.printStackTrace();
+          }
 
-                     <Label fx:id="noFoodLabel" style="-fx-text-fill: black; -fx-font-size: 14px;" text="Please select a category to view items." visible="true" />
+          return details;
+      }
 
-                     <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefHeight="555.0" prefWidth="582.0" style="-fx-background: white; -fx-background-color: white; -fx-border-color: transparent;" vbarPolicy="AS_NEEDED">
+      public static boolean updateOrderInfo(int orderId, String customerName, String phone,
+                                            String location, String deliveryTime,
+                                            String notes, String status) {
+          String sql =
+                  "UPDATE orders SET customer_name=?, phone_number=?, location=?, " +
+                          "delivery_time=?, notes=?, status=? WHERE id=?";
+          try (Connection conn = DatabaseConnection.getConnection();
+               PreparedStatement stmt = conn.prepareStatement(sql)) {
+              stmt.setString(1, customerName);
+              stmt.setString(2, phone.isEmpty() ? null : phone);
+              stmt.setString(3, location.isEmpty() ? null : location);
+              stmt.setString(4, deliveryTime.isEmpty() ? null : deliveryTime);
+              stmt.setString(5, notes.isEmpty() ? null : notes);
+              stmt.setString(6, status);
+              stmt.setInt(7, orderId);
+              stmt.executeUpdate();
+              return true;
+          } catch (Exception e) {
+              e.printStackTrace();
+              return false;
+          }
+      }
 
-                         <FlowPane fx:id="foodItemsPane" alignment="TOP_CENTER" hgap="20" style="-fx-background-color: white; -fx-padding:15;" vgap="20" visible="false">
+      // ── DEDUCT INVENTORY (INGREDIENTS) BY ORDER ID ───────────────────────────
+      public static void deductInventoryByOrderId(int orderId) {
+          String selectSql =
+                  "SELECT od.quantity AS order_qty, mi.inventory_id, mi.quantity_required " +
+                          "FROM order_details od " +
+                          "JOIN menu_ingredients mi ON mi.food_id = od.food_id " +
+                          "WHERE od.order_id = ?";
 
-                             <padding>
-                                 <Insets bottom="6" left="6" right="6" top="6" />
-                             </padding>
-                         </FlowPane>
+          String deductSql =
+                  "UPDATE inventory SET quantity = GREATEST(0, quantity - ?) WHERE id = ?";
 
-                     </ScrollPane>
-                 </StackPane>
-             </VBox>
+          try (Connection conn = DatabaseConnection.getConnection();
+               PreparedStatement selectStmt = conn.prepareStatement(selectSql);
+               PreparedStatement deductStmt = conn.prepareStatement(deductSql)) {
 
-             <!-- RIGHT: Cart Panel -->
-             <VBox maxWidth="420" minWidth="380" spacing="8" style="-fx-background-color: white; -fx-border-color: #616161; -fx-border-width: 15 15 15 15; -fx-background-radius: 28 28 28 28; -fx-border-radius: 18 18 18 18;">
-                 <padding><Insets bottom="16" left="16" right="16" top="16" /></padding>
+              selectStmt.setInt(1, orderId);
+              ResultSet rs = selectStmt.executeQuery();
+              int rowCount = 0;
 
-                 <Label style="-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: black;" text="Your Cart" />
+              while (rs.next()) {
+                  rowCount++;
+                  int    orderQty         = rs.getInt("order_qty");
+                  int    inventoryId      = rs.getInt("inventory_id");
+                  double quantityRequired = rs.getDouble("quantity_required");
+                  double totalDeduct      = quantityRequired * orderQty;
 
-                 <!-- CUSTOMER NAME -->
-                 <HBox alignment="CENTER_LEFT" spacing="8">
-                     <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;" text="Customer:" />
-                     <TextField fx:id="customerNameField" promptText="Enter customer name…" style="-fx-background-radius: 8; -fx-border-color: black; -fx-border-radius: 8; -fx-padding: 6 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0); -fx-font-size: 13px;" HBox.hgrow="ALWAYS" />
-                 </HBox>
+                  deductStmt.setDouble(1, totalDeduct);
+                  deductStmt.setInt(2, inventoryId);
+                  deductStmt.addBatch();
+              }
 
-                 <!-- ORDER NOTES -->
-                 <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;" text="Order Notes (optional):" />
-                 <TextArea fx:id="orderNotesField" prefRowCount="2" promptText="e.g. less ice, no onions, extra spicy…" style="-fx-background-radius: 8; -fx-border-color: black; -fx-border-radius: 8; -fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" wrapText="true" />
+              if (rowCount > 0) deductStmt.executeBatch();
 
-                 <!-- PHONE NUMBER (optional) -->
-                 <HBox alignment="CENTER_LEFT" spacing="8">
-                     <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;                       -fx-min-width: 90;" text="Phone #:" />
-                     <TextField fx:id="phoneNumberField" promptText="09XXXXXXXXX (optional)" style="-fx-background-radius: 8; -fx-border-color: black; -fx-border-radius: 8; -fx-padding: 6 10; -fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" HBox.hgrow="ALWAYS" />
-                 </HBox>
+          } catch (Exception e) {
+              e.printStackTrace();
+          }
+      }
 
-                 <!-- LOCATION (optional) -->
-                 <HBox alignment="CENTER_LEFT" spacing="8">
-                     <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;                       -fx-min-width: 90;" text="Location:" />
-                     <TextField fx:id="locationField" promptText="Delivery address (optional)" style="-fx-background-radius: 8; -fx-border-color: black; -fx-border-radius: 8; -fx-padding: 6 10; -fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);" HBox.hgrow="ALWAYS" />
-                 </HBox>
+      // ── DEDUCT PACKAGING BY ORDER ID ─────────────────────────────────────────
+      public static void deductPackagingByOrderId(int orderId) {
+          String selectSql =
+                  "SELECT packaging_id, quantity FROM order_packaging WHERE order_id = ?";
+          String deductSql =
+                  "UPDATE packaging SET quantity = GREATEST(0, quantity - ?) WHERE id = ?";
 
-                 <!-- TIME PICKER -->
-                 <HBox alignment="CENTER_LEFT" spacing="8">
-                     <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;                       -fx-min-width: 90;" text="Time:" />
-                     <Button maxWidth="Infinity" onAction="#handleSelectTime" style="-fx-background-color: #e5e7eb; -fx-text-fill: #374151; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 14; -fx-border-color: black;" text="🕐  Select Time  ▾" HBox.hgrow="ALWAYS" />
-                 </HBox>
+          try (Connection conn = DatabaseConnection.getConnection();
+               PreparedStatement selectStmt = conn.prepareStatement(selectSql);
+               PreparedStatement deductStmt = conn.prepareStatement(deductSql)) {
 
-                 <Separator style="-fx-background-color: black;" />
+              selectStmt.setInt(1, orderId);
+              ResultSet rs = selectStmt.executeQuery();
+              int rowCount = 0;
 
-                 <!-- PAYMENT METHOD -->
-                 <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;" text="Payment Method:" />
+              while (rs.next()) {
+                  rowCount++;
+                  deductStmt.setDouble(1, rs.getDouble("quantity"));
+                  deductStmt.setInt(2, rs.getInt("packaging_id"));
+                  deductStmt.addBatch();
+              }
 
-                 <HBox alignment="CENTER_LEFT" spacing="16">
-                     <RadioButton fx:id="cashRadio" selected="true" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;                             -fx-cursor: hand;                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" text="💵 Cash">
-                         <toggleGroup><ToggleGroup fx:id="paymentToggleGroup" /></toggleGroup>
-                     </RadioButton>
-                     <RadioButton fx:id="gcashRadio" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;                             -fx-cursor: hand;                             -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" text="📱 GCash" toggleGroup="$paymentToggleGroup" />
-                 </HBox>
+              if (rowCount > 0) deductStmt.executeBatch();
 
-                 <!-- CASH PAYMENT BOX -->
-                 <VBox fx:id="cashPaymentBox" spacing="6" style="-fx-background-color: #f9fafb; -fx-background-radius: 8; -fx-border-color: black; -fx-border-radius: 8; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);">
-                     <HBox alignment="CENTER_LEFT" spacing="8">
-                         <Label style="-fx-font-size: 13px; -fx-text-fill: black; -fx-min-width: 130;" text="Amount Received:" />
-                         <TextField fx:id="amountReceivedField" promptText="0.00" style="-fx-background-radius: 6; -fx-border-color: black; -fx-border-radius: 6; -fx-padding: 6 10; -fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 20, 0, 0, 8);" HBox.hgrow="ALWAYS" />
-                     </HBox>
-                     <Label fx:id="changeLabel" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: black;" text="Change:  ₱0.00" />
-                 </VBox>
+          } catch (Exception e) {
+              e.printStackTrace();
+          }
+      }
 
-                 <!-- GCASH PAYMENT BOX -->
-                 <VBox fx:id="gcashPaymentBox" managed="false" spacing="6" style="-fx-background-color: #eff6ff; -fx-background-radius: 8;                  -fx-border-color: #bfdbfe; -fx-border-radius: 8; -fx-padding: 10;" visible="false">
-                     <HBox alignment="CENTER_LEFT" spacing="8">
-                         <Label style="-fx-font-size: 13px; -fx-text-fill: black; -fx-min-width: 130;" text="GCash Ref #:" />
-                         <TextField fx:id="gcashReferenceField" promptText="e.g. 1234567890" style="-fx-background-radius: 6; -fx-border-color: #bfdbfe;                               -fx-border-radius: 6; -fx-padding: 6 10; -fx-font-size: 13px;" HBox.hgrow="ALWAYS" />
-                     </HBox>
-                     <Label style="-fx-font-size: 11px; -fx-text-fill: black;" text="📱 Enter the 13-digit GCash reference number" />
-                 </VBox>
+      // ── LOW STOCK WARNINGS BY ORDER ID ───────────────────────────────────────
+      public static List<String> getLowStockWarningsByOrderId(int orderId) {
+          List<String> warnings = new ArrayList<>();
+          String sql =
+                  "SELECT DISTINCT i.ingredient_name FROM inventory i " +
+                          "JOIN menu_ingredients mi ON mi.inventory_id = i.id " +
+                          "JOIN order_details od    ON od.food_id = mi.food_id " +
+                          "WHERE od.order_id = ? AND i.quantity <= i.low_stock_threshold";
 
-                 <Separator style="-fx-background-color: black;" />
+          try (Connection conn = DatabaseConnection.getConnection();
+               PreparedStatement stmt = conn.prepareStatement(sql)) {
+              stmt.setInt(1, orderId);
+              ResultSet rs = stmt.executeQuery();
+              while (rs.next()) warnings.add(rs.getString("ingredient_name"));
+          } catch (Exception e) {
+              e.printStackTrace();
+          }
 
-                 <!-- CART TABLE -->
-                 <TableView fx:id="cartTable" style="-fx-font-size: 13px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0); -fx-border-color: black;" VBox.vgrow="ALWAYS">
-                     <columns>
-                         <TableColumn fx:id="cartNameCol" text="Item" />
-                         <TableColumn fx:id="cartQtyCol" text="Qty" />
-                         <TableColumn fx:id="cartPriceCol" text="Price" />
-                         <TableColumn fx:id="cartSubtotalCol" text="Subtotal" />
-                     </columns>
-                     <columnResizePolicy>
-                         <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
-                     </columnResizePolicy>
-                 </TableView>
+          return warnings;
+      }
 
-                 <Separator style="-fx-background-color: black;" />
+      // ── UPDATE STATUS ─────────────────────────────────────────────────────────
+      public static void updateOrderStatus(int orderId, String status) {
+          String sql = "UPDATE orders SET status = ? WHERE id = ?";
+          try (Connection conn = DatabaseConnection.getConnection();
+               PreparedStatement stmt = conn.prepareStatement(sql)) {
+              stmt.setString(1, status);
+              stmt.setInt(2, orderId);
+              stmt.executeUpdate();
+          } catch (Exception e) {
+              e.printStackTrace();
+          }
+      }
 
-                 <!-- TOTAL -->
-                 <HBox alignment="CENTER_RIGHT">
-                     <Label fx:id="totalLabel" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: black;" text="Total:  ₱0.00" />
-                 </HBox>
+      // ── DELETE ORDER ──────────────────────────────────────────────────────────
+      public static void deleteOrder(int orderId) {
+          String sql = "DELETE FROM orders WHERE id = ?";
+          try (Connection conn = DatabaseConnection.getConnection();
+               PreparedStatement stmt = conn.prepareStatement(sql)) {
+              stmt.setInt(1, orderId);
+              stmt.executeUpdate();
+          } catch (Exception e) {
+              e.printStackTrace();
+          }
+      }
+  }
+  -- WARNING: This schema is for context only and is not meant to be run.
+  -- Table order and constraints may not be valid for execution.
 
-                 <Separator style="-fx-background-color: black;" />
+  CREATE TABLE public.categories (
+    id integer NOT NULL DEFAULT nextval('categories_id_seq'::regclass),
+    name text NOT NULL UNIQUE,
+    CONSTRAINT categories_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.foods (
+    id integer NOT NULL DEFAULT nextval('foods_id_seq'::regclass),
+    name text NOT NULL,
+    price numeric NOT NULL DEFAULT 0,
+    selling_price numeric NOT NULL DEFAULT 0,
+    category_id integer,
+    CONSTRAINT foods_pkey PRIMARY KEY (id),
+    CONSTRAINT foods_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id)
+  );
+  CREATE TABLE public.food_ingredients (
+    id integer NOT NULL DEFAULT nextval('food_ingredients_id_seq'::regclass),
+    food_id integer NOT NULL,
+    name text NOT NULL,
+    quantity text NOT NULL DEFAULT ''::text,
+    price numeric NOT NULL DEFAULT 0,
+    CONSTRAINT food_ingredients_pkey PRIMARY KEY (id),
+    CONSTRAINT food_ingredients_food_id_fkey FOREIGN KEY (food_id) REFERENCES public.foods(id)
+  );
+  CREATE TABLE public.reservation (
+    id integer NOT NULL DEFAULT nextval('reservation_id_seq'::regclass),
+    type_of_reservation text,
+    name_of_client text,
+    date text,
+    order_package integer,
+    total_guests integer,
+    address text,
+    status_of_order text,
+    price numeric,
+    package_name text,
+    payment_method text,
+    notes text,
+    contact_number text,
+    custom_order text,
+    payment_type text,
+    amount_paid numeric,
+    balance numeric,
+    completed_date text,
+    CONSTRAINT reservation_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.orders (
+    id integer NOT NULL DEFAULT nextval('orders_id_seq'::regclass),
+    order_date timestamp without time zone NOT NULL,
+    total_amount numeric NOT NULL,
+    customer_name text,
+    status text NOT NULL CHECK (status = ANY (ARRAY['Pending'::text, 'Completed'::text, 'Cancelled'::text])),
+    notes text,
+    payment_method text,
+    gcash_reference text,
+    amount_received numeric DEFAULT 0,
+    change_amount numeric DEFAULT 0,
+    phone_number character varying,
+    location text,
+    delivery_time character varying,
+    delivered boolean NOT NULL DEFAULT false,
+    invoice_number text UNIQUE,
+    CONSTRAINT orders_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.order_details (
+    id integer NOT NULL DEFAULT nextval('order_details_id_seq'::regclass),
+    order_id integer NOT NULL,
+    food_id integer NOT NULL,
+    food_name text NOT NULL,
+    quantity integer NOT NULL,
+    price numeric NOT NULL,
+    subtotal numeric NOT NULL,
+    CONSTRAINT order_details_pkey PRIMARY KEY (id),
+    CONSTRAINT order_details_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id),
+    CONSTRAINT order_details_food_id_fkey FOREIGN KEY (food_id) REFERENCES public.foods(id),
+    CONSTRAINT fk_order_details_food FOREIGN KEY (food_id) REFERENCES public.foods(id)
+  );
+  CREATE TABLE public.inventory (
+    id integer NOT NULL DEFAULT nextval('inventory_id_seq'::regclass),
+    ingredient_name text NOT NULL,
+    quantity double precision NOT NULL DEFAULT 0,
+    unit text NOT NULL,
+    price double precision NOT NULL DEFAULT 0,
+    low_stock_threshold double precision NOT NULL DEFAULT 0,
+    category_id integer,
+    price_quantity numeric NOT NULL DEFAULT 1.0,
+    CONSTRAINT inventory_pkey PRIMARY KEY (id),
+    CONSTRAINT inventory_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.ingredient_categories(id)
+  );
+  CREATE TABLE public.menu_ingredients (
+    id integer NOT NULL DEFAULT nextval('menu_ingredients_id_seq'::regclass),
+    menu_item_name text NOT NULL,
+    inventory_id integer,
+    quantity_required double precision NOT NULL DEFAULT 0,
+    food_id integer,
+    CONSTRAINT menu_ingredients_pkey PRIMARY KEY (id),
+    CONSTRAINT menu_ingredients_inventory_id_fkey FOREIGN KEY (inventory_id) REFERENCES public.inventory(id),
+    CONSTRAINT fk_menu_ingredients_food FOREIGN KEY (food_id) REFERENCES public.foods(id),
+    CONSTRAINT fk_menu_ingredients_inventory FOREIGN KEY (inventory_id) REFERENCES public.inventory(id)
+  );
+  CREATE TABLE public.packaging (
+    id integer NOT NULL DEFAULT nextval('packaging_id_seq'::regclass),
+    packaging_name text NOT NULL,
+    quantity numeric NOT NULL DEFAULT 0,
+    unit text NOT NULL,
+    price numeric NOT NULL DEFAULT 0,
+    low_stock_threshold numeric NOT NULL DEFAULT 0,
+    created_at timestamp with time zone DEFAULT now(),
+    category_id integer,
+    price_quantity double precision NOT NULL DEFAULT 1,
+    CONSTRAINT packaging_pkey PRIMARY KEY (id),
+    CONSTRAINT packaging_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.packaging_categories(id)
+  );
+  CREATE TABLE public.menu_packaging (
+    id integer NOT NULL DEFAULT nextval('menu_packaging_id_seq'::regclass),
+    menu_item_name text NOT NULL,
+    packaging_id integer NOT NULL,
+    quantity_required numeric NOT NULL DEFAULT 1,
+    CONSTRAINT menu_packaging_pkey PRIMARY KEY (id),
+    CONSTRAINT menu_packaging_packaging_id_fkey FOREIGN KEY (packaging_id) REFERENCES public.packaging(id)
+  );
+  CREATE TABLE public.cookware (
+    id integer NOT NULL DEFAULT nextval('cookware_id_seq'::regclass),
+    cookware_name text NOT NULL,
+    date_bought date NOT NULL,
+    batch_no text NOT NULL DEFAULT ''::text,
+    depreciation_months integer NOT NULL CHECK (depreciation_months > 0),
+    purchase_cost numeric NOT NULL DEFAULT 0,
+    quantity integer NOT NULL DEFAULT 1 CHECK (quantity >= 0),
+    condition text NOT NULL DEFAULT 'Good'::text CHECK (condition = ANY (ARRAY['Good'::text, 'Needs Repair'::text, 'Condemned'::text])),
+    notes text NOT NULL DEFAULT ''::text,
+    created_at timestamp with time zone NOT NULL DEFAULT now(),
+    updated_at timestamp with time zone NOT NULL DEFAULT now(),
+    depreciation_date date DEFAULT ((date_bought + ((depreciation_months)::double precision * '1 mon'::interval)))::date,
+    category_id integer,
+    CONSTRAINT cookware_pkey PRIMARY KEY (id),
+    CONSTRAINT cookware_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.cookware_categories(id)
+  );
+  CREATE TABLE public.users (
+    id uuid NOT NULL DEFAULT gen_random_uuid(),
+    email text NOT NULL UNIQUE,
+    password text NOT NULL,
+    role text NOT NULL CHECK (role = ANY (ARRAY['admin'::text, 'regular'::text])),
+    approved boolean NOT NULL DEFAULT false,
+    created_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.pending_users (
+    id uuid NOT NULL DEFAULT gen_random_uuid(),
+    email text NOT NULL UNIQUE,
+    request_date timestamp with time zone DEFAULT now(),
+    CONSTRAINT pending_users_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.packages (
+    id integer NOT NULL DEFAULT nextval('packages_id_seq'::regclass),
+    package_name text NOT NULL,
+    price numeric NOT NULL,
+    dish_count text,
+    description text,
+    max_guests integer NOT NULL,
+    CONSTRAINT packages_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.ingredient_categories (
+    id integer NOT NULL DEFAULT nextval('ingredient_categories_id_seq'::regclass),
+    name text NOT NULL UNIQUE,
+    CONSTRAINT ingredient_categories_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.packaging_categories (
+    id integer NOT NULL DEFAULT nextval('packaging_categories_id_seq'::regclass),
+    name text NOT NULL UNIQUE,
+    CONSTRAINT packaging_categories_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.cookware_categories (
+    id integer NOT NULL DEFAULT nextval('cookware_categories_id_seq'::regclass),
+    name text NOT NULL UNIQUE,
+    CONSTRAINT cookware_categories_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.order_packaging (
+    id bigint NOT NULL DEFAULT nextval('order_packaging_id_seq'::regclass),
+    order_id bigint NOT NULL,
+    packaging_id bigint NOT NULL,
+    quantity numeric NOT NULL CHECK (quantity > 0::numeric),
+    created_at timestamp with time zone NOT NULL DEFAULT now(),
+    CONSTRAINT order_packaging_pkey PRIMARY KEY (id),
+    CONSTRAINT order_packaging_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id),
+    CONSTRAINT order_packaging_packaging_id_fkey FOREIGN KEY (packaging_id) REFERENCES public.packaging(id)
+  );
+  CREATE TABLE public.reservation_food_items (
+    id bigint NOT NULL DEFAULT nextval('reservation_food_items_id_seq'::regclass),
+    reservation_id integer NOT NULL,
+    food_id integer NOT NULL,
+    food_name character varying NOT NULL,
+    quantity integer NOT NULL DEFAULT 1,
+    price numeric NOT NULL DEFAULT 0.00,
+    CONSTRAINT reservation_food_items_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.reservation_packaging (
+    id bigint NOT NULL DEFAULT nextval('reservation_packaging_id_seq'::regclass),
+    reservation_id integer NOT NULL,
+    packaging_id integer NOT NULL,
+    quantity numeric NOT NULL DEFAULT 1,
+    deducted boolean NOT NULL DEFAULT false,
+    CONSTRAINT reservation_packaging_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.package_requirements (
+    id integer NOT NULL DEFAULT nextval('package_requirements_id_seq'::regclass),
+    package_id integer NOT NULL,
+    category_id integer NOT NULL,
+    quantity_required integer NOT NULL DEFAULT 1,
+    CONSTRAINT package_requirements_pkey PRIMARY KEY (id),
+    CONSTRAINT package_requirements_package_id_fkey FOREIGN KEY (package_id) REFERENCES public.packages(id),
+    CONSTRAINT package_requirements_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id)
+  );
 
-                 <!-- BUTTONS -->
-                 <HBox alignment="CENTER" spacing="10">
-                     <Button fx:id="clearCartBtn" maxWidth="Infinity" onAction="#handleClearCart" styleClass="nav-button-clear" text="Clear Cart" HBox.hgrow="ALWAYS" />
-                     <Button fx:id="placeOrderBtn" maxWidth="Infinity" onAction="#handlePlaceOrder" styleClass="nav-button-place" text="Place Order" HBox.hgrow="ALWAYS" />
-                 </HBox>
-             </VBox>
-         </HBox>
-     </center>
- </BorderPane>

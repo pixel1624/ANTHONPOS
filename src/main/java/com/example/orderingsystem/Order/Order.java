@@ -25,6 +25,9 @@ public class Order {
     private String deliveryTime;
     private boolean delivered;
 
+    // Invoice number (separate from the numeric Order ID)
+    private String invoiceNumber;
+
     public Order(int id, String customerName, LocalDateTime orderDate,
                  double totalAmount, String status, String notes) {
         this.id           = id;
@@ -73,6 +76,30 @@ public class Order {
         this.delivered      = delivered;
     }
 
+    // NEW: full constructor including invoiceNumber
+    public Order(int id, String customerName, LocalDateTime orderDate,
+                 double totalAmount, String status, String notes,
+                 String paymentMethod, String gcashReference,
+                 double amountReceived, double changeAmount,
+                 String phoneNumber, String location, String deliveryTime,
+                 boolean delivered, String invoiceNumber) {
+        this.id             = id;
+        this.customerName   = customerName;
+        this.orderDate      = orderDate;
+        this.totalAmount    = totalAmount;
+        this.status         = status;
+        this.notes          = notes;
+        this.paymentMethod  = paymentMethod;
+        this.gcashReference = gcashReference;
+        this.amountReceived = amountReceived;
+        this.changeAmount   = changeAmount;
+        this.phoneNumber    = phoneNumber;
+        this.location       = location;
+        this.deliveryTime   = deliveryTime;
+        this.delivered      = delivered;
+        this.invoiceNumber  = invoiceNumber;
+    }
+
     public int getId()                         { return id; }
     public String getCustomerName()            { return customerName; }
     public LocalDateTime getOrderDate()        { return orderDate; }
@@ -88,6 +115,7 @@ public class Order {
     public String getLocation()                { return location; }
     public String getDeliveryTime()            { return deliveryTime; }
     public boolean isDelivered()               { return delivered; }
+    public String getInvoiceNumber()           { return invoiceNumber; }
 
     public void setStatus(String status)                     { this.status = status; }
     public void setCustomerName(String customerName)         { this.customerName = customerName; }
@@ -100,4 +128,5 @@ public class Order {
     public void setLocation(String location)                 { this.location = location; }
     public void setDeliveryTime(String deliveryTime)         { this.deliveryTime = deliveryTime; }
     public void setDelivered(boolean delivered)              { this.delivered = delivered; }
+    public void setInvoiceNumber(String invoiceNumber)       { this.invoiceNumber = invoiceNumber; }
 }
