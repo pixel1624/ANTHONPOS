@@ -1,8 +1,81 @@
+/* ===== Reusable classes (new) ===== */
+
+.card {
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 12 12 12 12;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 14, 0.02, 0, 4);
+}
+
+.form-field {
+    -fx-font-size: 14px;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-border-color: #e5e7eb;
+    -fx-padding: 10;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);
+}
+
+.form-field:focused {
+    -fx-border-color: #00bf63;
+    -fx-effect: dropshadow(gaussian, rgba(0,191,99,0.35), 10, 0.15, 0, 0);
+}
+
+.icon-btn {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #FFFFFF;
+    -fx-background-color: #000000;
+    -fx-background-radius: 10;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);
+}
+
+.icon-btn:hover {
+    -fx-background-color: #222222;
+}
+
+.dark-btn {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-color: #111111;
+    -fx-text-fill: white;
+    -fx-background-radius: 10;
+    -fx-cursor: hand;
+    -fx-padding: 0 14;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);
+}
+
+.dark-btn:hover {
+    -fx-background-color: #2a2a2a;
+}
+
+.secondary-btn {
+    -fx-background-color: #374151;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-background-radius: 10;
+    -fx-cursor: hand;
+}
+
+.secondary-btn:hover {
+    -fx-background-color: #4b5563;
+}
+
+.secondary-btn:pressed {
+    -fx-background-color: #1f2937;
+}
+
+/* ===== Confirm / Clear buttons ===== */
+
 .nav-button-clear {
     -fx-background-color: #FF0000;
     -fx-font-weight: bold;
     -fx-text-fill: #000000;
     -fx-background-radius: 10;
+    -fx-cursor: hand;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);
 }
 
@@ -12,13 +85,16 @@
     -fx-effect: dropshadow(gaussian, #FF5C5C, 6, 0.7, 0, 0);
 }
 
-
+.nav-button-clear:pressed {
+    -fx-background-color: #CC0000;
+}
 
 .nav-button-confirm {
     -fx-background-color: #00A300;
     -fx-font-weight: bold;
     -fx-text-fill: #000000;
     -fx-background-radius: 10;
+    -fx-cursor: hand;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);
 }
 
@@ -27,6 +103,12 @@
     -fx-text-fill: #000000;
     -fx-effect: dropshadow(gaussian, #00FF00, 6, 0.7, 0, 0);
 }
+
+.nav-button-confirm:pressed {
+    -fx-background-color: #007A00;
+}
+
+/* ===== DatePicker theming (unchanged from your original, kept intact) ===== */
 
 .date-picker,
 .date-picker > .text-field {
@@ -61,10 +143,6 @@
 .date-picker-popup .spinner .button {
     -fx-background-color: #FFFFFF;
     -fx-text-fill: #000000;
-}
-
-.date-picker-popup .spinner .button:hover {
-    -fx-background-color: #000000;
 }
 
 .date-picker-popup .spinner .button:hover {

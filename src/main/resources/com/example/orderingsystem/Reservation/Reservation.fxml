@@ -18,108 +18,108 @@
         <HBox alignment="TOP_CENTER" spacing="18" style="-fx-background-color: #616161; -fx-padding: 24 28;">
 
             <!-- LEFT: Status + How It Works + Packaging Required -->
-            <VBox maxWidth="310" prefWidth="310" spacing="14">
-                <VBox fillWidth="true" prefHeight="330" spacing="8" style="-fx-background-color: transparent; -fx-padding: 0;">
-                    <VBox maxWidth="Infinity" spacing="4" style="-fx-background-color: #f2f2f2; -fx-background-radius: 16; -fx-border-radius: 14; -fx-border-color: #3B3B3B; -fx-padding: 9 18; -fx-border-width: 4; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 14, 0.02, 0, 4);">
+            <VBox minWidth="280" prefWidth="310" maxWidth="330" spacing="14">
+                <VBox fillWidth="true" spacing="8" style="-fx-background-color: transparent; -fx-padding: 0;">
+                    <VBox maxWidth="Infinity" spacing="4" styleClass="card" style="-fx-background-color: #f2f2f2; -fx-border-color: #3B3B3B; -fx-border-width: 4;">
                         <Label style="-fx-font-size: 10px; -fx-text-fill: #3B3B3B; -fx-font-weight: bold;" text="TOTAL" />
                         <Label fx:id="statTotalLabel" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #3B3B3B;" text="—" />
                         <Label style="-fx-font-size: 10px; -fx-text-fill: #3B3B3B;" text="All reservations" />
                     </VBox>
-                    <VBox maxWidth="Infinity" spacing="4" style="-fx-background-color: #f2f2f2; -fx-background-radius: 16; -fx-border-radius: 14; -fx-border-color: #000000; -fx-border-width: 4; -fx-padding: 9 18; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 14, 0.02, 0, 4);">
+                    <VBox maxWidth="Infinity" spacing="4" styleClass="card" style="-fx-background-color: #f2f2f2; -fx-border-color: #000000; -fx-border-width: 4;">
                         <Label style="-fx-font-size:10px; -fx-font-weight:bold;" text="🎉  EVENTS" />
                         <Label fx:id="statEventLabel" style="-fx-font-size:24px; -fx-font-weight:bold; -fx-text-fill:#000000;" text="—" />
                         <Label style="-fx-font-size:10px;" text="Event reservations" />
                     </VBox>
-                    <VBox maxWidth="Infinity" spacing="4" style="-fx-background-color: #f0fdf4; -fx-background-radius: 16; -fx-border-radius: 14; -fx-border-color: #16C809; -fx-padding: 9 18; -fx-border-width: 4; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 14, 0.02, 0, 4);">
+                    <VBox maxWidth="Infinity" spacing="4" styleClass="card" style="-fx-background-color: #f0fdf4; -fx-border-color: #16C809; -fx-border-width: 4;">
                         <Label style="-fx-font-size: 11px; -fx-text-fill: #15803d; -fx-font-weight: bold;" text="🍽  FOOD" />
                         <Label fx:id="statFoodLabel" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #15803d;" text="—" />
                         <Label style="-fx-font-size: 10px; -fx-text-fill: #4ade80;" text="Food reservations" />
                     </VBox>
-                    <VBox maxWidth="Infinity" spacing="4" style="-fx-background-color: #fffbeb; -fx-background-radius: 16; -fx-border-radius: 14; -fx-border-color: #FBCA04; -fx-padding: 9 18; -fx-border-width: 4; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 14, 0.02, 0, 4);">
+                    <VBox maxWidth="Infinity" spacing="4" styleClass="card" style="-fx-background-color: #fffbeb; -fx-border-color: #FBCA04; -fx-border-width: 4;">
                         <Label style="-fx-font-size: 11px; -fx-text-fill: #b45309; -fx-font-weight: bold;" text="📅  UPCOMING" />
                         <Label fx:id="statPendingLabel" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #b45309;" text="—" />
                         <Label style="-fx-font-size: 10px; -fx-text-fill: #fbbf24;" text="From today onward" />
                     </VBox>
                 </VBox>
+
                 <VBox fillWidth="true" spacing="12" VBox.vgrow="ALWAYS">
-                    <VBox prefHeight="229.0" prefWidth="310.0" spacing="10" style="-fx-background-color: #f2f2f2; -fx-padding: 12 12 12 12; -fx-background-radius: 14; -fx-border-radius: 14; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 14, 0.02, 0, 4);">
+                    <VBox spacing="10" styleClass="card" style="-fx-background-color: #f2f2f2; -fx-border-color: #e5e7eb;" VBox.vgrow="SOMETIMES">
                         <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="📋 How It Works" />
                         <Separator />
-                        <VBox alignment="TOP_CENTER" prefHeight="153.0" prefWidth="284.0" spacing="10">
+                        <VBox alignment="TOP_CENTER" spacing="10" VBox.vgrow="ALWAYS">
                             <HBox alignment="CENTER_LEFT" spacing="10"><Label style="-fx-font-size: 14;" text="1." /><Label maxWidth="240" style="-fx-font-size: 12px; -fx-text-fill: #374151;" text="Choose a reservation type (Event or Food)" wrapText="true" /></HBox>
                             <HBox alignment="CENTER_LEFT" spacing="10"><Label style="-fx-font-size: 14px;" text="2." /><Label maxWidth="240" style="-fx-font-size: 12px; -fx-text-fill: #374151;" text="Fill in client details — name, date, time and address" wrapText="true" /></HBox>
                             <HBox alignment="CENTER_LEFT" spacing="10"><Label style="-fx-font-size: 14px;" text="3." /><Label maxWidth="240" style="-fx-font-size: 12px; -fx-text-fill: #374151;" text="For Food: pick items from the menu and assign 📦 packaging to each" wrapText="true" /></HBox>
                             <HBox alignment="CENTER_LEFT" spacing="10"><Label style="-fx-font-size: 14px;" text="4." /><Label maxWidth="240" style="-fx-font-size: 12px; -fx-text-fill: #374151;" text="Select payment method and confirm" wrapText="true" /></HBox>
                         </VBox>
                     </VBox>
-                    <VBox maxWidth="Infinity" prefHeight="125.0" prefWidth="310.0" spacing="8" style="-fx-background-color: #fffbeb; -fx-padding: 16; -fx-background-radius: 12; -fx-border-radius: 12; -fx-border-color: #fde68a; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 14, 0.02, 0, 4);">
+                    <VBox maxWidth="Infinity" spacing="8" styleClass="card" style="-fx-background-color: #fffbeb; -fx-border-color: #fde68a;">
                         <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #92400e;" text="📦 Packaging Required" />
-                        <Label alignment="TOP_LEFT" contentDisplay="CENTER" maxWidth="280.0" prefHeight="52.0" prefWidth="276.0" style="-fx-font-size: 11px; -fx-text-fill: #92400e;" text="Every food item in the cart must have packaging assigned before confirming. Click the 📦 button on each cart row." wrapText="true" />
+                        <Label alignment="TOP_LEFT" maxWidth="280.0" style="-fx-font-size: 11px; -fx-text-fill: #92400e;" text="Every food item in the cart must have packaging assigned before confirming. Click the 📦 button on each cart row." wrapText="true" />
                     </VBox>
                 </VBox>
             </VBox>
 
-            <!-- MIDDLE: Combined selector + selected Event/Food form -->
-            <VBox maxWidth="Infinity" prefWidth="1100" HBox.hgrow="ALWAYS">
-                <VBox maxWidth="Infinity" spacing="14" style="-fx-background-color: #f2f2f2; -fx-padding: 26; -fx-background-radius: 14; -fx-border-radius: 14; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 14, 0.02, 0, 4);">
+            <!-- MIDDLE: Combined selector + selected Event/Food form (grows to fill window) -->
+            <VBox HBox.hgrow="ALWAYS" minWidth="600">
+                <VBox maxWidth="Infinity" spacing="14" styleClass="card" style="-fx-background-color: #f2f2f2; -fx-padding: 26;" VBox.vgrow="ALWAYS">
 
-                    <!-- Header and reservation type buttons are connected to the form -->
                     <HBox alignment="CENTER_LEFT" spacing="16">
                         <VBox spacing="6" HBox.hgrow="ALWAYS">
                             <Label style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="New Reservation" />
                             <Label style="-fx-font-size: 13px; -fx-text-fill: #6b7280;" text="Select a type to begin filling out the form" />
                         </VBox>
-                        <Button fx:id="eventTypeButton" onAction="#handleShowEventForm" prefHeight="48" prefWidth="150" text="EVENT" />
-                        <Button fx:id="foodTypeButton" onAction="#handleShowFoodForm" prefHeight="48" prefWidth="150" text="FOOD" />
+                        <Button fx:id="eventTypeButton" onAction="#handleShowEventForm" minWidth="130" prefHeight="48" prefWidth="150" text="EVENT" />
+                        <Button fx:id="foodTypeButton" onAction="#handleShowFoodForm" minWidth="130" prefHeight="48" prefWidth="150" text="FOOD" />
                     </HBox>
 
                     <!-- Kept for the existing controller/data logic; hidden from the layout -->
                     <ComboBox fx:id="typeComboBox" managed="false" visible="false" />
 
-                    <!-- The form content scrolls inside the same connected white card -->
-                    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefViewportHeight="650" style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;" VBox.vgrow="ALWAYS">
+                    <!-- The form content scrolls and grows inside the same connected white card -->
+                    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;" VBox.vgrow="ALWAYS">
                         <VBox fillWidth="true">
 
                             <!-- ══ EVENT FORM ══ -->
-                            <VBox fx:id="eventForm" managed="false" maxWidth="Infinity" minHeight="620" spacing="14" style="-fx-padding: 8 10 12 8;" visible="false" VBox.vgrow="ALWAYS">
+                            <VBox fx:id="eventForm" managed="false" maxWidth="Infinity" spacing="14" style="-fx-padding: 8 10 12 8;" visible="false" VBox.vgrow="ALWAYS">
                                 <Label style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="🎉 Event Reservation" />
                                 <Separator />
                                 <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="CLIENT INFORMATION" />
 
                                 <HBox spacing="12">
-                                    <TextField fx:id="eventNameField" prefHeight="44" promptText="Full Name *" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" HBox.hgrow="ALWAYS" />
-                                    <DatePicker fx:id="eventDatePicker" prefHeight="44" prefWidth="230" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" />
-                                    <HBox alignment="CENTER_LEFT" prefWidth="300" spacing="6">
-                                        <TextField fx:id="eventTimeField" prefHeight="44" promptText="7:00 AM" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" HBox.hgrow="ALWAYS" />
-                                        <Button onAction="#handleOpenClock" prefHeight="44" prefWidth="44" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF; -fx-background-color: #000000; -fx-background-radius: 10; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" text="🕐" />
+                                    <TextField fx:id="eventNameField" prefHeight="44" promptText="Full Name *" styleClass="form-field" HBox.hgrow="ALWAYS" />
+                                    <DatePicker fx:id="eventDatePicker" prefHeight="44" minWidth="200" prefWidth="230" styleClass="form-field" />
+                                    <HBox alignment="CENTER_LEFT" minWidth="260" prefWidth="300" spacing="6">
+                                        <TextField fx:id="eventTimeField" prefHeight="44" promptText="7:00 AM" styleClass="form-field" HBox.hgrow="ALWAYS" />
+                                        <Button onAction="#handleOpenClock" prefHeight="44" prefWidth="44" styleClass="icon-btn" text="🕐" />
                                     </HBox>
                                 </HBox>
 
                                 <HBox spacing="12">
-                                    <TextField fx:id="eventAddressField" prefHeight="44" promptText="Event Address / Venue *" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" HBox.hgrow="ALWAYS" />
-                                    <TextField fx:id="eventGuestsField" prefHeight="44" prefWidth="230" promptText="Total Guests" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" />
-                                    <TextField fx:id="eventContactField" prefHeight="44" prefWidth="300" promptText="Contact Number *" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" />
+                                    <TextField fx:id="eventAddressField" prefHeight="44" promptText="Event Address / Venue *" styleClass="form-field" HBox.hgrow="ALWAYS" />
+                                    <TextField fx:id="eventGuestsField" prefHeight="44" minWidth="180" prefWidth="230" promptText="Total Guests" styleClass="form-field" />
+                                    <TextField fx:id="eventContactField" prefHeight="44" minWidth="240" prefWidth="300" promptText="Contact Number *" styleClass="form-field" />
                                 </HBox>
 
                                 <Separator />
                                 <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="PACKAGE &amp; PAYMENT" />
                                 <HBox alignment="CENTER_LEFT" spacing="8">
-                                    <TextField fx:id="eventPackageField" editable="false" prefHeight="44" promptText="No package selected — click to choose" style="-fx-font-size: 13px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-text-fill: #374151; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" HBox.hgrow="ALWAYS" />
-                                    <Button onAction="#handleChoosePackage" prefHeight="44" style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-background-color: #111111; -fx-text-fill: white; -fx-background-radius: 10; -fx-cursor: hand; -fx-padding: 0 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" text="📦 Choose Package" />
+                                    <TextField fx:id="eventPackageField" editable="false" prefHeight="44" promptText="No package selected — click to choose" styleClass="form-field" style="-fx-text-fill: #374151;" HBox.hgrow="ALWAYS" />
+                                    <Button onAction="#handleChoosePackage" prefHeight="44" styleClass="dark-btn" text="📦 Choose Package" />
                                 </HBox>
                                 <HBox spacing="12">
-                                    <ComboBox fx:id="eventPaymentComboBox" managed="false" prefHeight="44" prefWidth="220" promptText="Payment Method" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" visible="false" />
-                                    <ComboBox fx:id="eventPaymentfullORdown" managed="false" onAction="#handlePaymentTypeChanged" prefHeight="44" prefWidth="250" promptText="Full or Down Payment" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" visible="false" />
+                                    <ComboBox fx:id="eventPaymentComboBox" managed="false" prefHeight="44" minWidth="180" prefWidth="220" promptText="Payment Method" styleClass="form-field" visible="false" />
+                                    <ComboBox fx:id="eventPaymentfullORdown" managed="false" onAction="#handlePaymentTypeChanged" prefHeight="44" minWidth="210" prefWidth="250" promptText="Full or Down Payment" styleClass="form-field" visible="false" />
                                 </HBox>
-                                <TextField fx:id="eventAmountPaidField" managed="false" prefHeight="44" prefWidth="300" promptText="Down Payment Amount (₱)" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" visible="false" />
+                                <TextField fx:id="eventAmountPaidField" managed="false" prefHeight="44" minWidth="250" prefWidth="300" promptText="Down Payment Amount (₱)" styleClass="form-field" visible="false" />
                                 <Label fx:id="eventBalanceLabel" managed="false" visible="false" />
 
                                 <Separator />
                                 <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="ADDITIONAL NOTES" />
-                                <TextArea fx:id="eventNotesField" minHeight="150" prefHeight="220" promptText="Special requests, dietary requirements, etc. (optional)" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" wrapText="true" VBox.vgrow="ALWAYS" />
+                                <TextArea fx:id="eventNotesField" minHeight="120" promptText="Special requests, dietary requirements, etc. (optional)" styleClass="form-field" wrapText="true" VBox.vgrow="ALWAYS" />
                                 <HBox spacing="12">
-                                    <Button maxWidth="Infinity" onAction="#handlePrintEventReceipt" prefHeight="46" style="-fx-background-color: #374151; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;" text="🖨 Print Receipt" HBox.hgrow="ALWAYS" />
-                                    <Button maxWidth="Infinity" onAction="#handleGenerateEventInvoice" prefHeight="46" style="-fx-background-color: #374151; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;" text="🧾 Sales Invoice" HBox.hgrow="ALWAYS" />
+                                    <Button maxWidth="Infinity" onAction="#handlePrintEventReceipt" prefHeight="46" styleClass="secondary-btn" text="🖨 Print Receipt" HBox.hgrow="ALWAYS" />
+                                    <Button maxWidth="Infinity" onAction="#handleGenerateEventInvoice" prefHeight="46" styleClass="secondary-btn" text="🧾 Sales Invoice" HBox.hgrow="ALWAYS" />
                                 </HBox>
                                 <HBox spacing="12">
                                     <Button maxWidth="Infinity" onAction="#handleAddReservation" prefHeight="46" styleClass="nav-button-confirm" text="✔ Confirm Reservation" HBox.hgrow="ALWAYS" />
@@ -128,28 +128,28 @@
                             </VBox>
 
                             <!-- ══ FOOD FORM (DEFAULT) ══ -->
-                            <VBox fx:id="foodForm" maxWidth="Infinity" spacing="14" style="-fx-padding: 8 10 12 8;">
+                            <VBox fx:id="foodForm" maxWidth="Infinity" spacing="14" style="-fx-padding: 8 10 12 8;" VBox.vgrow="ALWAYS">
                                 <Label style="-fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="🍽 Food Reservation" />
                                 <Separator />
                                 <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="CLIENT INFORMATION" />
 
                                 <HBox spacing="12">
-                                    <TextField fx:id="foodNameField" prefHeight="44" promptText="Full Name *" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" HBox.hgrow="ALWAYS" />
-                                    <DatePicker fx:id="foodDatePicker" prefHeight="44" prefWidth="230" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" />
-                                    <HBox alignment="CENTER_LEFT" prefWidth="300" spacing="6">
-                                        <TextField fx:id="foodTimeField" prefHeight="44" promptText="7:00 AM" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" HBox.hgrow="ALWAYS" />
-                                        <Button onAction="#handleOpenFoodClock" prefHeight="44" prefWidth="44" style="-fx-font-size: 16px; -fx-background-color: #000000; -fx-background-radius: 10; -fx-cursor: hand; -fx-text-fill: #ffffff; -fx-font-weight: bold; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" text="🕐" />
+                                    <TextField fx:id="foodNameField" prefHeight="44" promptText="Full Name *" styleClass="form-field" HBox.hgrow="ALWAYS" />
+                                    <DatePicker fx:id="foodDatePicker" prefHeight="44" minWidth="200" prefWidth="230" styleClass="form-field" />
+                                    <HBox alignment="CENTER_LEFT" minWidth="260" prefWidth="300" spacing="6">
+                                        <TextField fx:id="foodTimeField" prefHeight="44" promptText="7:00 AM" styleClass="form-field" HBox.hgrow="ALWAYS" />
+                                        <Button onAction="#handleOpenFoodClock" prefHeight="44" prefWidth="44" styleClass="icon-btn" text="🕐" />
                                     </HBox>
                                 </HBox>
 
                                 <HBox spacing="12">
-                                    <TextField fx:id="foodAddressField" prefHeight="44" promptText="Delivery / Event Address *" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" HBox.hgrow="ALWAYS" />
-                                    <TextField fx:id="foodContactField" prefHeight="44" prefWidth="300" promptText="Contact Number *" style="-fx-font-size: 14px; -fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" />
+                                    <TextField fx:id="foodAddressField" prefHeight="44" promptText="Delivery / Event Address *" styleClass="form-field" HBox.hgrow="ALWAYS" />
+                                    <TextField fx:id="foodContactField" prefHeight="44" minWidth="240" prefWidth="300" promptText="Contact Number *" styleClass="form-field" />
                                 </HBox>
 
                                 <Separator />
                                 <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="FOOD ORDER — select items from the panel below" />
-                                <VBox fx:id="foodOrderPanel" minHeight="450" prefHeight="450" spacing="10" style="-fx-background-color: #f9fafb; -fx-background-radius: 12; -fx-border-color: #e5e7eb; -fx-border-radius: 12; -fx-padding: 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" />
+                                <VBox fx:id="foodOrderPanel" minHeight="380" spacing="10" style="-fx-background-color: #f9fafb; -fx-background-radius: 12; -fx-border-color: #e5e7eb; -fx-border-radius: 12; -fx-padding: 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" VBox.vgrow="ALWAYS" />
 
                                 <!-- Hidden field retained only because the existing controller stores the custom order total here -->
                                 <TextField fx:id="foodPackageField" managed="false" visible="false" />
@@ -157,15 +157,15 @@
                                 <Separator />
                                 <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="PAYMENT" />
                                 <HBox spacing="12">
-                                    <ComboBox fx:id="foodPaymentComboBox" prefHeight="44" prefWidth="220" promptText="Payment Method" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" />
-                                    <ComboBox fx:id="foodPaymentfullORdown" onAction="#handleFoodPaymentTypeChanged" prefHeight="44" prefWidth="220" promptText="Full or Down" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" />
+                                    <ComboBox fx:id="foodPaymentComboBox" prefHeight="44" minWidth="180" prefWidth="220" promptText="Payment Method" styleClass="form-field" />
+                                    <ComboBox fx:id="foodPaymentfullORdown" onAction="#handleFoodPaymentTypeChanged" prefHeight="44" minWidth="180" prefWidth="220" promptText="Full or Down" styleClass="form-field" />
                                 </HBox>
-                                <TextField fx:id="foodAmountPaidField" managed="false" prefHeight="44" prefWidth="300" promptText="Down Payment Amount (₱)" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" visible="false" />
+                                <TextField fx:id="foodAmountPaidField" managed="false" prefHeight="44" minWidth="250" prefWidth="300" promptText="Down Payment Amount (₱)" styleClass="form-field" visible="false" />
                                 <Label fx:id="foodBalanceLabel" managed="false" visible="false" />
-                                <TextArea fx:id="foodNotesField" prefHeight="70" promptText="Special requests or delivery notes (optional)" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" wrapText="true" />
+                                <TextArea fx:id="foodNotesField" prefHeight="70" promptText="Special requests or delivery notes (optional)" styleClass="form-field" wrapText="true" />
                                 <HBox spacing="12">
-                                    <Button maxWidth="Infinity" onAction="#handlePrintFoodReceipt" prefHeight="46" style="-fx-background-color: #374151; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;" text="🖨 Print Receipt" HBox.hgrow="ALWAYS" />
-                                    <Button maxWidth="Infinity" onAction="#handleGenerateFoodInvoice" prefHeight="46" style="-fx-background-color: #374151; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;" text="🧾 Sales Invoice" HBox.hgrow="ALWAYS" />
+                                    <Button maxWidth="Infinity" onAction="#handlePrintFoodReceipt" prefHeight="46" styleClass="secondary-btn" text="🖨 Print Receipt" HBox.hgrow="ALWAYS" />
+                                    <Button maxWidth="Infinity" onAction="#handleGenerateFoodInvoice" prefHeight="46" styleClass="secondary-btn" text="🧾 Sales Invoice" HBox.hgrow="ALWAYS" />
                                 </HBox>
                                 <HBox spacing="12">
                                     <Button maxWidth="Infinity" onAction="#handleAddReservation" prefHeight="46" styleClass="nav-button-confirm" text="✔ Confirm Reservation" HBox.hgrow="ALWAYS" />
@@ -177,9 +177,9 @@
                 </VBox>
             </VBox>
 
-            <!-- RIGHT: Event Packages + Food Menu Prices (same size) -->
-            <VBox maxWidth="410" prefWidth="410" spacing="16">
-                <VBox prefHeight="335" spacing="10" style="-fx-background-color: #f2f2f2; -fx-padding: 20; -fx-background-radius: 14; -fx-border-radius: 14; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 14, 0.02, 0, 4);">
+            <!-- RIGHT: Event Packages + Food Menu Prices -->
+            <VBox minWidth="360" prefWidth="410" maxWidth="440" spacing="16">
+                <VBox spacing="10" styleClass="card" style="-fx-background-color: #f2f2f2; -fx-border-color: #e5e7eb;" VBox.vgrow="SOMETIMES">
                     <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="📦 Event Packages" />
                     <Separator />
                     <ScrollPane fitToWidth="true" hbarPolicy="NEVER" style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;" VBox.vgrow="ALWAYS">
@@ -187,7 +187,7 @@
                     </ScrollPane>
                 </VBox>
 
-                <VBox prefHeight="465" spacing="10" style="-fx-background-color: #f2f2f2; -fx-padding: 20; -fx-background-radius: 14; -fx-border-radius: 14; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 14, 0.02, 0, 4);">
+                <VBox spacing="10" styleClass="card" style="-fx-background-color: #f2f2f2; -fx-border-color: #e5e7eb;" VBox.vgrow="ALWAYS">
                     <Label style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="🍽 Food Menu Prices" />
                     <Separator />
                     <ScrollPane fitToWidth="true" hbarPolicy="NEVER" style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;" VBox.vgrow="ALWAYS">

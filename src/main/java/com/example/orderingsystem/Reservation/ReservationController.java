@@ -400,14 +400,13 @@ public class ReservationController {
         }
 
         HBox orderLayout = new HBox(12);
-        orderLayout.setPrefHeight(380);
-        orderLayout.setMaxHeight(380);
         VBox.setVgrow(orderLayout, Priority.ALWAYS);
 
-        // LEFT: Categories
+        // LEFT: Categories — fixed narrow rail, doesn't grow
         VBox categoryPane = new VBox(8);
-        categoryPane.setPrefWidth(135);
         categoryPane.setMinWidth(125);
+        categoryPane.setPrefWidth(135);
+        HBox.setHgrow(categoryPane, Priority.NEVER);
         categoryPane.setStyle(
                 "-fx-background-color: #f9fafb; -fx-background-radius: 10; " +
                         "-fx-border-color: #b8bec7; -fx-border-width: 1; -fx-border-radius: 10; -fx-padding: 10;");
@@ -423,10 +422,9 @@ public class ReservationController {
         VBox.setVgrow(catScroll, Priority.ALWAYS);
         categoryPane.getChildren().addAll(catHeader, new Separator(), catScroll);
 
-        // CENTER: Food items
+        // CENTER: Food items — takes the lion's share of extra width
         VBox foodPane = new VBox(8);
-        foodPane.setMinWidth(360);
-        foodPane.setPrefWidth(500);
+        foodPane.setMinWidth(300);
         foodPane.setStyle(
                 "-fx-background-color: #f9fafb; -fx-background-radius: 10; " +
                         "-fx-border-color: #b8bec7; -fx-border-width: 1; -fx-border-radius: 10; -fx-padding: 10;");
@@ -444,11 +442,11 @@ public class ReservationController {
         VBox.setVgrow(foodScroll, Priority.ALWAYS);
         foodPane.getChildren().addAll(foodSelectedCategoryLabel, new Separator(), foodScroll);
 
-        // RIGHT: Cart
+        // RIGHT: Cart — modest share of extra width, keeps a sensible min/pref
         VBox cartPane = new VBox(8);
+        cartPane.setMinWidth(330);
         cartPane.setPrefWidth(370);
-        cartPane.setMinWidth(350);
-        cartPane.setMaxWidth(390);
+        HBox.setHgrow(cartPane, Priority.SOMETIMES);
         cartPane.setStyle(
                 "-fx-background-color: #f9fafb; -fx-background-radius: 10; " +
                         "-fx-border-color: #b8bec7; -fx-border-width: 1; -fx-border-radius: 10; -fx-padding: 10;");
@@ -480,6 +478,7 @@ public class ReservationController {
 
         orderLayout.getChildren().addAll(categoryPane, foodPane, cartPane);
         foodOrderPanel.getChildren().add(orderLayout);
+        VBox.setVgrow(orderLayout, Priority.ALWAYS);
 
         // Populate category buttons
         String[] categories = menuByCategory.keySet().toArray(new String[0]);
@@ -596,8 +595,8 @@ public class ReservationController {
     // ── Cart table ─────────────────────────────────────────────────────────
     private TableView<FoodCartItem> buildFoodCartTable() {
         TableView<FoodCartItem> table = new TableView<>(foodCartItems);
-        table.setPrefHeight(275);
         table.setMinHeight(210);
+        VBox.setVgrow(table, Priority.ALWAYS);
         table.setStyle(
                 "-fx-font-size: 12px; -fx-text-fill: black; " +
                         "-fx-control-inner-background: white; " +
