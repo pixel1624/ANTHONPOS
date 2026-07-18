@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.Map;
 
 import com.example.orderingsystem.Database.DatabaseConnection;
+import com.example.orderingsystem.Printing.DocumentContext;
+import com.example.orderingsystem.Printing.DocumentPrinter;
+import com.example.orderingsystem.Printing.ReceiptItem;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -18,6 +21,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
@@ -102,6 +106,42 @@ public class ReservationController {
             Pattern.compile("^(1[0-2]|0?[1-9]):[0-5]\\d\\s?(AM|PM|am|pm)$");
 
     private final FoodReservationMenuDAO foodMenuDAO = new FoodReservationMenuDAO();
+
+    // ── Snapshot of the most recently placed EVENT reservation ─────────────
+    // Same pattern as OrderController's lastOrder* fields: the form clears
+    // right after saving, so this is what lets Print Receipt / Sales Invoice
+    // reprint the ACTUAL saved reservation (real ID + invoice #) afterward.
+    private int lastEventReservationId = -1;
+    private String lastEventInvoiceNumber = null;
+    private String lastEventName = "";
+    private String lastEventContact = "";
+    private String lastEventAddress = "";
+    private String lastEventTime = "";
+    private String lastEventPackageName = "";
+    private double lastEventPrice = 0;
+    private String lastEventPaymentMethod = "";
+    private String lastEventPaymentType = "";
+    private double lastEventAmountPaid = 0;
+    private double lastEventBalance = 0;
+    private String lastEventNotes = "";
+    private String lastEventDishesSummary = "";
+    private LocalDateTime lastEventDateTime;
+
+    // ── Snapshot of the most recently placed FOOD reservation ──────────────
+    private int lastFoodReservationId = -1;
+    private String lastFoodInvoiceNumber = null;
+    private String lastFoodName = "";
+    private String lastFoodContact = "";
+    private String lastFoodAddress = "";
+    private String lastFoodTime = "";
+    private String lastFoodPaymentMethod = "";
+    private String lastFoodPaymentType = "";
+    private double lastFoodAmountPaid = 0;
+    private double lastFoodBalance = 0;
+    private double lastFoodTotal = 0;
+    private String lastFoodNotes = "";
+    private final List<FoodCartItem> lastFoodItems = new ArrayList<>();
+    private LocalDateTime lastFoodDateTime;
 
     // ── Inner class: food cart item ────────────────────────────────────────
     public static class FoodCartItem {
@@ -1545,9 +1585,48 @@ public class ReservationController {
                 paymentType, amountPaid, balance);
 
         if (reservationId > 0) {
-            showAlert(Alert.AlertType.INFORMATION, "Success", "✅ Event reservation added successfully!");
+            lastEventReservationId = reservationId;
+            lastEventInvoiceNumber = ReservationDAO.getInvoiceNumber(reservationId);
+
+            // Snapshot BEFORE handleClear() wipes the form below — this is
+            // what lets Print Receipt / Sales Invoice reprint the ACTUAL
+            // saved reservation afterward, same pattern as OrderController.
+            lastEventName           = name;
+            lastEventContact        = contact;
+            lastEventAddress        = address;
+            lastEventTime           = time;
+            lastEventPackageName    = selectedPackageName;
+            lastEventPrice          = selectedPackagePrice;
+            lastEventPaymentMethod  = paymentMethod;
+            lastEventPaymentType    = paymentType;
+            lastEventAmountPaid     = amountPaid;
+            lastEventBalance        = balance;
+            lastEventNotes          = notes;
+            lastEventDishesSummary  = selectedPackageDishesSummary;
+            lastEventDateTime       = LocalDateTime.now();
+
+            String successMsg = "✅ Event reservation added successfully!\n\n" +
+                    "Reservation ID: " + reservationId +
+                    (lastEventInvoiceNumber != null ? "\nInvoice #: " + lastEventInvoiceNumber : "") +
+                    "\n\nWould you like to print the receipt or invoice now?";
+
+            Alert success = new Alert(Alert.AlertType.CONFIRMATION);
+            success.setTitle("Success");
+            success.setHeaderText("Reservation Confirmed!");
+            success.setContentText(successMsg);
+
+            ButtonType printReceiptBtn = new ButtonType("Print Receipt");
+            ButtonType printInvoiceBtn = new ButtonType("Print Invoice");
+            ButtonType closeOnlyBtn    = new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE);
+            success.getButtonTypes().setAll(printReceiptBtn, printInvoiceBtn, closeOnlyBtn);
+
             loadDashboardStats();
             handleClear();
+
+            success.showAndWait().ifPresent(btn -> {
+                if (btn == printReceiptBtn) printLastEventReceipt();
+                else if (btn == printInvoiceBtn) printLastEventInvoice();
+            });
         } else {
             showAlert(Alert.AlertType.ERROR, "Database Error", "Failed to save the reservation. Please try again.");
         }
@@ -1584,7 +1663,6 @@ public class ReservationController {
             return;
         }
 
-        // Packaging check
         List<String> unpackaged = new ArrayList<>();
         for (FoodCartItem ci : foodCartItems) {
             if (!ci.hasPackaging()) unpackaged.add(ci.getName());
@@ -1664,12 +1742,279 @@ public class ReservationController {
             if (!itemsToSave.isEmpty())
                 reservationDAO.saveReservationFoodItems(reservationId, itemsToSave);
             savePackagingSelections(reservationId);
-            showAlert(Alert.AlertType.INFORMATION, "Success", "✅ Food reservation added successfully!");
+
+            lastFoodReservationId = reservationId;
+            lastFoodInvoiceNumber = ReservationDAO.getInvoiceNumber(reservationId);
+
+            // Snapshot BEFORE handleClear() wipes foodCartItems below.
+            lastFoodName          = name;
+            lastFoodContact       = contact;
+            lastFoodAddress       = address;
+            lastFoodTime          = time;
+            lastFoodPaymentMethod = paymentMethod;
+            lastFoodPaymentType   = paymentType;
+            lastFoodAmountPaid    = amountPaid;
+            lastFoodBalance       = balance;
+            lastFoodTotal         = totalPrice;
+            lastFoodNotes         = notes;
+            lastFoodItems.clear();
+            lastFoodItems.addAll(foodCartItems);
+            lastFoodDateTime      = LocalDateTime.now();
+
+            String successMsg = "✅ Food reservation added successfully!\n\n" +
+                    "Reservation ID: " + reservationId +
+                    (lastFoodInvoiceNumber != null ? "\nInvoice #: " + lastFoodInvoiceNumber : "") +
+                    "\n\nWould you like to print the receipt or invoice now?";
+
+            Alert success = new Alert(Alert.AlertType.CONFIRMATION);
+            success.setTitle("Success");
+            success.setHeaderText("Reservation Confirmed!");
+            success.setContentText(successMsg);
+
+            ButtonType printReceiptBtn = new ButtonType("Print Receipt");
+            ButtonType printInvoiceBtn = new ButtonType("Print Invoice");
+            ButtonType closeOnlyBtn    = new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE);
+            success.getButtonTypes().setAll(printReceiptBtn, printInvoiceBtn, closeOnlyBtn);
+
             loadDashboardStats();
             handleClear();
+
+            success.showAndWait().ifPresent(btn -> {
+                if (btn == printReceiptBtn) printLastFoodReceipt();
+                else if (btn == printInvoiceBtn) printLastFoodInvoice();
+            });
         } else {
             showAlert(Alert.AlertType.ERROR, "Database Error", "Failed to save the reservation. Please try again.");
         }
+    }
+
+    // ── Print Receipt / Sales Invoice — EVENT reservations ──────────────────
+
+    @FXML
+    private void handlePrintEventReceipt() {
+        if (lastEventReservationId > 0) {
+            printLastEventReceipt();
+        } else {
+            new Alert(Alert.AlertType.WARNING,
+                    "No confirmed event reservation yet. Confirm a reservation first.").show();
+        }
+    }
+
+    @FXML
+    private void handleGenerateEventInvoice() {
+        if (lastEventReservationId > 0) {
+            printLastEventInvoice();
+        } else {
+            new Alert(Alert.AlertType.WARNING,
+                    "No confirmed event reservation yet. Confirm a reservation first.").show();
+        }
+    }
+
+    private void printLastEventReceipt() {
+        if (lastEventReservationId <= 0) {
+            new Alert(Alert.AlertType.WARNING, "No completed event reservation available to print yet.").show();
+            return;
+        }
+        DocumentContext ctx = buildEventContext(
+                String.valueOf(lastEventReservationId),
+                lastEventInvoiceNumber != null ? lastEventInvoiceNumber : "N/A");
+        VBox receiptNode = DocumentPrinter.buildReceiptNode(ctx);
+        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt — Reservation #" + lastEventReservationId, 480);
+    }
+
+    private void printLastEventInvoice() {
+        if (lastEventReservationId <= 0) {
+            new Alert(Alert.AlertType.WARNING, "No completed event reservation available to invoice yet.").show();
+            return;
+        }
+        DocumentContext ctx = buildEventContext(
+                String.valueOf(lastEventReservationId),
+                lastEventInvoiceNumber != null ? lastEventInvoiceNumber : "N/A");
+        VBox invoiceNode = DocumentPrinter.buildSalesInvoiceNode(ctx);
+        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice — Reservation #" + lastEventReservationId, 960);
+    }
+
+    /**
+     * Assembles a DocumentContext for the last saved EVENT reservation.
+     * Event reservations don't have per-item lines like an order does — the
+     * "item" is the package itself, with the chosen dishes listed as notes
+     * underneath, mirroring how CartItem packaging notes are rendered.
+     */
+    private DocumentContext buildEventContext(String documentId, String invoiceNumber) {
+        DocumentContext ctx = new DocumentContext();
+        ctx.idLabel        = "Reservation ID";
+        ctx.documentId     = documentId;
+        ctx.invoiceNumber  = invoiceNumber;
+        ctx.recipientName  = lastEventName;
+        ctx.phone          = lastEventContact;
+        ctx.address        = lastEventAddress;
+        ctx.contextWord    = "Event";
+        ctx.scheduledTime  = lastEventTime;
+        ctx.dateTime       = lastEventDateTime != null ? lastEventDateTime : LocalDateTime.now();
+        ctx.paymentMethod  = lastEventPaymentMethod;
+        ctx.reference      = "";
+        ctx.showAmountPaidBalance = true;
+        ctx.amountReceived = lastEventAmountPaid;
+        ctx.balance        = lastEventBalance;
+        ctx.total          = lastEventPrice;
+        ctx.notes          = lastEventNotes;
+        ctx.itemsSectionLabel = "Package Details:";
+        ctx.detailsBoxHeader  = "Event Details:";
+        ctx.thankYouMessage   = "Thank You For Choosing Us For Your Event!";
+        ctx.extraFields.add(new String[]{"Payment Type:", lastEventPaymentType});
+
+        List<String> dishNotes = new ArrayList<>();
+        if (lastEventDishesSummary != null && !lastEventDishesSummary.isEmpty()) {
+            for (String line : lastEventDishesSummary.split("\n")) {
+                if (!line.isBlank()) dishNotes.add(line.trim());
+            }
+        }
+        ctx.items = new ArrayList<>();
+        ctx.items.add(new ReceiptItem(lastEventPackageName, 1, lastEventPrice, lastEventPrice, dishNotes));
+        return ctx;
+    }
+
+    // ── Print Receipt / Sales Invoice — FOOD reservations ────────────────────
+
+    @FXML
+    private void handlePrintFoodReceipt() {
+        if (!foodCartItems.isEmpty()) {
+            printFoodReceiptFromCurrentCart();
+        } else if (lastFoodReservationId > 0 && !lastFoodItems.isEmpty()) {
+            printLastFoodReceipt();
+        } else {
+            new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to print.").show();
+        }
+    }
+
+    @FXML
+    private void handleGenerateFoodInvoice() {
+        if (!foodCartItems.isEmpty()) {
+            printFoodInvoiceFromCurrentCart();
+        } else if (lastFoodReservationId > 0 && !lastFoodItems.isEmpty()) {
+            printLastFoodInvoice();
+        } else {
+            new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to invoice.").show();
+        }
+    }
+
+    /** Builds a receipt PREVIEW from whatever is currently in the food cart (not yet saved). */
+    private void printFoodReceiptFromCurrentCart() {
+        String name = foodNameField.getText().trim();
+        if (name.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Please enter the customer name before printing.").show();
+            return;
+        }
+        DocumentContext ctx = buildFoodContext("PREVIEW", "PREVIEW",
+                name, foodContactField.getText().trim(), foodAddressField.getText().trim(),
+                foodTimeField.getText().trim(),
+                foodPaymentComboBox.getValue() == null ? "Cash" : foodPaymentComboBox.getValue(),
+                "Full".equals(foodPaymentfullORdown.getValue()) ? "Full" : "Down",
+                readDoubleOrZero(foodAmountPaidField),
+                foodNotesField.getText().trim(),
+                LocalDateTime.now(), foodCartItems);
+        VBox receiptNode = DocumentPrinter.buildReceiptNode(ctx);
+        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt Preview (Unsaved Reservation)", 480);
+    }
+
+    private void printFoodInvoiceFromCurrentCart() {
+        String name = foodNameField.getText().trim();
+        if (name.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Please enter the customer name before generating the invoice.").show();
+            return;
+        }
+        DocumentContext ctx = buildFoodContext("PREVIEW", "PREVIEW",
+                name, foodContactField.getText().trim(), foodAddressField.getText().trim(),
+                foodTimeField.getText().trim(),
+                foodPaymentComboBox.getValue() == null ? "Cash" : foodPaymentComboBox.getValue(),
+                "Full".equals(foodPaymentfullORdown.getValue()) ? "Full" : "Down",
+                readDoubleOrZero(foodAmountPaidField),
+                foodNotesField.getText().trim(),
+                LocalDateTime.now(), foodCartItems);
+        VBox invoiceNode = DocumentPrinter.buildSalesInvoiceNode(ctx);
+        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice Preview (Unsaved Reservation)", 960);
+    }
+
+    private void printLastFoodReceipt() {
+        if (lastFoodReservationId <= 0 || lastFoodItems.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "No completed food reservation available to print yet.").show();
+            return;
+        }
+        DocumentContext ctx = buildFoodContext(
+                String.valueOf(lastFoodReservationId),
+                lastFoodInvoiceNumber != null ? lastFoodInvoiceNumber : "N/A",
+                lastFoodName, lastFoodContact, lastFoodAddress, lastFoodTime,
+                lastFoodPaymentMethod, lastFoodPaymentType, lastFoodAmountPaid,
+                lastFoodNotes, lastFoodDateTime, lastFoodItems);
+        VBox receiptNode = DocumentPrinter.buildReceiptNode(ctx);
+        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt — Reservation #" + lastFoodReservationId, 480);
+    }
+
+    private void printLastFoodInvoice() {
+        if (lastFoodReservationId <= 0 || lastFoodItems.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "No completed food reservation available to invoice yet.").show();
+            return;
+        }
+        DocumentContext ctx = buildFoodContext(
+                String.valueOf(lastFoodReservationId),
+                lastFoodInvoiceNumber != null ? lastFoodInvoiceNumber : "N/A",
+                lastFoodName, lastFoodContact, lastFoodAddress, lastFoodTime,
+                lastFoodPaymentMethod, lastFoodPaymentType, lastFoodAmountPaid,
+                lastFoodNotes, lastFoodDateTime, lastFoodItems);
+        VBox invoiceNode = DocumentPrinter.buildSalesInvoiceNode(ctx);
+        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice — Reservation #" + lastFoodReservationId, 960);
+    }
+
+    /** Assembles a DocumentContext for a FOOD reservation (preview or reprint). */
+    private DocumentContext buildFoodContext(String documentId, String invoiceNumber,
+                                             String name, String contact, String address, String time,
+                                             String paymentMethod, String paymentType, double amountPaid,
+                                             String notes, LocalDateTime dateTime, List<FoodCartItem> items) {
+        double total = items.stream().mapToDouble(FoodCartItem::getSubtotal).sum();
+        double balance = "Down".equals(paymentType) ? Math.max(0, total - amountPaid) : 0;
+        double paidAmount = "Down".equals(paymentType) ? amountPaid : total;
+
+        DocumentContext ctx = new DocumentContext();
+        ctx.idLabel        = "Reservation ID";
+        ctx.documentId     = documentId;
+        ctx.invoiceNumber  = invoiceNumber;
+        ctx.recipientName  = name;
+        ctx.phone          = contact;
+        ctx.address        = address;
+        ctx.contextWord    = "Delivery";
+        ctx.scheduledTime  = time;
+        ctx.dateTime       = dateTime != null ? dateTime : LocalDateTime.now();
+        ctx.paymentMethod  = paymentMethod;
+        ctx.reference      = "";
+        ctx.showAmountPaidBalance = true;
+        ctx.amountReceived = paidAmount;
+        ctx.balance        = balance;
+        ctx.total          = total;
+        ctx.notes          = notes;
+        ctx.thankYouMessage = "Thank You For Your Reservation!";
+        ctx.extraFields.add(new String[]{"Payment Type:", paymentType});
+        ctx.items = toReceiptItems(items);
+        return ctx;
+    }
+
+    private List<ReceiptItem> toReceiptItems(List<FoodCartItem> items) {
+        List<ReceiptItem> result = new ArrayList<>();
+        for (FoodCartItem ci : items) {
+            List<String> notes = new ArrayList<>();
+            if (ci.hasPackaging()) {
+                for (ReservationPackagingItem sp : ci.getSelectedPackaging()) {
+                    notes.add(String.format("+ %s (%.0f %s)", sp.getName(), sp.getQuantity(), sp.getUnit()));
+                }
+            }
+            result.add(new ReceiptItem(ci.getName(), ci.getQuantity(), ci.getPrice(), ci.getSubtotal(), notes));
+        }
+        return result;
+    }
+
+    private double readDoubleOrZero(TextField field) {
+        if (field == null) return 0;
+        try { return Double.parseDouble(field.getText().trim()); }
+        catch (Exception e) { return 0; }
     }
 
     // ── Packaging selection persistence ─────────────────────────────────────

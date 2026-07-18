@@ -3,10 +3,15 @@ package com.example.orderingsystem.Reservation;
 import com.example.orderingsystem.Database.DatabaseConnection;
 
 import java.sql.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ReservationDAO {
+
+    private static final DateTimeFormatter INVOICE_DATE_FMT =
+            DateTimeFormatter.ofPattern("yyyyMMdd");
 
     // ── Inner class for food item line entries ────────────────────────────
     public static class FoodItem {
@@ -79,8 +84,43 @@ public class ReservationDAO {
         }
     }
 
+    // ── Ensure invoice_number column exists on Reservation ──────────────────
+    /**
+     * The original `reservation` table (see schema) has no invoice_number
+     * column. Rather than requiring a manual migration, this adds it
+     * automatically on startup — mirroring how the two static blocks above
+     * already create their tables defensively. Safe to run every launch:
+     * "IF NOT EXISTS" makes it a no-op once the column is there.
+     */
+    static {
+        String sql = "ALTER TABLE Reservation ADD COLUMN IF NOT EXISTS invoice_number TEXT";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.executeUpdate();
+        } catch (SQLException e) {
+            System.err.println("[ReservationDAO] invoice_number column init: " + e.getMessage() +
+                    " — if this persists, run manually: " +
+                    "ALTER TABLE public.reservation ADD COLUMN IF NOT EXISTS invoice_number TEXT;");
+        }
+    }
+
+    /**
+     * Builds an invoice number in the format RES-YYYYMMDD-0000, where the
+     * numeric part is the Reservation ID, zero-padded to 4 digits. Kept
+     * distinct from OrderDAO's "INV-" prefix so receipts/invoices printed
+     * from Reservations are never confused with POS order invoices, even
+     * though both ultimately live in different tables with independent
+     * auto-increment ids.
+     */
+    public static String generateInvoiceNumber(int reservationId, LocalDateTime createdAt) {
+        return "RES-" + createdAt.format(INVOICE_DATE_FMT) + "-" + String.format("%04d", reservationId);
+    }
+
     /**
      * Inserts a reservation row and returns the generated ID, or -1 on failure.
+     * Also generates and stores the invoice number in the same row, exactly
+     * like OrderDAO.saveOrder() does for orders (insert → get generated id →
+     * update with the invoice number derived from that id).
      */
     public int addReservation(String name, String contact, String type,
                               String date, int orderPackage, int totalGuests,
@@ -88,40 +128,72 @@ public class ReservationDAO {
                               String packageName, double price, String customOrder,
                               String paymentType, double amountPaid, double balance) {
 
-        String sql = "INSERT INTO Reservation (NAME_OF_CLIENT, CONTACT_NUMBER, TYPE_OF_RESERVATION, " +
+        String insertSql = "INSERT INTO Reservation (NAME_OF_CLIENT, CONTACT_NUMBER, TYPE_OF_RESERVATION, " +
                 "DATE, ORDER_PACKAGE, TOTAL_GUESTS, ADDRESS, PAYMENT_METHOD, NOTES, " +
                 "PACKAGE_NAME, PRICE, CUSTOM_ORDER, PAYMENT_TYPE, AMOUNT_PAID, BALANCE) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        String invoiceSql = "UPDATE Reservation SET invoice_number = ? WHERE id = ?";
 
-            stmt.setString(1, name);
-            stmt.setString(2, contact);
-            stmt.setString(3, type);
-            stmt.setString(4, date);
-            stmt.setInt(5, orderPackage);
-            stmt.setInt(6, totalGuests);
-            stmt.setString(7, address);
-            stmt.setString(8, paymentMethod);
-            stmt.setString(9, notes);
-            stmt.setString(10, packageName);
-            stmt.setDouble(11, price);
-            stmt.setString(12, customOrder);
-            stmt.setString(13, paymentType);
-            stmt.setDouble(14, amountPaid);
-            stmt.setDouble(15, balance);
+        LocalDateTime createdAt = LocalDateTime.now();
 
-            stmt.executeUpdate();
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
 
-            ResultSet keys = stmt.getGeneratedKeys();
-            if (keys.next()) return keys.getInt(1);
-            return -1;
+            int reservationId;
+
+            try (PreparedStatement stmt = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
+                stmt.setString(1, name);
+                stmt.setString(2, contact);
+                stmt.setString(3, type);
+                stmt.setString(4, date);
+                stmt.setInt(5, orderPackage);
+                stmt.setInt(6, totalGuests);
+                stmt.setString(7, address);
+                stmt.setString(8, paymentMethod);
+                stmt.setString(9, notes);
+                stmt.setString(10, packageName);
+                stmt.setDouble(11, price);
+                stmt.setString(12, customOrder);
+                stmt.setString(13, paymentType);
+                stmt.setDouble(14, amountPaid);
+                stmt.setDouble(15, balance);
+
+                stmt.executeUpdate();
+
+                ResultSet keys = stmt.getGeneratedKeys();
+                if (keys.next()) reservationId = keys.getInt(1);
+                else { conn.rollback(); return -1; }
+            }
+
+            try (PreparedStatement stmt = conn.prepareStatement(invoiceSql)) {
+                String invoiceNumber = generateInvoiceNumber(reservationId, createdAt);
+                stmt.setString(1, invoiceNumber);
+                stmt.setInt(2, reservationId);
+                stmt.executeUpdate();
+            }
+
+            conn.commit();
+            return reservationId;
 
         } catch (SQLException e) {
             e.printStackTrace();
             return -1;
         }
+    }
+
+    /** Fetches the invoice number for a reservation, e.g. RES-20260718-0007. */
+    public static String getInvoiceNumber(int reservationId) {
+        String sql = "SELECT invoice_number FROM Reservation WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, reservationId);
+            ResultSet rs = stmt.executeQuery();
+            if (rs.next()) return rs.getString("invoice_number");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
     }
 
     /**
@@ -155,6 +227,32 @@ public class ReservationDAO {
             e.printStackTrace();
             return false;
         }
+    }
+
+    /**
+     * Returns the saved food-item lines for a reservation — used to rebuild
+     * the receipt/invoice item list when reprinting a food reservation that
+     * was created in a *previous* app session (i.e. the in-memory "last
+     * saved" snapshot isn't available because the app was restarted).
+     */
+    public static List<FoodItem> getReservationFoodItems(int reservationId) {
+        List<FoodItem> items = new ArrayList<>();
+        String sql = "SELECT food_id, food_name, price, quantity FROM reservation_food_items WHERE reservation_id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, reservationId);
+            ResultSet rs = stmt.executeQuery();
+            while (rs.next()) {
+                items.add(new FoodItem(
+                        rs.getInt("food_id"),
+                        rs.getString("food_name"),
+                        rs.getDouble("price"),
+                        rs.getInt("quantity")));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return items;
     }
 
     /**
@@ -201,12 +299,6 @@ public class ReservationDAO {
     // regular orders get deducted.
     // ════════════════════════════════════════════════════════════════════
 
-    /**
-     * Deducts ingredient stock for a completed food reservation, based on
-     * reservation_food_items (the structured food list saved at creation
-     * time), joined through menu_ingredients — exactly like
-     * OrderDAO.deductInventoryByOrderId() does for order_details.
-     */
     public static void deductInventoryByReservationId(int reservationId) {
         String selectSql =
                 "SELECT rfi.quantity AS res_qty, mi.inventory_id, mi.quantity_required " +
@@ -245,14 +337,6 @@ public class ReservationDAO {
         }
     }
 
-    /**
-     * Deducts packaging stock for a completed food reservation, based on
-     * reservation_packaging — exactly like
-     * OrderDAO.deductPackagingByOrderId() does for order_packaging.
-     *
-     * Filters to deducted = FALSE and marks rows as deducted afterward, so
-     * a reservation accidentally completed twice can never double-deduct.
-     */
     public static void deductPackagingByReservationId(int reservationId) {
         String lookupSql =
                 "SELECT id, packaging_id, quantity FROM reservation_packaging " +
@@ -310,10 +394,6 @@ public class ReservationDAO {
         }
     }
 
-    /**
-     * Low-stock ingredient check after a reservation completes — mirrors
-     * OrderDAO.getLowStockWarningsByOrderId(), but reads reservation_food_items.
-     */
     public static List<String> getLowStockWarningsByReservationId(int reservationId) {
         List<String> warnings = new ArrayList<>();
         String sql =

@@ -118,6 +118,10 @@
                                 <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="ADDITIONAL NOTES" />
                                 <TextArea fx:id="eventNotesField" minHeight="150" prefHeight="220" promptText="Special requests, dietary requirements, etc. (optional)" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" wrapText="true" VBox.vgrow="ALWAYS" />
                                 <HBox spacing="12">
+                                    <Button maxWidth="Infinity" onAction="#handlePrintEventReceipt" prefHeight="46" style="-fx-background-color: #374151; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;" text="🖨 Print Receipt" HBox.hgrow="ALWAYS" />
+                                    <Button maxWidth="Infinity" onAction="#handleGenerateEventInvoice" prefHeight="46" style="-fx-background-color: #374151; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;" text="🧾 Sales Invoice" HBox.hgrow="ALWAYS" />
+                                </HBox>
+                                <HBox spacing="12">
                                     <Button maxWidth="Infinity" onAction="#handleAddReservation" prefHeight="46" styleClass="nav-button-confirm" text="✔ Confirm Reservation" HBox.hgrow="ALWAYS" />
                                     <Button maxWidth="Infinity" onAction="#handleClear" prefHeight="46" styleClass="nav-button-clear" text="Clear" HBox.hgrow="ALWAYS" />
                                 </HBox>
@@ -159,6 +163,10 @@
                                 <TextField fx:id="foodAmountPaidField" managed="false" prefHeight="44" prefWidth="300" promptText="Down Payment Amount (₱)" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-padding: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" visible="false" />
                                 <Label fx:id="foodBalanceLabel" managed="false" visible="false" />
                                 <TextArea fx:id="foodNotesField" prefHeight="70" promptText="Special requests or delivery notes (optional)" style="-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #e5e7eb; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 8, 0.08, 0, 2);" wrapText="true" />
+                                <HBox spacing="12">
+                                    <Button maxWidth="Infinity" onAction="#handlePrintFoodReceipt" prefHeight="46" style="-fx-background-color: #374151; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;" text="🖨 Print Receipt" HBox.hgrow="ALWAYS" />
+                                    <Button maxWidth="Infinity" onAction="#handleGenerateFoodInvoice" prefHeight="46" style="-fx-background-color: #374151; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 10; -fx-cursor: hand;" text="🧾 Sales Invoice" HBox.hgrow="ALWAYS" />
+                                </HBox>
                                 <HBox spacing="12">
                                     <Button maxWidth="Infinity" onAction="#handleAddReservation" prefHeight="46" styleClass="nav-button-confirm" text="✔ Confirm Reservation" HBox.hgrow="ALWAYS" />
                                     <Button maxWidth="Infinity" onAction="#handleClear" prefHeight="46" styleClass="nav-button-clear" text="Clear" HBox.hgrow="ALWAYS" />
