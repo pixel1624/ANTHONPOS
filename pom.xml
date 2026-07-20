@@ -117,7 +117,11 @@
                     <execution>
                         <id>default-cli</id>
                         <configuration>
-                            <mainClass>com.example.dashboard/com.example.orderingsystem.HelloApplication</mainClass>
+                            <!-- Fixed: module prefix must match the actual module
+                                 name declared in module-info.java. It previously
+                                 read "com.example.dashboard" which does not exist
+                                 as a module — likely broke `mvn javafx:run`. -->
+                            <mainClass>com.example.orderingsystem/com.example.orderingsystem.HelloApplication</mainClass>
                             <launcher>app</launcher>
                             <jlinkZipName>app</jlinkZipName>
                             <jlinkImageName>app</jlinkImageName>
@@ -127,6 +131,52 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+
+            <!--
+                Packaging for jpackage: several dependencies (HikariCP, OkHttp,
+                Gson, SLF4J, sqlite-jdbc) are plain JARs without real JPMS module
+                descriptors ("automatic modules"). jlink refuses to include
+                automatic modules in a custom runtime image, so a modular
+                jpackage build using the module-path/module flags will fail at
+                the jlink step. Instead we package classpath-style: copy all
+                runtime dependency JARs to target/lib, and have the app jar's
+                manifest declare Main-Class + Class-Path so it runs correctly
+                off the classpath. jpackage then uses the input/main-jar flags
+                (see build notes) instead of module-path/module.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions>
+                    <execution>
+                        <id>copy-dependencies</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/lib</outputDirectory>
+                            <includeScope>runtime</includeScope>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.1</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>com.example.orderingsystem.Launcher</mainClass>
+                            <addClasspath>true</addClasspath>
+                            <classpathPrefix>lib/</classpathPrefix>
+                        </manifest>
+                    </archive>
+                </configuration>
             </plugin>
         </plugins>
     </build>

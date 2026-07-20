@@ -8,6 +8,8 @@ module com.example.orderingsystem {
     requires org.slf4j;
     requires org.xerial.sqlitejdbc;
     requires java.desktop;
+    requires java.net.http;
+    requires jdk.crypto.ec;
 
     opens com.example.orderingsystem to javafx.fxml;
     exports com.example.orderingsystem;

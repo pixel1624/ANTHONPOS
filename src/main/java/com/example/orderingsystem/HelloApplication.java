@@ -20,6 +20,9 @@ import java.net.URL;
 
 public class HelloApplication extends Application {
 
+    // Bump this on every release you tag on GitHub
+    public static final String CURRENT_VERSION = "1.0.3";
+
     @Override
     public void start(Stage stage) throws IOException {
         URL loginUrl = HelloApplication.class
@@ -40,6 +43,12 @@ public class HelloApplication extends Application {
 
 
         stage.show();
+
+        // Check for updates once the login screen is visible, so the
+        // "Proceed / Do it later" dialog appears on top of it.
+        // manualTrigger=false: stay silent if already up to date, only
+        // surface a dialog when there's actually a newer version.
+        UpdateChecker.checkForUpdate(stage, CURRENT_VERSION, false);
 
         // Phase 4: Start sync manager (initializes local SQLite DB on first run)
         SyncManager.getInstance().start();
