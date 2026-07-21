@@ -65,13 +65,11 @@
                             <ColumnConstraints percentWidth="28" />
                         </columnConstraints>
 
-                        <!-- Row 0: Labels -->
                         <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Ingredient Name" GridPane.columnIndex="0" GridPane.rowIndex="0" />
                         <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Quantity" GridPane.columnIndex="1" GridPane.rowIndex="0" />
                         <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Unit" GridPane.columnIndex="2" GridPane.rowIndex="0" />
                         <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Cost (PHP)" GridPane.columnIndex="3" GridPane.rowIndex="0" />
 
-                        <!-- Row 1: Fields -->
                         <TextField fx:id="editNameField" promptText="Name" style="-fx-font-size: 13px; -fx-background-radius: 7;                                           -fx-border-color: #fcd34d; -fx-border-radius: 7; -fx-padding: 6 10;" GridPane.columnIndex="0" GridPane.rowIndex="1" />
 
                         <TextField fx:id="editQtyField" promptText="e.g. 200" style="-fx-font-size: 13px; -fx-background-radius: 7;                                           -fx-border-color: #fcd34d; -fx-border-radius: 7; -fx-padding: 6 10;" GridPane.columnIndex="1" GridPane.rowIndex="1" />
@@ -79,10 +77,10 @@
                         <ComboBox fx:id="editUnitCombo" editable="true" maxWidth="Infinity" promptText="Unit" style="-fx-font-size: 13px; -fx-background-radius: 7;                                          -fx-border-color: #fcd34d; -fx-border-radius: 7;" GridPane.columnIndex="2" GridPane.rowIndex="1" />
 
                         <TextField fx:id="editPriceField" promptText="e.g. 25.00" style="-fx-font-size: 13px; -fx-background-radius: 7;                                           -fx-border-color: #fcd34d; -fx-border-radius: 7; -fx-padding: 6 10;" GridPane.columnIndex="3" GridPane.rowIndex="1" />
-                  <rowConstraints>
-                     <RowConstraints />
-                     <RowConstraints />
-                  </rowConstraints>
+                        <rowConstraints>
+                            <RowConstraints />
+                            <RowConstraints />
+                        </rowConstraints>
                     </GridPane>
 
                     <HBox alignment="CENTER_RIGHT" spacing="10">
@@ -105,13 +103,122 @@
                         <HBox alignment="CENTER_LEFT" spacing="8">
                             <TextField fx:id="sellingPriceField" promptText="0.00" style="-fx-font-size: 16px; -fx-font-weight: bold;                                               -fx-background-radius: 8; -fx-border-color: #e5e7eb;                                               -fx-border-radius: 8; -fx-padding: 6 10;" HBox.hgrow="ALWAYS" />
                             <Button onAction="#handleSaveSellingPrice" style="-fx-background-color: #22c55e; -fx-text-fill: white;                                            -fx-font-size: 13px; -fx-font-weight: bold;                                            -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 16;" text="Save" />
-
-
                         </HBox>
                         <Label style="-fx-font-size: 11px; -fx-text-fill: #9ca3af;" text="Actual price shown to customers" />
                     </VBox>
 
                 </HBox>
+
+                <!-- ══════════════════════════════════════════════════════════════ -->
+                <!-- ── Box Pricing & Final Price Computation ── -->
+                <!-- ══════════════════════════════════════════════════════════════ -->
+                <VBox spacing="12" style="-fx-background-color: #f2f2f2; -fx-border-color: #e5e7eb; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 16 20;">
+
+                    <HBox alignment="CENTER_LEFT" spacing="10">
+                        <Label style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="Box Pricing &amp; Final Price" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button onAction="#handleSaveBoxCosting" style="-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;" text="💾  Save Box Costing" />
+                    </HBox>
+
+                    <Label style="-fx-font-size: 11px; -fx-text-fill: black;" text="Food Price Cost is automatic (from ingredients above). Fill in the rest to get your Total Cost, Retail Price, and Final Price." wrapText="true" />
+
+                    <!-- Cost input grid -->
+                    <GridPane hgap="14" vgap="10">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="34" />
+                            <ColumnConstraints percentWidth="33" />
+                            <ColumnConstraints percentWidth="33" />
+                        </columnConstraints>
+                        <rowConstraints>
+                            <RowConstraints />
+                            <RowConstraints />
+                            <RowConstraints />
+                            <RowConstraints />
+                        </rowConstraints>
+
+                        <!-- Row 0: Food Price Cost (auto) + Cooking Price -->
+                        <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Food Price Cost (auto)" />
+                            <Label fx:id="foodPriceCostLabel" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #111827; -fx-background-color: #e5e7eb; -fx-background-radius: 7; -fx-padding: 8 10;" text="PHP 0.00" maxWidth="Infinity" />
+                        </VBox>
+
+                        <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Cooking Price" />
+                            <TextField fx:id="cookingPriceField" promptText="0.00" style="-fx-font-size: 13px; -fx-background-radius: 7; -fx-border-color: #d1d5db; -fx-border-radius: 7; -fx-padding: 7 10;" />
+                        </VBox>
+
+                        <VBox spacing="4" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Equip. Dep./Box" />
+                            <TextField fx:id="equipDepField" promptText="0.00" style="-fx-font-size: 13px; -fx-background-radius: 7; -fx-border-color: #d1d5db; -fx-border-radius: 7; -fx-padding: 7 10;" />
+                        </VBox>
+
+                        <!-- Row 1: Packaging, MISC, Labor -->
+                        <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Packaging Cost" />
+                            <TextField fx:id="packagingCostField" promptText="0.00" style="-fx-font-size: 13px; -fx-background-radius: 7; -fx-border-color: #d1d5db; -fx-border-radius: 7; -fx-padding: 7 10;" />
+                        </VBox>
+
+                        <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="MISC/Box" />
+                            <TextField fx:id="miscCostField" promptText="0.00" style="-fx-font-size: 13px; -fx-background-radius: 7; -fx-border-color: #d1d5db; -fx-border-radius: 7; -fx-padding: 7 10;" />
+                        </VBox>
+
+                        <VBox spacing="4" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="Labor per Tray" />
+                            <TextField fx:id="laborCostField" promptText="0.00" style="-fx-font-size: 13px; -fx-background-radius: 7; -fx-border-color: #d1d5db; -fx-border-radius: 7; -fx-padding: 7 10;" />
+                        </VBox>
+                    </GridPane>
+
+                    <Separator />
+
+                    <!-- Totals row -->
+                    <HBox spacing="12">
+                        <VBox spacing="4" style="-fx-background-color: #fef9c3; -fx-border-color: #eab308; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10 14;" HBox.hgrow="ALWAYS">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #713f12;" text="TOTAL COST" />
+                            <Label fx:id="totalCostLabel" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="PHP 0.00" />
+                        </VBox>
+
+                        <VBox spacing="4" style="-fx-background-color: #f2f2f2; -fx-border-color: #e5e7eb; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10 14;" HBox.hgrow="ALWAYS">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6b7280;" text="MARKUP (%)" />
+                            <TextField fx:id="markupField" text="30" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: #d1d5db; -fx-border-radius: 7; -fx-padding: 6 10;" />
+                        </VBox>
+                    </HBox>
+
+                    <HBox spacing="12">
+                        <VBox spacing="4" style="-fx-background-color: #fef9c3; -fx-border-color: #eab308; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10 14;" HBox.hgrow="ALWAYS">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #713f12;" text="RETAIL PRICE" />
+                            <Label fx:id="retailPriceLabel" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="PHP 0.00" />
+                        </VBox>
+
+                        <VBox spacing="4" style="-fx-background-color: #fef9c3; -fx-border-color: #eab308; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10 14;" HBox.hgrow="ALWAYS">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #713f12;" text="NET PER BOX (profit)" />
+                            <Label fx:id="netPerBoxLabel" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #16a34a;" text="PHP 0.00" />
+                        </VBox>
+                    </HBox>
+
+                    <Separator />
+
+                    <!-- Tax row (optional) -->
+                    <HBox spacing="12">
+                        <VBox spacing="4" style="-fx-background-color: #fee2e2; -fx-border-color: #ef4444; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10 14;" HBox.hgrow="ALWAYS">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #7f1d1d;" text="TAX % (optional — leave blank for none)" />
+                            <TextField fx:id="taxField" promptText="e.g. 12" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 7; -fx-border-color: #fca5a5; -fx-border-radius: 7; -fx-padding: 6 10;" />
+                        </VBox>
+
+                        <VBox spacing="4" style="-fx-background-color: #fee2e2; -fx-border-color: #ef4444; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10 14;" HBox.hgrow="ALWAYS">
+                            <Label style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #7f1d1d;" text="TAX AMOUNT" />
+                            <Label fx:id="taxAmountLabel" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #111827;" text="No tax applied" />
+                        </VBox>
+                    </HBox>
+
+                    <!-- Final Price -->
+                    <VBox spacing="4" style="-fx-background-color: #dbeafe; -fx-border-color: #3b82f6; -fx-border-width: 1.5; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 14 16;">
+                        <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #1e3a8a;" text="FINAL PRICE  (Retail Price + Tax, if any)" />
+                        <Label fx:id="finalPriceLabel" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #1d4ed8;" text="PHP 0.00" />
+                    </VBox>
+
+                </VBox>
+
             </VBox>
         </ScrollPane>
     </center>

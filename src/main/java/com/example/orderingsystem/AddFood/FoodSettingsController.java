@@ -43,9 +43,25 @@ public class FoodSettingsController {
     @FXML private ComboBox<String> editUnitCombo;
     @FXML private TextField editPriceField;
 
+    // ── Box Costing / Final Pricing ─────────────────────────────────────────
+    @FXML private Label     foodPriceCostLabel;   // = auto ingredient cost (read-only)
+    @FXML private TextField cookingPriceField;
+    @FXML private TextField equipDepField;
+    @FXML private TextField packagingCostField;
+    @FXML private TextField miscCostField;
+    @FXML private TextField laborCostField;
+    @FXML private Label     totalCostLabel;
+    @FXML private TextField markupField;
+    @FXML private Label     retailPriceLabel;
+    @FXML private Label     netPerBoxLabel;
+    @FXML private TextField taxField;              // optional
+    @FXML private Label     taxAmountLabel;
+    @FXML private Label     finalPriceLabel;
+
     private MenuItem currentFood;
     private FoodPageController parentController;
-    private static final DecimalFormat DF = new DecimalFormat("0.00");
+    private static final DecimalFormat DF       = new DecimalFormat("0.00");
+    private static final DecimalFormat DF_MONEY = new DecimalFormat("#,##0.00");
     private final ObservableList<RecipeRow> recipeList = FXCollections.observableArrayList();
     private RecipeRow editingRow = null;
 
@@ -95,6 +111,23 @@ public class FoodSettingsController {
             editUnitCombo.setItems(FXCollections.observableArrayList(UNITS));
             editUnitCombo.setEditable(true);
         }
+
+        // ── Box costing: numeric guards + live recompute ─────────────────────
+        setupNumericField(cookingPriceField);
+        setupNumericField(equipDepField);
+        setupNumericField(packagingCostField);
+        setupNumericField(miscCostField);
+        setupNumericField(laborCostField);
+        setupNumericField(markupField);
+        setupNumericField(taxField);
+
+        addRecomputeListener(cookingPriceField);
+        addRecomputeListener(equipDepField);
+        addRecomputeListener(packagingCostField);
+        addRecomputeListener(miscCostField);
+        addRecomputeListener(laborCostField);
+        addRecomputeListener(markupField);
+        addRecomputeListener(taxField);
     }
 
     public void setFood(MenuItem food, FoodPageController parent) {
@@ -103,6 +136,7 @@ public class FoodSettingsController {
         foodNameLabel.setText(food.getName());
         sellingPriceField.setText(DF.format(food.getSellingPrice()));
         loadRecipe();
+        loadBoxCosting(food.getId());
 
         foodNameLabel.sceneProperty().addListener((obs, oldScene, newScene) -> {
             if (newScene != null) {
@@ -128,8 +162,6 @@ public class FoodSettingsController {
     private void loadRecipe() {
         recipeList.clear();
 
-        // Pull inventory price + price_quantity so we can auto-calculate ingredient cost
-        // Cost = (inv_price / inv_price_qty) * recipe_qty_in_base_unit
         String sql =
                 "SELECT fi.id AS fi_id, " +
                         "       fi.food_id, " +
@@ -166,7 +198,6 @@ public class FoodSettingsController {
                 String qtyNum = rawQty == null ? "" : rawQty;
                 String unit   = inventoryUnit;
 
-                // Parse display quantity and unit from fi_quantity (e.g. "200 g")
                 if (rawQty != null && !rawQty.isBlank() && !rawQty.equals("-")) {
                     String[] parts = rawQty.trim().split("(?<=\\d)(?=\\s*[a-zA-Z])", 2);
                     if (parts.length == 2) {
@@ -177,16 +208,11 @@ public class FoodSettingsController {
                     }
                 }
 
-                // Auto-calculate cost from inventory price ratio:
-                // (invPrice / invPriceQty) * quantity_required_in_base_unit
-                // quantity_required (from menu_ingredients) is already in base unit
                 double computedPrice = 0.0;
                 double quantityRequired = rs.getDouble("quantity_required");
                 if (invPriceQty > 0 && quantityRequired > 0) {
-                    // Use the base unit quantity stored in menu_ingredients for accurate costing
                     computedPrice = (invPrice / invPriceQty) * quantityRequired;
                 } else {
-                    // Fallback: parse display qty if menu_ingredients link not available
                     try {
                         double recipeQty = Double.parseDouble(qtyNum);
                         computedPrice = (invPrice / invPriceQty) * recipeQty;
@@ -243,7 +269,6 @@ public class FoodSettingsController {
         if (unit != null && !unit.isBlank()) editUnitCombo.setValue(unit);
         else editUnitCombo.setValue(null);
 
-        // Price is auto-computed from inventory — show it read-only
         if (editPriceField != null) {
             editPriceField.setText(DF.format(row.getPrice()));
             editPriceField.setEditable(false);
@@ -265,8 +290,6 @@ public class FoodSettingsController {
         recipeTable.getSelectionModel().clearSelection();
     }
 
-    // ── handleSaveEdit — price is auto-computed from inventory ratio ──────────
-
     @FXML
     private void handleSaveEdit() {
         if (editingRow == null) return;
@@ -281,7 +304,6 @@ public class FoodSettingsController {
         try { qty = Double.parseDouble(newQty); }
         catch (NumberFormatException ex) { showError("Quantity must be a valid number."); return; }
 
-        // Convert to inventory base unit before writing to menu_ingredients
         double qtyInBase = qty;
         if (editingRow.getInventoryId() > 0) {
             String inventoryUnit = getInventoryUnit(editingRow.getInventoryId());
@@ -301,12 +323,9 @@ public class FoodSettingsController {
             }
         }
 
-        // food_ingredients stores the display value + chosen unit (human-readable recipe)
-        // Price stored as 0.0 — it is derived live from inventory on load
         String qtyForStorage = qty + (newUnit.isBlank() ? "" : " " + newUnit);
         IngredientDAO.updateIngredient(editingRow.getId(), editingRow.getName(), qtyForStorage, 0.0);
 
-        // menu_ingredients stores BASE unit quantity (used for stock deduction + cost calc)
         if (editingRow.getMiId() > 0) {
             updateMenuIngredientQtyById(editingRow.getMiId(), qtyInBase);
         } else if (editingRow.getInventoryId() > 0) {
@@ -393,8 +412,6 @@ public class FoodSettingsController {
                 new FilteredList<>(masterList, p -> true);
         final String[] selectedCategory = {"All"};
 
-        // ── UI labels/fields ──────────────────────────────────────────────────
-
         Label title = new Label("Select an Ingredient from Inventory");
         title.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #111827;");
 
@@ -480,7 +497,6 @@ public class FoodSettingsController {
                 "-fx-font-size: 13px; -fx-background-radius: 8;" +
                         "-fx-border-color: #e5e7eb; -fx-border-radius: 8; -fx-padding: 6 12;");
 
-        // Unit: free ComboBox — user may choose any unit compatible with inventory
         Label unitLbl = new Label("Unit:");
         unitLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
         ComboBox<String> unitCombo = new ComboBox<>(FXCollections.observableArrayList(UNITS));
@@ -489,12 +505,10 @@ public class FoodSettingsController {
         unitCombo.setPrefWidth(Double.MAX_VALUE);
         unitCombo.setStyle("-fx-font-size: 13px; -fx-background-radius: 8;");
 
-        // Conversion hint shown live below the unit picker
         Label unitHintLbl = new Label();
         unitHintLbl.setStyle(
                 "-fx-font-size: 10px; -fx-text-fill: #6b7280; -fx-font-style: italic;");
 
-        // Tracks the inventory base unit for the selected ingredient
         final String[] inventoryBaseUnit = {""};
 
         Runnable updateHint = () -> {
@@ -537,10 +551,8 @@ public class FoodSettingsController {
         qtyField.textProperty().addListener((obs, o, n)   -> updateHint.run());
 
         final int[] selectedInvId = {-1};
-        // Holds price/priceQty of the selected inventory ingredient for live cost preview
         final double[] selectedPriceRatio = {0.0, 1.0};
 
-        // Auto-computed cost preview (read-only) — updates as user types qty
         Label costPreviewLbl = new Label("Estimated cost per serving:");
         costPreviewLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #374151;");
         Label costPreviewValue = new Label("Select an ingredient first");
@@ -551,12 +563,10 @@ public class FoodSettingsController {
                 double qty         = Double.parseDouble(qtyField.getText().trim());
                 String unitText    = unitCombo.getValue() != null ? unitCombo.getValue() : "";
                 String ibu         = inventoryBaseUnit[0];
-                // Convert display qty to base unit for cost calc
                 double qtyInBase   = (ibu.isBlank() || unitText.isBlank())
                         ? qty : UnitConverter.toInventoryBase(qty, unitText, ibu);
                 double invPrice    = selectedPriceRatio[0];
                 double invPriceQty = selectedPriceRatio[1] <= 0 ? 1.0 : selectedPriceRatio[1];
-                // Cost = (price / price_quantity) * qty_in_base
                 double cost        = (invPrice / invPriceQty) * qtyInBase;
                 costPreviewValue.setText(String.format("₱%.2f  (₱%.4f per %s × %.4g %s)",
                         cost, invPrice / invPriceQty,
@@ -568,7 +578,6 @@ public class FoodSettingsController {
             }
         };
 
-        // When an ingredient is selected, pre-fill unit and load its price ratio
         listView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
                 selectedInvId[0] = newVal.getId();
@@ -579,7 +588,6 @@ public class FoodSettingsController {
                 String invUnit = newVal.getUnit() != null ? newVal.getUnit() : "";
                 inventoryBaseUnit[0] = invUnit;
                 unitCombo.setValue(invUnit);
-                // Load price ratio from inventory
                 selectedPriceRatio[0] = newVal.getPrice();
                 selectedPriceRatio[1] = newVal.getPriceQuantity();
                 double pq = selectedPriceRatio[1] <= 0 ? 1.0 : selectedPriceRatio[1];
@@ -615,7 +623,6 @@ public class FoodSettingsController {
                         "-fx-border-radius: 8; -fx-cursor: hand; -fx-padding: 8 20;");
         cancelBtn.setOnAction(e -> dialog.close());
 
-        // ── Add logic: validate, convert, save ───────────────────────────────
         Runnable doAdd = () -> {
             Ingredient selected = listView.getSelectionModel().getSelectedItem();
             if (selected == null) {
@@ -634,7 +641,6 @@ public class FoodSettingsController {
                 errorLabel.setText("Quantity must be a valid number."); return;
             }
 
-            // Validate unit is compatible with inventory base unit
             String ibu = inventoryBaseUnit[0];
             if (!ibu.isBlank() && !UnitConverter.isCompatible(unitText, ibu)) {
                 errorLabel.setText(
@@ -648,13 +654,10 @@ public class FoodSettingsController {
                 return;
             }
 
-            // food_ingredients: display value + chosen unit (human-readable in recipe table)
-            // Price is stored as 0.0 — derived live from inventory on load
             String qtyForStorage = qty + (unitText.isBlank() ? "" : " " + unitText);
             IngredientDAO.addIngredient(
                     currentFood.getId(), selected.getName(), qtyForStorage, 0.0);
 
-            // menu_ingredients: BASE unit quantity for accurate stock deduction + cost calculation
             double qtyInBase = ibu.isBlank()
                     ? qty
                     : UnitConverter.toInventoryBase(qty, unitText, ibu);
@@ -781,6 +784,9 @@ public class FoodSettingsController {
         } catch (NumberFormatException ex) {
             foodCostPctLabel.setText("--");
         }
+
+        // Ingredient cost changed → refresh box-costing math too
+        computeBoxCosting();
     }
 
     @FXML
@@ -841,6 +847,109 @@ public class FoodSettingsController {
                         "-fx-font-size: 11px; -fx-cursor: hand;" +
                         "-fx-background-radius: 5; -fx-padding: 4 10;");
         return btn;
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // BOX COSTING / FINAL PRICING
+    // ══════════════════════════════════════════════════════════════════════
+
+    private void loadBoxCosting(int foodId) {
+        FoodCostingDAO.Costing c = FoodCostingDAO.getCosting(foodId);
+        if (cookingPriceField  != null) cookingPriceField.setText(DF.format(c.cookingPrice));
+        if (equipDepField      != null) equipDepField.setText(DF.format(c.equipmentDep));
+        if (packagingCostField != null) packagingCostField.setText(DF.format(c.packagingCost));
+        if (miscCostField      != null) miscCostField.setText(DF.format(c.miscCost));
+        if (laborCostField     != null) laborCostField.setText(DF.format(c.laborCost));
+        if (markupField        != null) markupField.setText(DF.format(c.markupPercent));
+        // Tax is optional — leave blank if it was never set, instead of showing "0.00"
+        if (taxField != null) taxField.setText(c.taxPercent > 0 ? DF.format(c.taxPercent) : "");
+        computeBoxCosting();
+    }
+
+    /** Recalculates Total Cost, Retail Price, Net per Box, Tax, and Final Price live. */
+    private void computeBoxCosting() {
+        if (currentFood == null) return;
+
+        double foodPriceCost = currentFood.getIngredientCost(); // auto — total ingredient cost
+        double cooking   = parseOrZero(cookingPriceField);
+        double equipDep  = parseOrZero(equipDepField);
+        double packaging = parseOrZero(packagingCostField);
+        double misc      = parseOrZero(miscCostField);
+        double labor     = parseOrZero(laborCostField);
+
+        double totalCost = foodPriceCost + cooking + equipDep + packaging + misc + labor;
+
+        double markupPct   = parseOrDefault(markupField, 30.0);
+        double retailPrice = totalCost * (1 + markupPct / 100.0);
+        double netPerBox   = retailPrice - totalCost;
+
+        String taxText = taxField != null ? taxField.getText().trim() : "";
+        boolean hasTax   = !taxText.isEmpty();
+        double taxPct    = hasTax ? parseOrZero(taxField) : 0.0;
+        double taxAmount = hasTax ? retailPrice * (taxPct / 100.0) : 0.0;
+        double finalPrice = retailPrice + taxAmount;
+
+        if (foodPriceCostLabel != null) foodPriceCostLabel.setText("PHP " + DF_MONEY.format(foodPriceCost));
+        if (totalCostLabel     != null) totalCostLabel.setText("PHP " + DF_MONEY.format(totalCost));
+        if (retailPriceLabel   != null) retailPriceLabel.setText("PHP " + DF_MONEY.format(retailPrice));
+        if (netPerBoxLabel     != null) netPerBoxLabel.setText("PHP " + DF_MONEY.format(netPerBox));
+
+        if (taxAmountLabel != null) {
+            taxAmountLabel.setText(hasTax
+                    ? "PHP " + DF_MONEY.format(taxAmount) + "  (" + DF.format(taxPct) + "%)"
+                    : "No tax applied");
+        }
+        if (finalPriceLabel != null) {
+            finalPriceLabel.setText("PHP " + DF_MONEY.format(finalPrice));
+        }
+    }
+
+    @FXML
+    private void handleSaveBoxCosting() {
+        if (currentFood == null) return;
+
+        double cooking   = parseOrZero(cookingPriceField);
+        double equipDep  = parseOrZero(equipDepField);
+        double packaging = parseOrZero(packagingCostField);
+        double misc      = parseOrZero(miscCostField);
+        double labor     = parseOrZero(laborCostField);
+        double markupPct = parseOrDefault(markupField, 30.0);
+
+        String taxText = taxField != null ? taxField.getText().trim() : "";
+        double taxPct  = taxText.isEmpty() ? 0.0 : parseOrZero(taxField);
+
+        boolean success = FoodCostingDAO.saveCosting(
+                currentFood.getId(), cooking, equipDep, packaging, misc, labor, markupPct, taxPct);
+
+        if (success) {
+            new Alert(Alert.AlertType.INFORMATION, "Box costing saved successfully!").show();
+        } else {
+            new Alert(Alert.AlertType.ERROR, "Failed to save box costing.").show();
+        }
+    }
+
+    private void setupNumericField(TextField field) {
+        if (field == null) return;
+        field.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (!newVal.matches("\\d*\\.?\\d*")) field.setText(oldVal);
+        });
+    }
+
+    private void addRecomputeListener(TextField field) {
+        if (field == null) return;
+        field.textProperty().addListener((obs, oldVal, newVal) -> computeBoxCosting());
+    }
+
+    private double parseOrZero(TextField f) {
+        if (f == null || f.getText() == null) return 0.0;
+        try { return Double.parseDouble(f.getText().trim()); }
+        catch (Exception e) { return 0.0; }
+    }
+
+    private double parseOrDefault(TextField f, double def) {
+        if (f == null || f.getText() == null || f.getText().trim().isEmpty()) return def;
+        try { return Double.parseDouble(f.getText().trim()); }
+        catch (Exception e) { return def; }
     }
 
     // ── RecipeRow ─────────────────────────────────────────────────────────────
