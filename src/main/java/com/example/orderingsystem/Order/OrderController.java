@@ -21,6 +21,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
@@ -136,6 +137,7 @@ public class OrderController {
         Stage dialog = new Stage();
         dialog.initModality(Modality.APPLICATION_MODAL);
         dialog.setTitle("Select Time");
+        setWindowIcon(dialog, "/com/example/orderingsystem/Zeny's & Kids Cuisine Image/Time.png");
         dialog.setResizable(false);
 
         Spinner<Integer> hourSpinner = new Spinner<>(1, 12, 7);
@@ -848,7 +850,9 @@ public class OrderController {
             // Cart was cleared after placing an order — reprint the real saved order instead.
             printLastOrderReceipt();
         } else {
-            new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to print.").show();
+            Alert warning = new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to print.");
+            setDialogIcon(warning, "/com/example/orderingsystem/Zeny's & Kids Cuisine Image/Warning.png");
+            warning.show();
         }
     }
 
@@ -915,7 +919,9 @@ public class OrderController {
         } else if (lastOrderId > 0 && !lastOrderItems.isEmpty()) {
             printLastOrderInvoice();
         } else {
-            new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to invoice.").show();
+            Alert warning = new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to invoice.");
+            setDialogIcon(warning, "/com/example/orderingsystem/Zeny's & Kids Cuisine Image/Warning.png");
+            warning.show();
         }
     }
 
@@ -1011,4 +1017,18 @@ public class OrderController {
         }
         return result;
     }
+    // ── Window icons ─────────────────────────────────────────
+
+    private void setDialogIcon(Dialog<?> dialog, String resourcePath) {
+        Stage stage = (Stage) dialog.getDialogPane().getScene().getWindow();
+        setWindowIcon(stage, resourcePath);
+    }
+
+    private void setWindowIcon(Stage stage, String resourcePath) {
+        java.net.URL iconUrl = getClass().getResource(resourcePath);
+        if (iconUrl != null) {
+            stage.getIcons().setAll(new Image(iconUrl.toExternalForm()));
+        }
+    }
+
 }

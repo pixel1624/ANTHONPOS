@@ -11,6 +11,7 @@ import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
 import javafx.scene.layout.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -1274,6 +1275,7 @@ public class ReservationController {
         Stage pkgStage = new Stage();
         pkgStage.initModality(Modality.APPLICATION_MODAL);
         pkgStage.setTitle("Choose a Package");
+        setStageIcon(pkgStage, "Packaging.png");
 
         VBox mainLayout = new VBox(16);
         mainLayout.setStyle("-fx-padding: 24; -fx-background-color: #616161;");
@@ -1383,6 +1385,7 @@ public class ReservationController {
         customStage.initModality(Modality.APPLICATION_MODAL);
         customStage.setTitle("Create Custom Package");
         customStage.setResizable(false);
+        setStageIcon(customStage, "Packaging.png");
 
         Label title    = new Label("✨ Custom Package");
         title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #ffffff;");
@@ -1794,8 +1797,7 @@ public class ReservationController {
         if (lastEventReservationId > 0) {
             printLastEventReceipt();
         } else {
-            new Alert(Alert.AlertType.WARNING,
-                    "No confirmed event reservation yet. Confirm a reservation first.").show();
+            showWarningAlert("No confirmed event reservation yet. Confirm a reservation first.");
         }
     }
 
@@ -1804,14 +1806,13 @@ public class ReservationController {
         if (lastEventReservationId > 0) {
             printLastEventInvoice();
         } else {
-            new Alert(Alert.AlertType.WARNING,
-                    "No confirmed event reservation yet. Confirm a reservation first.").show();
+            showWarningAlert("No confirmed event reservation yet. Confirm a reservation first.");
         }
     }
 
     private void printLastEventReceipt() {
         if (lastEventReservationId <= 0) {
-            new Alert(Alert.AlertType.WARNING, "No completed event reservation available to print yet.").show();
+            showWarningAlert("No completed event reservation available to print yet.");
             return;
         }
         DocumentContext ctx = buildEventContext(
@@ -1823,7 +1824,7 @@ public class ReservationController {
 
     private void printLastEventInvoice() {
         if (lastEventReservationId <= 0) {
-            new Alert(Alert.AlertType.WARNING, "No completed event reservation available to invoice yet.").show();
+            showWarningAlert("No completed event reservation available to invoice yet.");
             return;
         }
         DocumentContext ctx = buildEventContext(
@@ -1882,7 +1883,7 @@ public class ReservationController {
         } else if (lastFoodReservationId > 0 && !lastFoodItems.isEmpty()) {
             printLastFoodReceipt();
         } else {
-            new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to print.").show();
+            showWarningAlert("Cart is empty! Nothing to print.");
         }
     }
 
@@ -1893,7 +1894,7 @@ public class ReservationController {
         } else if (lastFoodReservationId > 0 && !lastFoodItems.isEmpty()) {
             printLastFoodInvoice();
         } else {
-            new Alert(Alert.AlertType.WARNING, "Cart is empty! Nothing to invoice.").show();
+            showWarningAlert("Cart is empty! Nothing to invoice.");
         }
     }
 
@@ -1901,7 +1902,7 @@ public class ReservationController {
     private void printFoodReceiptFromCurrentCart() {
         String name = foodNameField.getText().trim();
         if (name.isEmpty()) {
-            new Alert(Alert.AlertType.WARNING, "Please enter the customer name before printing.").show();
+            showWarningAlert("Please enter the customer name before printing.");
             return;
         }
         DocumentContext ctx = buildFoodContext("PREVIEW", "PREVIEW",
@@ -1919,7 +1920,7 @@ public class ReservationController {
     private void printFoodInvoiceFromCurrentCart() {
         String name = foodNameField.getText().trim();
         if (name.isEmpty()) {
-            new Alert(Alert.AlertType.WARNING, "Please enter the customer name before generating the invoice.").show();
+            showWarningAlert("Please enter the customer name before generating the invoice.");
             return;
         }
         DocumentContext ctx = buildFoodContext("PREVIEW", "PREVIEW",
@@ -1936,7 +1937,7 @@ public class ReservationController {
 
     private void printLastFoodReceipt() {
         if (lastFoodReservationId <= 0 || lastFoodItems.isEmpty()) {
-            new Alert(Alert.AlertType.WARNING, "No completed food reservation available to print yet.").show();
+            showWarningAlert("No completed food reservation available to print yet.");
             return;
         }
         DocumentContext ctx = buildFoodContext(
@@ -1951,7 +1952,7 @@ public class ReservationController {
 
     private void printLastFoodInvoice() {
         if (lastFoodReservationId <= 0 || lastFoodItems.isEmpty()) {
-            new Alert(Alert.AlertType.WARNING, "No completed food reservation available to invoice yet.").show();
+            showWarningAlert("No completed food reservation available to invoice yet.");
             return;
         }
         DocumentContext ctx = buildFoodContext(
@@ -2279,6 +2280,28 @@ public class ReservationController {
     }
 
     // ── Utility ────────────────────────────────────────────────────────────
+    private void setStageIcon(Stage stage, String imageFileName) {
+        java.net.URL iconUrl = getClass().getResource(
+                "/com/example/orderingsystem/Zeny's & Kids Cuisine Image/" + imageFileName);
+        if (iconUrl != null) {
+            stage.getIcons().setAll(new Image(iconUrl.toExternalForm()));
+        }
+    }
+
+    private void setAlertIcon(Alert alert, String imageFileName) {
+        alert.setOnShown(event -> {
+            if (alert.getDialogPane().getScene().getWindow() instanceof Stage stage) {
+                setStageIcon(stage, imageFileName);
+            }
+        });
+    }
+
+    private void showWarningAlert(String message) {
+        Alert alert = new Alert(Alert.AlertType.WARNING, message);
+        setAlertIcon(alert, "Warning.png");
+        alert.show();
+    }
+
     private void showAlert(Alert.AlertType type, String title, String message) {
         Alert alert = new Alert(type);
         alert.setTitle(title);

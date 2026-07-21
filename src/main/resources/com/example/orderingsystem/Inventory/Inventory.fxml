@@ -136,11 +136,4 @@
         </VBox>
     </center>
 
-    <!-- ═══ FOOTER ════════════════════════════════════════════════════════════ -->
-    <bottom>
-        <HBox style="-fx-background-color: #3B3B3B; -fx-padding: 10 20; -fx-border-color: #3B3B3B; -fx-border-width: 1 0 0 0;">
-            <Label style="-fx-font-size: 11px; -fx-text-fill: white; -fx-background-color: #3B3B3B;" text="✓ OK = sufficient stock / on track   |   ⚠ LOW / DUE SOON = attention needed   |   🔴 OVERDUE = past replacement date   |   🏷 Use 'Manage Categories' to add, rename, or delete categories" />
-        </HBox>
-    </bottom>
-
 </BorderPane>

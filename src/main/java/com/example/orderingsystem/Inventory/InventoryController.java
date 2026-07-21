@@ -16,8 +16,11 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.control.ButtonBar;
+import javafx.scene.image.Image;
 import javafx.scene.layout.*;
+import javafx.stage.Stage;
 
+import java.net.URL;
 import java.sql.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -50,6 +53,8 @@ import java.util.Optional;
 public class InventoryController implements MainController.Refreshable {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("MMM dd, yyyy");
+    private static final String DIALOG_ICON_PATH =
+            "/com/example/orderingsystem/Zeny's & Kids Cuisine Image/";
 
     // ── FXML — shared ─────────────────────────────────────────────────────────
     @FXML private TabPane   tabPane;
@@ -316,7 +321,7 @@ public class InventoryController implements MainController.Refreshable {
 
     private void updateAlertButtons() {
         long totalLow = ingredientMaster.stream().filter(Ingredient::isLowStock).count()
-                      + packagingMaster.stream().filter(Packaging::isLowStock).count();
+                + packagingMaster.stream().filter(Packaging::isLowStock).count();
         btnLowStock.setStyle(totalLow > 0
                 ? "-fx-background-color: #FFD900; -fx-border-radius: 8; -fx-border-color: #D1B200; -fx-text-fill: black; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand; -fx-effect: dropshadow(gaussian, #FFEE00, 12, 0.5, 0, 0);"
                 : "-fx-background-color: #FFFF5C; -fx-text-fill: #374151; -fx-background-radius: 8; -fx-cursor: hand;");
@@ -370,6 +375,7 @@ public class InventoryController implements MainController.Refreshable {
     private void openAddIngredientDialog() {
         Dialog<IngredientResult> dialog = buildIngredientDialog(null);
         dialog.setTitle("Add New Ingredient");
+        setDialogIcon(dialog, "Add.png");
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { ingredientDao.addIngredient(result.ingredient, result.categoryId); }
@@ -389,6 +395,7 @@ public class InventoryController implements MainController.Refreshable {
     private void openEditIngredientDialog(Ingredient existing) {
         Dialog<IngredientResult> dialog = buildIngredientDialog(existing);
         dialog.setTitle("Edit Ingredient");
+        setDialogIcon(dialog, "Edit.png");
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { ingredientDao.updateIngredient(result.ingredient, result.categoryId); }
@@ -437,6 +444,7 @@ public class InventoryController implements MainController.Refreshable {
     private void openAddPackagingDialog() {
         Dialog<PackagingResult> dialog = buildPackagingDialog(null);
         dialog.setTitle("Add Packaging / Utensil");
+        setDialogIcon(dialog, "Add.png");
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { packagingDao.addPackaging(result.packaging, result.categoryId); }
@@ -456,6 +464,7 @@ public class InventoryController implements MainController.Refreshable {
     private void openEditPackagingDialog(Packaging existing) {
         Dialog<PackagingResult> dialog = buildPackagingDialog(existing);
         dialog.setTitle("Edit Packaging / Utensil");
+        setDialogIcon(dialog, "Edit.png");
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { packagingDao.updatePackaging(result.packaging, result.categoryId); }
@@ -504,6 +513,7 @@ public class InventoryController implements MainController.Refreshable {
     private void openAddCookwareDialog() {
         Dialog<CookwareResult> dialog = buildCookwareDialog(null);
         dialog.setTitle("Add Cookware");
+        setDialogIcon(dialog, "Add.png");
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { cookwareDao.addCookware(result.cookware, result.categoryId); }
@@ -523,6 +533,7 @@ public class InventoryController implements MainController.Refreshable {
     private void openEditCookwareDialog(Cookware existing) {
         Dialog<CookwareResult> dialog = buildCookwareDialog(existing);
         dialog.setTitle("Edit Cookware");
+        setDialogIcon(dialog, "Edit.png");
         dialog.showAndWait().ifPresent(result -> AsyncDataLoader.runVoid(
                 () -> {
                     try { cookwareDao.updateCookware(result.cookware, result.categoryId); }
@@ -596,7 +607,9 @@ public class InventoryController implements MainController.Refreshable {
                     @SuppressWarnings("unchecked") List<Packaging>  lowPkg = (List<Packaging>)  result[1];
 
                     if (lowIng.isEmpty() && lowPkg.isEmpty()) {
-                        new Alert(Alert.AlertType.INFORMATION, "All items are sufficiently stocked.").show();
+                        Alert alert = new Alert(Alert.AlertType.INFORMATION, "All items are sufficiently stocked.");
+                        setDialogIcon(alert, "Warning.png");
+                        alert.show();
                         return;
                     }
                     StringBuilder sb = new StringBuilder();
@@ -621,6 +634,7 @@ public class InventoryController implements MainController.Refreshable {
                     alert.setHeaderText((lowIng.size() + lowPkg.size()) + " item(s) are running low:");
                     alert.setContentText(sb.toString());
                     alert.getDialogPane().setMinWidth(480);
+                    setDialogIcon(alert, "Warning.png");
                     alert.show();
                 },
                 ex -> showError("Failed to fetch low stock items", ex.getMessage())
@@ -636,7 +650,9 @@ public class InventoryController implements MainController.Refreshable {
                 },
                 alerts -> {
                     if (alerts.isEmpty()) {
-                        new Alert(Alert.AlertType.INFORMATION, "All cookware is within its depreciation period.").show();
+                        Alert alert = new Alert(Alert.AlertType.INFORMATION, "All cookware is within its depreciation period.");
+                        setDialogIcon(alert, "Message.png");
+                        alert.show();
                         return;
                     }
                     StringBuilder sb = new StringBuilder();
@@ -670,6 +686,7 @@ public class InventoryController implements MainController.Refreshable {
                     alert.setHeaderText(overdue + " overdue, " + soon + " due soon:");
                     alert.setContentText(sb.toString());
                     alert.getDialogPane().setMinWidth(520);
+                    setDialogIcon(alert, "Message.png");
                     alert.show();
                 },
                 ex -> showError("Failed to fetch depreciation alerts", ex.getMessage())
@@ -1035,8 +1052,8 @@ public class InventoryController implements MainController.Refreshable {
         okButton.setDisable(true);
         Runnable validate = () -> okButton.setDisable(
                 tfName.getText().isBlank()     || tfQuantity.getText().isBlank() ||
-                cbUnit.getValue() == null      || tfPrice.getText().isBlank()    ||
-                tfPriceQty.getText().isBlank() || tfThreshold.getText().isBlank());
+                        cbUnit.getValue() == null      || tfPrice.getText().isBlank()    ||
+                        tfPriceQty.getText().isBlank() || tfThreshold.getText().isBlank());
         tfName.textProperty().addListener((o, a, b)      -> validate.run());
         tfQuantity.textProperty().addListener((o, a, b)  -> { validate.run(); updatePreview.run(); });
         cbUnit.valueProperty().addListener((o, a, b)     -> { validate.run(); updatePreview.run(); });
@@ -1151,8 +1168,8 @@ public class InventoryController implements MainController.Refreshable {
         okButton.setDisable(true);
         Runnable validate = () -> okButton.setDisable(
                 tfName.getText().isBlank()     || tfQuantity.getText().isBlank() ||
-                cbUnit.getValue() == null      || tfPrice.getText().isBlank()    ||
-                tfPriceQty.getText().isBlank() || tfThreshold.getText().isBlank());
+                        cbUnit.getValue() == null      || tfPrice.getText().isBlank()    ||
+                        tfPriceQty.getText().isBlank() || tfThreshold.getText().isBlank());
         tfName.textProperty().addListener((o, a, b)      -> validate.run());
         tfQuantity.textProperty().addListener((o, a, b)  -> validate.run());
         cbUnit.valueProperty().addListener((o, a, b)     -> validate.run());
@@ -1253,8 +1270,8 @@ public class InventoryController implements MainController.Refreshable {
         okButton.setDisable(true);
         Runnable validate = () -> okButton.setDisable(
                 tfName.getText().isBlank()    || tfQty.getText().isBlank() ||
-                dpDateBought.getValue() == null || tfDeprMonths.getText().isBlank() ||
-                tfCost.getText().isBlank()    || cbCondition.getValue() == null);
+                        dpDateBought.getValue() == null || tfDeprMonths.getText().isBlank() ||
+                        tfCost.getText().isBlank()    || cbCondition.getValue() == null);
         tfName.textProperty().addListener((o, a, b)       -> validate.run());
         tfQty.textProperty().addListener((o, a, b)        -> validate.run());
         dpDateBought.valueProperty().addListener((o, a, b)-> validate.run());
@@ -1293,6 +1310,7 @@ public class InventoryController implements MainController.Refreshable {
     private void openCategoryManager(String title, CategoryDAO.Type type, ComboBox<String> filterCombo) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.setTitle(title);
+        setDialogIcon(dialog, "Ingredient.png");
         dialog.setHeaderText("Add, rename, or remove categories.");
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         dialog.getDialogPane().setMinWidth(400);
@@ -1433,6 +1451,18 @@ public class InventoryController implements MainController.Refreshable {
         return btn;
     }
 
+    private void setDialogIcon(Dialog<?> dialog, String imageName) {
+        URL imageUrl = getClass().getResource(DIALOG_ICON_PATH + imageName);
+        if (imageUrl == null) {
+            System.err.println("Dialog icon not found: " + DIALOG_ICON_PATH + imageName);
+            return;
+        }
+
+        Image icon = new Image(imageUrl.toExternalForm());
+        Stage stage = (Stage) dialog.getDialogPane().getScene().getWindow();
+        stage.getIcons().setAll(icon);
+    }
+
     // ── Admin auth guard ──────────────────────────────────────────────────────
 
     private boolean requireAdminAuth() {
@@ -1441,6 +1471,7 @@ public class InventoryController implements MainController.Refreshable {
         Dialog<String> dialog = new Dialog<>();
         dialog.setTitle("Admin Required");
         dialog.setHeaderText("🔒 Admin Access Required");
+        setDialogIcon(dialog, "Role.png");
 
         Label msg = new Label("You need an Admin to use this function.\nPlease enter the Admin password to continue.");
         msg.setStyle("-fx-text-fill: #374151; -fx-font-size: 12px;");

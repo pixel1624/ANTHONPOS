@@ -1,12 +1,16 @@
 package com.example.orderingsystem.Auth;
 
 import com.example.orderingsystem.Auth.UserManagementService.ApprovedUser;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
 import javafx.scene.layout.*;
+import javafx.stage.Stage;
 
+import java.net.URL;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,6 +40,8 @@ public class UserManagementController {
         emailDialog.setTitle("Add User");
         emailDialog.setHeaderText("Create a new user account");
         emailDialog.setContentText("Email address:");
+        applyDialogIcon(emailDialog, "Add.png");
+
         Optional<String> emailOpt = emailDialog.showAndWait();
         if (emailOpt.isEmpty() || emailOpt.get().trim().isEmpty()) return;
         String email = emailOpt.get().trim();
@@ -45,6 +51,8 @@ public class UserManagementController {
         passDialog.setTitle("Set Password");
         passDialog.setHeaderText("Set password for " + email);
         passDialog.setContentText("Password:");
+        applyDialogIcon(passDialog, "Add.png");
+
         Optional<String> passOpt = passDialog.showAndWait();
         if (passOpt.isEmpty() || passOpt.get().trim().isEmpty()) {
             showAlert(Alert.AlertType.WARNING, "Password cannot be empty.");
@@ -57,6 +65,8 @@ public class UserManagementController {
         roleDialog.setTitle("Assign Role");
         roleDialog.setHeaderText("Select role for " + email);
         roleDialog.setContentText("Role:");
+        applyDialogIcon(roleDialog, "Add.png");
+
         Optional<String> roleOpt = roleDialog.showAndWait();
         if (roleOpt.isEmpty()) return;
         String role = roleOpt.get();
@@ -149,6 +159,8 @@ public class UserManagementController {
         confirm.setTitle("Change Role");
         confirm.setHeaderText("Change role of " + user.email);
         confirm.setContentText("Change from " + current + " → " + newRole + "?");
+        applyDialogIcon(confirm, "Role.png");
+
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             boolean ok = service.changeRole(user.id, newRole);
@@ -162,6 +174,8 @@ public class UserManagementController {
         confirm.setTitle("Remove User");
         confirm.setHeaderText("Remove " + user.email + "?");
         confirm.setContentText("This will delete their account permanently.");
+        applyDialogIcon(confirm, "Remove.png");
+
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             boolean ok = service.deleteUser(user.id);
@@ -175,5 +189,25 @@ public class UserManagementController {
         alert.setHeaderText(null);
         alert.setContentText(msg);
         alert.showAndWait();
+    }
+
+    // ── DIALOG WINDOW ICON ────────────────────────────────────────
+
+    private void applyDialogIcon(Dialog<?> dialog, String iconFileName) {
+        URL iconUrl = getClass().getResource(
+                "/com/example/orderingsystem/Zeny's & Kids Cuisine Image/" + iconFileName
+        );
+
+        if (iconUrl == null) {
+            System.err.println("Dialog icon not found: " + iconFileName);
+            return;
+        }
+
+        dialog.setOnShown(event -> Platform.runLater(() -> {
+            if (dialog.getDialogPane().getScene() != null
+                    && dialog.getDialogPane().getScene().getWindow() instanceof Stage stage) {
+                stage.getIcons().setAll(new Image(iconUrl.toExternalForm()));
+            }
+        }));
     }
 }

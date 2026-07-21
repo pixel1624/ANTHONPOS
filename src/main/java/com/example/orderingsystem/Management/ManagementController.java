@@ -38,6 +38,7 @@ import javafx.scene.chart.LineChart;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
+import javafx.scene.image.Image;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
@@ -445,6 +446,7 @@ public class ManagementController {
         dialog.setTitle("Add Category");
         dialog.setHeaderText("Create a new menu category");
         dialog.setContentText("Category name:");
+        applyDialogIcon(dialog, "Add.png");
 
         TextField input = dialog.getEditor();
         input.textProperty().addListener((obs, oldVal, newVal) -> {
@@ -467,11 +469,12 @@ public class ManagementController {
 
     @FXML private void handleRenameCategory() {
         Category selected = categoryList.getSelectionModel().getSelectedItem();
-        if (selected == null) { showWarning("No Selection", "Please select a category to rename."); return; }
+        if (selected == null) { showWarning("No Selection", "Please select a category to rename.", "Rename.png"); return; }
         TextInputDialog dialog = new TextInputDialog(selected.getName());
         dialog.setTitle("Rename Category");
         dialog.setHeaderText("Rename \"" + selected.getName() + "\"");
         dialog.setContentText("New name:");
+        applyDialogIcon(dialog, "Rename.png");
 
         TextField input = dialog.getEditor();
         input.textProperty().addListener((obs, oldVal, newVal) -> {
@@ -494,11 +497,12 @@ public class ManagementController {
 
     @FXML private void handleDeleteCategory() {
         Category selected = categoryList.getSelectionModel().getSelectedItem();
-        if (selected == null) { showWarning("No Selection", "Please select a category to delete."); return; }
+        if (selected == null) { showWarning("No Selection", "Please select a category to delete.", "Delete.png"); return; }
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
         confirm.setTitle("Delete Category");
         confirm.setHeaderText("Delete \"" + selected.getName() + "\"?");
         confirm.setContentText("This will permanently delete the category AND all food items inside it.\nThis action cannot be undone.");
+        applyDialogIcon(confirm, "Delete.png");
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isPresent() && result.get() == ButtonType.OK) {
             CategoryDAO.deleteCategory(selected.getId());
@@ -1435,6 +1439,17 @@ public class ManagementController {
         dialogStage.initModality(Modality.APPLICATION_MODAL);
         dialogStage.setTitle(isEdit ? "Edit Package" : "Add Package");
         dialogStage.setResizable(false);
+
+        java.net.URL packagingIconUrl = getClass().getResource(
+                "/com/example/orderingsystem/Zeny's & Kids Cuisine Image/Packaging.png");
+        if (packagingIconUrl != null) {
+            Image packagingIcon = new Image(packagingIconUrl.toExternalForm());
+            dialogStage.getIcons().setAll(packagingIcon);
+            dialogStage.setOnShown(event ->
+                    Platform.runLater(() -> dialogStage.getIcons().setAll(packagingIcon)));
+        } else {
+            System.err.println("Window icon not found: Packaging.png");
+        }
 
         // ── Shared style constants ──────────────────────────────────────────
         String fieldStyle =
@@ -2506,8 +2521,32 @@ public class ManagementController {
     private void setStatus(String message) { if (statusLabel != null) statusLabel.setText(message); }
 
     private void showWarning(String title, String message) {
+        showWarning(title, message, null);
+    }
+
+    private void showWarning(String title, String message, String iconFileName) {
         Alert a = new Alert(Alert.AlertType.WARNING);
-        a.setTitle(title); a.setHeaderText(null); a.setContentText(message); a.showAndWait();
+        a.setTitle(title);
+        a.setHeaderText(null);
+        a.setContentText(message);
+        if (iconFileName != null) applyDialogIcon(a, iconFileName);
+        a.showAndWait();
+    }
+
+    private void applyDialogIcon(Dialog<?> dialog, String iconFileName) {
+        dialog.setOnShown(event -> {
+            if (dialog.getDialogPane().getScene() == null) return;
+            if (!(dialog.getDialogPane().getScene().getWindow() instanceof Stage stage)) return;
+
+            java.net.URL iconUrl = getClass().getResource(
+                    "/com/example/orderingsystem/Zeny's & Kids Cuisine Image/" + iconFileName);
+
+            if (iconUrl != null) {
+                stage.getIcons().setAll(new Image(iconUrl.toExternalForm()));
+            } else {
+                System.err.println("Dialog icon not found: " + iconFileName);
+            }
+        });
     }
 
     // ══════════════════════════════════════════════════════════════════════
