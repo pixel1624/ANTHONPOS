@@ -20,6 +20,11 @@
                 <Button onAction="#handleDeleteFood" style="-fx-background-color: #ef4444; -fx-text-fill: white;                                -fx-font-size: 13px; -fx-font-weight: bold;                                -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 9 18;" text="Delete" />
                 <Button onAction="#handleClose" style="-fx-background-color: #f3f4f6; -fx-text-fill: #374151;                -fx-font-size: 13px; -fx-font-weight: bold;                -fx-background-radius: 8; -fx-border-color: #e5e7eb;                -fx-border-width: 1; -fx-border-radius: 8;                -fx-cursor: hand; -fx-padding: 9 18;" text="✕  Close" />
             </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="10" style="-fx-padding: 10 0 0 0;">
+                <Label style="-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: white;" text="Move selected food to:" />
+                <ComboBox fx:id="moveCategoryCombo" prefHeight="34" prefWidth="180" promptText="Choose category..." style="-fx-font-size: 12px; -fx-background-radius: 7;" />
+                <Button fx:id="moveCategoryBtn" onAction="#handleMoveToCategory" style="-fx-background-color: #4a6cf7; -fx-text-fill: white; -fx-font-size: 12px; -fx-font-weight: bold; -fx-background-radius: 7; -fx-cursor: hand; -fx-padding: 8 16;" text="Move" />
+            </HBox>
         </VBox>
     </top>
 

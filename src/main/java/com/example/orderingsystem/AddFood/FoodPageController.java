@@ -1,6 +1,7 @@
 package com.example.orderingsystem.AddFood;
 
 import com.example.orderingsystem.MenuManagement.Category;
+import com.example.orderingsystem.MenuManagement.CategoryDAO;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -12,6 +13,9 @@ import javafx.scene.input.KeyCode;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 public class FoodPageController {
 
     @FXML private Label     categoryLabel;
@@ -20,8 +24,17 @@ public class FoodPageController {
     @FXML private TableColumn<MenuItem, Double> ingredientCostCol;
     @FXML private TableColumn<MenuItem, Double> sellingPriceCol;
 
+    // ── Move-to-category controls ──────────────────────────────────────────
+    @FXML private ComboBox<Category> moveCategoryCombo;
+    @FXML private Button moveCategoryBtn;
+
     private final ObservableList<MenuItem> foodList = FXCollections.observableArrayList();
     private Category currentCategory;
+
+    // ── Singleton window tracking ────────────────────────────────────────────
+    // Only one Food Page window should ever be open. Callers (ManagementController /
+    // MenuManagementController) check/close this before opening a new one.
+    public static Stage currentStage;
 
     @FXML
     public void initialize() {
@@ -64,12 +77,54 @@ public class FoodPageController {
         this.currentCategory = category;
         categoryLabel.setText(category.getName());
         loadFoods();
+        populateMoveCategoryCombo();
     }
 
     private void loadFoods() {
         if (currentCategory == null) return;
         foodList.clear();
         foodList.addAll(FoodDAO.getFoodsByCategory(currentCategory.getId()));
+    }
+
+    private void populateMoveCategoryCombo() {
+        if (moveCategoryCombo == null || currentCategory == null) return;
+        List<Category> others = CategoryDAO.getAllCategories().stream()
+                .filter(c -> c.getId() != currentCategory.getId())
+                .collect(Collectors.toList());
+        moveCategoryCombo.setItems(FXCollections.observableArrayList(others));
+        moveCategoryCombo.setValue(null);
+    }
+
+    // ── Move selected food to a different category ───────────────────────────
+
+    @FXML
+    private void handleMoveToCategory() {
+        MenuItem selected = foodTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            new Alert(Alert.AlertType.WARNING, "Please select a food item to move.").show();
+            return;
+        }
+        Category target = moveCategoryCombo.getValue();
+        if (target == null) {
+            new Alert(Alert.AlertType.WARNING, "Please choose a destination category first.").show();
+            return;
+        }
+
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Move Food Item");
+        confirm.setHeaderText("Move \"" + selected.getName() + "\" to \"" + target.getName() + "\"?");
+        confirm.setContentText("This will change the category of this food item. Its recipe, cost, and price stay the same.");
+        confirm.showAndWait().ifPresent(btn -> {
+            if (btn == ButtonType.OK) {
+                boolean success = FoodDAO.updateFoodCategory(selected.getId(), target.getId());
+                if (success) {
+                    loadFoods(); // item now belongs elsewhere so it disappears from this list
+                    moveCategoryCombo.setValue(null);
+                } else {
+                    new Alert(Alert.AlertType.ERROR, "Failed to move food item.").show();
+                }
+            }
+        });
     }
 
     // ── Close button + ESC ────────────────────────────────────────────────────

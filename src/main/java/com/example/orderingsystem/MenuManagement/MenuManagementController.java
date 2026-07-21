@@ -119,6 +119,12 @@ public class MenuManagementController {
 
     private void openFoodPage(Category category) {
         try {
+            // Only one Food Page window at a time — close whichever is open
+            if (FoodPageController.currentStage != null) {
+                FoodPageController.currentStage.close();
+                FoodPageController.currentStage = null;
+            }
+
             FXMLLoader loader = new FXMLLoader(
                     getClass().getResource("/com/example/orderingsystem/AddFood/FoodPage.fxml")
             );
@@ -135,6 +141,11 @@ public class MenuManagementController {
 
             FoodPageController controller = loader.getController();
             controller.setCategory(category);
+
+            FoodPageController.currentStage = stage;
+            stage.setOnHidden(e -> {
+                if (FoodPageController.currentStage == stage) FoodPageController.currentStage = null;
+            });
 
             stage.show();
         } catch (Exception e) {

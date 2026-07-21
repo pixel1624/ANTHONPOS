@@ -14,6 +14,7 @@ import com.example.orderingsystem.SalesReport.SalesReportExcelExporter;
 import com.example.orderingsystem.SalesReport.SalesReportModel;
 import com.example.orderingsystem.SalesReport.SalesReportPDFExporter;
 import com.example.orderingsystem.SalesReport.SalesReportService;
+import com.example.orderingsystem.AddFood.FoodPageController;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -509,6 +510,12 @@ public class ManagementController {
 
     private void openFoodPage(Category category) {
         try {
+            // Only one Food Page window at a time — close whichever is open
+            if (FoodPageController.currentStage != null) {
+                FoodPageController.currentStage.close();
+                FoodPageController.currentStage = null;
+            }
+
             FXMLLoader loader = new FXMLLoader(
                     getClass().getResource("/com/example/orderingsystem/AddFood/FoodPage.fxml"));
             Parent root = loader.load();
@@ -519,6 +526,12 @@ public class ManagementController {
             stage.setTitle("Foods — " + category.getName());
             FoodPageController controller = loader.getController();
             controller.setCategory(category);
+
+            FoodPageController.currentStage = stage;
+            stage.setOnHidden(e -> {
+                if (FoodPageController.currentStage == stage) FoodPageController.currentStage = null;
+            });
+
             stage.show();
         } catch (Exception e) {
             e.printStackTrace();

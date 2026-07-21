@@ -36,6 +36,20 @@ public class FoodDAO {
         }
     }
 
+    // ── MOVE FOOD TO ANOTHER CATEGORY ────────────────────────────────────────
+    public static boolean updateFoodCategory(int foodId, int newCategoryId) {
+        String sql = "UPDATE foods SET category_id = ? WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, newCategoryId);
+            stmt.setInt(2, foodId);
+            return stmt.executeUpdate() > 0;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
     // ── DELETE FOOD ───────────────────────────────────────────────────────────
     public static void deleteFood(int id) {
         String sql = "DELETE FROM foods WHERE id = ?";
