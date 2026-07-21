@@ -4,10 +4,13 @@ import com.example.orderingsystem.Auth.SessionManager;
 import com.example.orderingsystem.Cache.AppCache;
 import com.example.orderingsystem.Cache.ViewManager;
 import com.example.orderingsystem.concurrent.StartupService;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.StackPane;
 
 /**
  * PHASE 4 — MainController using ViewManager
@@ -26,8 +29,19 @@ import javafx.scene.layout.BorderPane;
  */
 public class MainController {
 
+    @FXML private StackPane responsiveViewport;
+    @FXML private Group      scaleGroup;
+    @FXML private BorderPane designRoot;
     @FXML private BorderPane contentPane;
     @FXML private Button     managementButton;
+
+    /*
+     * Reference canvas taken from the approved dashboard layout.
+     * The entire application is uniformly scaled from this size so every
+     * device keeps the same positions, proportions, and visual hierarchy.
+     */
+    private static final double DESIGN_WIDTH  = 1920.0;
+    private static final double DESIGN_HEIGHT = 1010.0;
 
     private String currentPath = "";
 
@@ -45,7 +59,50 @@ public class MainController {
         // Start background cache refreshes so inventory numbers stay current
         StartupService.startBackgroundRefresh();
 
+        configureResponsiveScaling();
         loadHome();
+    }
+
+    // ── Responsive fixed-ratio application scaling ───────────────────────────
+
+    /**
+     * Keeps the approved dashboard composition visually identical on laptops,
+     * desktops, and monitors with different resolutions. The whole UI scales
+     * uniformly instead of allowing individual sections to stretch differently.
+     *
+     * Different aspect ratios may show small empty margins. That is intentional:
+     * it prevents distortion and preserves the exact approved layout.
+     */
+    private void configureResponsiveScaling() {
+        if (responsiveViewport == null || scaleGroup == null || designRoot == null) {
+            System.err.println("[MainController] Responsive layout nodes are missing.");
+            return;
+        }
+
+        designRoot.setMinSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        designRoot.setPrefSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        designRoot.setMaxSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+
+        responsiveViewport.widthProperty().addListener((obs, oldValue, newValue) -> updateResponsiveScale());
+        responsiveViewport.heightProperty().addListener((obs, oldValue, newValue) -> updateResponsiveScale());
+
+        // Run after the first JavaFX layout pass, when viewport dimensions exist.
+        Platform.runLater(this::updateResponsiveScale);
+    }
+
+    private void updateResponsiveScale() {
+        double availableWidth  = responsiveViewport.getWidth();
+        double availableHeight = responsiveViewport.getHeight();
+
+        if (availableWidth <= 0 || availableHeight <= 0) return;
+
+        double scale = Math.min(
+                availableWidth / DESIGN_WIDTH,
+                availableHeight / DESIGN_HEIGHT
+        );
+
+        scaleGroup.setScaleX(scale);
+        scaleGroup.setScaleY(scale);
     }
 
     // ── Navigation ────────────────────────────────────────────────────────────

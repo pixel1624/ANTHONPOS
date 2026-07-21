@@ -182,7 +182,7 @@ public class HomeController {
                 stage.setTitle("POS System — Login");
                 stage.setMaximized(false);
 
-                Image logoIcon = new Image(getClass().getResourceAsStream("/com/example/orderingsystem/Zeny's & Kids Cuisine Image/ZenyKidsCuisine.jpg"));
+                Image logoIcon = new Image(getClass().getResourceAsStream("/com/example/orderingsystem/Zeny's & Kids Cuisine Image/ZenyKidsCuisine.png"));
                 stage.getIcons().add(logoIcon);
 
                 stage.centerOnScreen();

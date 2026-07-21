@@ -12,7 +12,7 @@
 
                 <VBox alignment="CENTER" spacing="6">
                     <Label style="-fx-font-size: 40px;" text="🍽" textFill="#fcf9f9" />
-                    <Label style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #ffffff;" text="Zeny's &amp; Kids Cuisine" />
+                    <Label style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #ffffff;" text="Zeny's Cuisine" />
                     <Label style="-fx-font-size: 13px; -fx-text-fill: #F0F0F0;" text="Sign in to your account" />
                 </VBox>
 
