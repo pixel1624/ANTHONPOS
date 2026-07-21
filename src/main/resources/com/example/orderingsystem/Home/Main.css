@@ -27,3 +27,50 @@
     -fx-background-color: #FF8C8C;
     -fx-effect: dropshadow(gaussian, #FF8C8C, 5, 0.8, 0, 0);
 }
+
+/* ══════════════════════════════════════════════════════════════
+   RESPONSIVE ADDITIONS — minimum click-target sizing + hover states
+   for the two small controls that only had inline styles before
+   (calendar prev/next arrows, reservation search "clear" button).
+   Values match what those controls already looked like inline, so
+   the visual result is unchanged — this just makes them consistent
+   with the rest of the button styling and gives them a hover state.
+   ══════════════════════════════════════════════════════════════ */
+
+.nav-button-refresh,
+.nav-button-logout {
+    -fx-min-width: 70px;
+    -fx-min-height: 30px;
+}
+
+/* Calendar month prev/next buttons */
+.calendar-nav-button {
+    -fx-background-color: transparent;
+    -fx-font-size: 12px;
+    -fx-text-fill: white;
+    -fx-cursor: hand;
+    -fx-padding: 4 10;
+    -fx-background-radius: 6;
+    -fx-min-width: 28px;
+    -fx-min-height: 24px;
+}
+
+.calendar-nav-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Reservation search "clear" (✕) button */
+.search-clear-button {
+    -fx-background-color: #f3f4f6;
+    -fx-background-radius: 20;
+    -fx-font-size: 11px;
+    -fx-cursor: hand;
+    -fx-font-weight: bold;
+    -fx-min-width: 34px;
+    -fx-min-height: 34px;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 15, 0.5, 0, 0);
+}
+
+.search-clear-button:hover {
+    -fx-background-color: #e5e7eb;
+}

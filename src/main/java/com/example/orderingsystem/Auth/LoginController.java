@@ -106,7 +106,7 @@ public class LoginController {
             Stage stage = (Stage) loginButton.getScene().getWindow();
             stage.setResizable(true);
             stage.setScene(new Scene(root, 1280, 760));
-            stage.setTitle("POS System");
+            stage.setTitle("Zeny's Cuisine");
             stage.setMaximized(true);
             stage.centerOnScreen();
             stage.show();

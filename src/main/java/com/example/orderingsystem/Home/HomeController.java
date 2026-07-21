@@ -179,7 +179,7 @@ public class HomeController {
                 Parent root = loader.load();
                 Stage stage = (Stage) orderMonitorList.getScene().getWindow();
                 stage.setScene(new Scene(root, 640, 640));
-                stage.setTitle("POS System — Login");
+                stage.setTitle("Zeny's Cuisine POS System — Login");
                 stage.setMaximized(false);
 
                 Image logoIcon = new Image(getClass().getResourceAsStream("/com/example/orderingsystem/Zeny's & Kids Cuisine Image/ZenyKidsCuisine.png"));

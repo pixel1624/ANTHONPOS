@@ -11,3 +11,13 @@
     -fx-background-color: white;
     -fx-effect: dropshadow(gaussian, #616161, 10, 0.8, 0, 0);
 }
+
+/* ══════════════════════════════════════════════════════════════
+   RESPONSIVE ADDITION — minimum sizing so nav buttons never shrink
+   below a usable/clickable size, even if a future change makes the
+   bottom bar tighter than the sum of the fixed prefWidths.
+   ══════════════════════════════════════════════════════════════ */
+.nav-button {
+    -fx-min-width: 120px;
+    -fx-min-height: 40px;
+}
