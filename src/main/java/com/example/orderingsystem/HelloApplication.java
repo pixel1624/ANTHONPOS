@@ -21,7 +21,7 @@ import java.net.URL;
 public class HelloApplication extends Application {
 
     // Bump this on every release you tag on GitHub
-    public static final String CURRENT_VERSION = "1.1.0";
+    public static final String CURRENT_VERSION = "1.1.1";
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -34,7 +34,7 @@ public class HelloApplication extends Application {
 
         FXMLLoader fxmlLoader = new FXMLLoader(loginUrl);
         Scene scene = new Scene(fxmlLoader.load(), 600, 640);
-        stage.setTitle("Zeny's Cuisine");
+        stage.setTitle("Zeny's Cuisine " + "Version: " + CURRENT_VERSION);
         stage.setScene(scene);
         stage.setResizable(false);
 

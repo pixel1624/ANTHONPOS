@@ -7,6 +7,7 @@ import com.example.orderingsystem.Order.OrderDAO;
 import com.example.orderingsystem.Order.OrderDetail;
 import com.example.orderingsystem.Reservation.ReservationDAO;
 import com.example.orderingsystem.concurrent.BackgroundRefreshService;
+import com.example.orderingsystem.HelloApplication;
 import javafx.collections.ListChangeListener;
 import javafx.scene.image.Image;
 import javafx.fxml.FXML;
@@ -47,6 +48,7 @@ public class HomeController {
 
     private YearMonth currentYearMonth = YearMonth.now();
     private Map<String, Set<String>> reservationDateTypes = new HashMap<>();
+    String version = HelloApplication.CURRENT_VERSION;
 
     private ScheduledExecutorService reservationRefreshScheduler;
     private ScheduledExecutorService calendarRefreshScheduler;
@@ -179,7 +181,7 @@ public class HomeController {
                 Parent root = loader.load();
                 Stage stage = (Stage) orderMonitorList.getScene().getWindow();
                 stage.setScene(new Scene(root, 640, 640));
-                stage.setTitle("Zeny's Cuisine POS System — Login");
+                stage.setTitle("Zeny's Cuisine " + "Version: " + version);
                 stage.setMaximized(false);
 
                 Image logoIcon = new Image(getClass().getResourceAsStream("/com/example/orderingsystem/Zeny's & Kids Cuisine Image/ZenyKidsCuisine.png"));

@@ -5,6 +5,7 @@ import com.example.orderingsystem.Cache.AppCache;
 import com.example.orderingsystem.concurrent.BackgroundRefreshService;
 import com.example.orderingsystem.concurrent.StartupService;
 import com.example.orderingsystem.realtime.SupabaseRealtimeService;
+import com.example.orderingsystem.HelloApplication;
 
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -34,6 +35,7 @@ public class LoginController {
     @FXML private Button        loginButton;
 
     private final AuthService authService = new AuthService();
+    String version = HelloApplication.CURRENT_VERSION;
 
     @FXML
     public void initialize() {
@@ -106,7 +108,7 @@ public class LoginController {
             Stage stage = (Stage) loginButton.getScene().getWindow();
             stage.setResizable(true);
             stage.setScene(new Scene(root, 1280, 760));
-            stage.setTitle("Zeny's Cuisine");
+            stage.setTitle("Zeny's Cuisine " + "Version: " + version);
             stage.setMaximized(true);
             stage.centerOnScreen();
             stage.show();
