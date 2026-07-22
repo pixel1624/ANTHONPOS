@@ -36,9 +36,11 @@ import java.util.List;
  * Builds and prints/previews Receipts and Sales Invoices for every part of
  * the app (POS orders, food reservations, event reservations).
  *
- * This used to be a ~500-line block living inside OrderController only.
- * It's written once here now; each controller just supplies a
- * {@link DocumentContext} describing WHAT to print, not HOW.
+ * Each printed document now shows a real VAT breakdown (VATable Sales /
+ * VAT-Exempt Sales / VAT Amount / Total), computed per line item using that
+ * food's own tax rate — set on its Recipe Costing ("Box Pricing & Final
+ * Price") screen. Prices are treated as VAT-INCLUSIVE, same as a real POS
+ * receipt: the price the customer sees already has tax baked in.
  */
 public final class DocumentPrinter {
 
@@ -73,6 +75,13 @@ public final class DocumentPrinter {
         bizContact.setTextAlignment(TextAlignment.CENTER);
         bizContact.setStyle("-fx-padding: 6 0 0 0;");
         header.getChildren().addAll(bizName, bizAddr, bizContact);
+        if (notEmpty(BusinessInfo.TIN)) {
+            Label tinLbl = new Label("TIN: " + BusinessInfo.TIN +
+                    (BusinessInfo.VAT_REGISTERED ? "   •   VAT REG TP" : "   •   NON-VAT"));
+            tinLbl.setFont(Font.font("System", FontWeight.BOLD, 11));
+            tinLbl.setStyle("-fx-padding: 4 0 0 0;");
+            header.getChildren().add(tinLbl);
+        }
         receipt.getChildren().add(header);
         receipt.getChildren().add(solidDivider(RECEIPT_WIDTH));
 
@@ -119,12 +128,13 @@ public final class DocumentPrinter {
         GridPane table = new GridPane();
         table.setHgap(6);
         table.setVgap(3);
-        ColumnConstraints itemCol = new ColumnConstraints(); itemCol.setPercentWidth(58);
-        ColumnConstraints qtyCol  = new ColumnConstraints(); qtyCol.setPercentWidth(20); qtyCol.setHalignment(HPos.CENTER);
-        ColumnConstraints amtCol  = new ColumnConstraints(); amtCol.setPercentWidth(22); amtCol.setHalignment(HPos.RIGHT);
-        table.getColumnConstraints().addAll(itemCol, qtyCol, amtCol);
+        ColumnConstraints itemCol  = new ColumnConstraints(); itemCol.setPercentWidth(46);
+        ColumnConstraints qtyCol   = new ColumnConstraints(); qtyCol.setPercentWidth(12); qtyCol.setHalignment(HPos.CENTER);
+        ColumnConstraints priceCol = new ColumnConstraints(); priceCol.setPercentWidth(20); priceCol.setHalignment(HPos.RIGHT);
+        ColumnConstraints amtCol   = new ColumnConstraints(); amtCol.setPercentWidth(22); amtCol.setHalignment(HPos.RIGHT);
+        table.getColumnConstraints().addAll(itemCol, qtyCol, priceCol, amtCol);
 
-        table.addRow(0, boldLabel("Item", 12), boldLabel("Qty", 12), boldLabel("Amount", 12));
+        table.addRow(0, boldLabel("Item", 12), boldLabel("Qty", 12), boldLabel("Price", 12), boldLabel("Amount", 12));
 
         int row = 1;
         for (ReceiptItem ci : ctx.items) {
@@ -135,9 +145,12 @@ public final class DocumentPrinter {
             Label qtyLbl = new Label(String.valueOf(ci.getQuantity()));
             qtyLbl.setFont(Font.font("System", 12));
 
-            Label amtLbl = boldLabel(String.format("%.2f", ci.getSubtotal()), 12);
+            Label priceLbl = new Label(String.format("%,.2f", ci.getUnitPrice()));
+            priceLbl.setFont(Font.font("System", 12));
 
-            table.addRow(row++, nameLbl, qtyLbl, amtLbl);
+            Label amtLbl = boldLabel(String.format("%,.2f", ci.getSubtotal()), 12);
+
+            table.addRow(row++, nameLbl, qtyLbl, priceLbl, amtLbl);
 
             for (String note : ci.getNotes()) {
                 Label noteLbl = new Label("    " + note);
@@ -149,10 +162,22 @@ public final class DocumentPrinter {
         receipt.getChildren().add(table);
         receipt.getChildren().add(solidDivider(RECEIPT_WIDTH));
 
-        // TOTAL
+        // VAT BREAKDOWN + TOTAL
+        VatBreakdown vb = computeVatBreakdown(ctx.items);
+
+        if (vb.hasVat) {
+            receipt.getChildren().add(rightAlignedRow("VATable Sales:", String.format("%,.2f", vb.vatableSales)));
+            if (vb.hasExempt)
+                receipt.getChildren().add(rightAlignedRow("VAT-Exempt Sales:", String.format("%,.2f", vb.vatExemptSales)));
+            receipt.getChildren().add(rightAlignedRow("VAT Amount:", String.format("%,.2f", vb.vatAmount)));
+            receipt.getChildren().add(dashedDivider(RECEIPT_WIDTH));
+        }
+
+        double grandTotal = vb.hasVat ? vb.totalSales : ctx.total;
         HBox totalRow = new HBox();
         totalRow.setAlignment(Pos.CENTER_RIGHT);
-        totalRow.getChildren().add(boldLabel("Total:  " + String.format("%.2f", ctx.total), 14));
+        totalRow.getChildren().add(boldLabel(
+                (vb.hasVat ? "TOTAL (VAT Inclusive):  " : "Total:  ") + String.format("%,.2f", grandTotal), 14));
         receipt.getChildren().add(totalRow);
         receipt.getChildren().add(solidDivider(RECEIPT_WIDTH));
 
@@ -160,13 +185,13 @@ public final class DocumentPrinter {
         boolean isCash = "Cash".equalsIgnoreCase(ctx.paymentMethod);
 
         if (ctx.showAmountPaidBalance) {
-            receipt.getChildren().add(rightAlignedRow("Amount Paid:", String.format("%.2f", ctx.amountReceived)));
-            receipt.getChildren().add(rightAlignedRow("Balance:", String.format("%.2f", ctx.balance)));
+            receipt.getChildren().add(rightAlignedRow("Amount Paid:", String.format("%,.2f", ctx.amountReceived)));
+            receipt.getChildren().add(rightAlignedRow("Balance:", String.format("%,.2f", ctx.balance)));
             if (!isCash && notEmpty(ctx.reference))
                 receipt.getChildren().add(centeredNote("GCash Reference: " + ctx.reference));
         } else if (isCash) {
-            receipt.getChildren().add(rightAlignedRow("Received:", String.format("%.2f", ctx.amountReceived)));
-            receipt.getChildren().add(rightAlignedRow("Change:", String.format("%.2f", ctx.changeAmount)));
+            receipt.getChildren().add(rightAlignedRow("Received:", String.format("%,.2f", ctx.amountReceived)));
+            receipt.getChildren().add(rightAlignedRow("Change:", String.format("%,.2f", ctx.changeAmount)));
         } else {
             receipt.getChildren().add(centeredNote("GCash Reference: " + ctx.reference));
         }
@@ -233,6 +258,9 @@ public final class DocumentPrinter {
         bizBox.getChildren().add(labelValueRow("Address:", BusinessInfo.ADDRESS));
         bizBox.getChildren().add(labelValueRow("Phone:", BusinessInfo.PHONE));
         bizBox.getChildren().add(labelValueRow("Website:", BusinessInfo.WEBSITE));
+        if (notEmpty(BusinessInfo.TIN))
+            bizBox.getChildren().add(labelValueRow("TIN:",
+                    BusinessInfo.TIN + (BusinessInfo.VAT_REGISTERED ? " (VAT Reg.)" : " (Non-VAT)")));
         HBox.setHgrow(bizBox, Priority.ALWAYS);
 
         GridPane metaGrid = new GridPane();
@@ -280,19 +308,21 @@ public final class DocumentPrinter {
         itemTable.setVgap(6);
 
         ColumnConstraints cNo   = new ColumnConstraints(); cNo.setPercentWidth(6);  cNo.setHalignment(HPos.CENTER);
-        ColumnConstraints cDesc = new ColumnConstraints(); cDesc.setPercentWidth(44);
-        ColumnConstraints cQty  = new ColumnConstraints(); cQty.setPercentWidth(12); cQty.setHalignment(HPos.CENTER);
+        ColumnConstraints cDesc = new ColumnConstraints(); cDesc.setPercentWidth(42);
+        ColumnConstraints cQty  = new ColumnConstraints(); cQty.setPercentWidth(10); cQty.setHalignment(HPos.CENTER);
         ColumnConstraints cUnit = new ColumnConstraints(); cUnit.setPercentWidth(16); cUnit.setHalignment(HPos.RIGHT);
-        ColumnConstraints cTot  = new ColumnConstraints(); cTot.setPercentWidth(22); cTot.setHalignment(HPos.RIGHT);
-        itemTable.getColumnConstraints().addAll(cNo, cDesc, cQty, cUnit, cTot);
+        ColumnConstraints cVat  = new ColumnConstraints(); cVat.setPercentWidth(8);  cVat.setHalignment(HPos.CENTER);
+        ColumnConstraints cTot  = new ColumnConstraints(); cTot.setPercentWidth(18); cTot.setHalignment(HPos.RIGHT);
+        itemTable.getColumnConstraints().addAll(cNo, cDesc, cQty, cUnit, cVat, cTot);
 
         Label hNo   = tableHeaderLabel("Item");
         Label hDesc = tableHeaderLabel("Description:");
         Label hQty  = tableHeaderLabel("Qty");
         Label hUnit = tableHeaderLabel("Unit Price");
+        Label hVat  = tableHeaderLabel("VAT%");
         Label hTot  = tableHeaderLabel("Total");
-        itemTable.addRow(0, hNo, hDesc, hQty, hUnit, hTot);
-        for (Label h : List.of(hNo, hDesc, hQty, hUnit, hTot)) h.setMaxWidth(Double.MAX_VALUE);
+        itemTable.addRow(0, hNo, hDesc, hQty, hUnit, hVat, hTot);
+        for (Label h : List.of(hNo, hDesc, hQty, hUnit, hVat, hTot)) h.setMaxWidth(Double.MAX_VALUE);
         RowConstraints headerRowConstraints = new RowConstraints();
         headerRowConstraints.setMinHeight(30);
         itemTable.getRowConstraints().add(headerRowConstraints);
@@ -304,10 +334,11 @@ public final class DocumentPrinter {
             Label descLbl = new Label(ci.getName());
             descLbl.setWrapText(true);
             Label qtyLbl  = new Label(String.valueOf(ci.getQuantity()));
-            Label unitLbl = new Label(String.format("%.0f", ci.getUnitPrice()));
-            Label totLbl  = new Label(String.format("%.0f", ci.getSubtotal()));
-            for (Label l : List.of(noLbl, descLbl, qtyLbl, unitLbl, totLbl)) l.setFont(Font.font("System", 12));
-            itemTable.addRow(itemRow++, noLbl, descLbl, qtyLbl, unitLbl, totLbl);
+            Label unitLbl = new Label(String.format("%,.2f", ci.getUnitPrice()));
+            Label vatLbl  = new Label(ci.getTaxPercent() > 0 ? String.format("%.0f%%", ci.getTaxPercent()) : "—");
+            Label totLbl  = new Label(String.format("%,.2f", ci.getSubtotal()));
+            for (Label l : List.of(noLbl, descLbl, qtyLbl, unitLbl, vatLbl, totLbl)) l.setFont(Font.font("System", 12));
+            itemTable.addRow(itemRow++, noLbl, descLbl, qtyLbl, unitLbl, vatLbl, totLbl);
 
             for (String note : ci.getNotes()) {
                 Label noteLbl = new Label("    " + note);
@@ -322,7 +353,7 @@ public final class DocumentPrinter {
         tableWrapper.setPadding(new Insets(4));
         invoice.getChildren().add(tableWrapper);
 
-        // NOTE + TOTAL
+        // NOTE + VAT BREAKDOWN + TOTAL
         HBox bottomRow = new HBox(30);
         bottomRow.setAlignment(Pos.TOP_LEFT);
 
@@ -332,15 +363,26 @@ public final class DocumentPrinter {
         noteBox.getChildren().addAll(birTitle, birSub);
         HBox.setHgrow(noteBox, Priority.ALWAYS);
 
-        HBox totalBox = new HBox();
+        VatBreakdown vb = computeVatBreakdown(ctx.items);
+
+        VBox totalsBox = new VBox(4);
+        totalsBox.setAlignment(Pos.CENTER_RIGHT);
+        if (vb.hasVat) {
+            totalsBox.getChildren().add(smallRightRow("VATable Sales:", vb.vatableSales));
+            if (vb.hasExempt) totalsBox.getChildren().add(smallRightRow("VAT-Exempt Sales:", vb.vatExemptSales));
+            totalsBox.getChildren().add(smallRightRow("VAT Amount:", vb.vatAmount));
+        }
+
+        HBox totalBox = new HBox(10);
         totalBox.setAlignment(Pos.CENTER_RIGHT);
-        totalBox.setSpacing(10);
-        Label totalCaption = boldLabel("Total:", 13);
-        Label totalValue = boldLabel(String.format("₱ %,.2f", ctx.total), 14);
+        double grandTotal = vb.hasVat ? vb.totalSales : ctx.total;
+        Label totalCaption = boldLabel(vb.hasVat ? "Total (VAT Inclusive):" : "Total:", 13);
+        Label totalValue = boldLabel(String.format("₱ %,.2f", grandTotal), 14);
         totalValue.setStyle("-fx-border-color:#111111; -fx-border-width:1.5; -fx-padding:4 14;");
         totalBox.getChildren().addAll(totalCaption, totalValue);
+        totalsBox.getChildren().add(totalBox);
 
-        bottomRow.getChildren().addAll(noteBox, totalBox);
+        bottomRow.getChildren().addAll(noteBox, totalsBox);
         invoice.getChildren().add(bottomRow);
 
         // PAYABLE TO
@@ -444,6 +486,50 @@ public final class DocumentPrinter {
         previewStage.show();
     }
 
+    // ── VAT CALCULATION ──────────────────────────────────────────────────────
+
+    private static final class VatBreakdown {
+        double vatableSales;
+        double vatExemptSales;
+        double vatAmount;
+        double totalSales;
+        boolean hasVat;
+        boolean hasExempt;
+    }
+
+    /**
+     * Splits item subtotals into VATable / VAT-Exempt sales using each food's
+     * own tax rate (set on that food's Recipe Costing / Box Pricing screen).
+     * Item subtotals are treated as VAT-INCLUSIVE — the price shown to the
+     * customer already has tax baked in, exactly like a real POS receipt.
+     */
+    private static VatBreakdown computeVatBreakdown(List<ReceiptItem> items) {
+        VatBreakdown vb = new VatBreakdown();
+        for (ReceiptItem item : items) {
+            double gross = item.getSubtotal();
+            double rate  = item.getTaxPercent();
+            if (rate > 0) {
+                double net = gross / (1 + rate / 100.0);
+                double vat = gross - net;
+                vb.vatableSales += net;
+                vb.vatAmount    += vat;
+            } else {
+                vb.vatExemptSales += gross;
+            }
+        }
+        vb.vatableSales   = round2(vb.vatableSales);
+        vb.vatExemptSales = round2(vb.vatExemptSales);
+        vb.vatAmount      = round2(vb.vatAmount);
+        vb.totalSales     = round2(vb.vatableSales + vb.vatAmount + vb.vatExemptSales);
+        vb.hasVat    = vb.vatAmount > 0.004;
+        vb.hasExempt = vb.vatExemptSales > 0.004;
+        return vb;
+    }
+
+    private static double round2(double v) {
+        return Math.round(v * 100.0) / 100.0;
+    }
+
     // ── SMALL BUILDER HELPERS ────────────────────────────────────────────────
 
     private static boolean notEmpty(String s) { return s != null && !s.isEmpty(); }
@@ -516,6 +602,18 @@ public final class DocumentPrinter {
         Label l = new Label(label + "  ");
         l.setFont(Font.font("System", 13));
         Label v = boldLabel(value, 13);
+        row.getChildren().addAll(l, v);
+        return row;
+    }
+
+    private static HBox smallRightRow(String label, double value) {
+        HBox row = new HBox(8);
+        row.setAlignment(Pos.CENTER_RIGHT);
+        Label l = new Label(label);
+        l.setFont(Font.font("System", 12));
+        l.setStyle("-fx-text-fill:#444;");
+        Label v = new Label(String.format("₱ %,.2f", value));
+        v.setFont(Font.font("System", FontWeight.BOLD, 12));
         row.getChildren().addAll(l, v);
         return row;
     }

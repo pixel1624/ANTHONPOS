@@ -11,4 +11,9 @@ public final class BusinessInfo {
     public static final String CONTACT_NAME  = "Anthon Ramos";
     public static final String CONTACT_PHONE = "(02) 955 3994";
     public static final String CONTACT_EMAIL = "Anthonr50@gmail.com";
+
+    // ── Tax / BIR info ───────────────────────────────────────────────────────
+    // Leave TIN blank ("") to hide the TIN line entirely.
+    public static final String  TIN            = ""; // e.g. "123-456-789-000"
+    public static final boolean VAT_REGISTERED = true; // false = "NON-VAT" label instead
 }

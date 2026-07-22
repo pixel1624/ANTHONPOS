@@ -1,6 +1,7 @@
 package com.example.orderingsystem.Order;
 
 import com.example.orderingsystem.AddFood.FoodDAO;
+import com.example.orderingsystem.AddFood.FoodCostingDAO;
 import com.example.orderingsystem.AddFood.MenuItem;
 import com.example.orderingsystem.Cache.AppCache;
 import com.example.orderingsystem.Inventory.InventoryDAO;
@@ -1013,7 +1014,13 @@ public class OrderController {
                     notes.add(String.format("+ %s (%.0f %s)", sp.getName(), sp.getQuantity(), sp.getUnit()));
                 }
             }
-            result.add(new ReceiptItem(ci.getName(), ci.getQuantity(), ci.getPrice(), ci.getSubtotal(), notes));
+            // Pull this food's tax/VAT rate straight from its Recipe Costing
+            // ("Box Pricing & Final Price") screen, so the printed receipt/invoice
+            // reflects exactly what was configured there.
+            double taxPercent = FoodCostingDAO.getCosting(ci.getId()).taxPercent;
+
+            result.add(new ReceiptItem(
+                    ci.getName(), ci.getQuantity(), ci.getPrice(), ci.getSubtotal(), notes, taxPercent));
         }
         return result;
     }
