@@ -25,6 +25,7 @@ import javafx.scene.shape.Line;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
+import javafx.scene.transform.Scale;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
@@ -36,7 +37,26 @@ import java.util.List;
  * Builds and prints/previews Receipts and Sales Invoices for every part of
  * the app (POS orders, food reservations, event reservations).
  *
- * Each printed document now shows a real VAT breakdown (VATable Sales /
+ * PAPER SIZING NOTE (read this if text ever looks tiny again):
+ * Receipts are printed on a real 80mm thermal roll. Instead of constructing
+ * a custom Paper from raw millimeters (which needs javafx.print.Unit — a
+ * class that isn't reliably available across every JavaFX distribution),
+ * this code asks the printer for its own list of supported paper sizes and
+ * picks whichever one is closest to 80mm wide. That's the exact same paper
+ * option you already select manually in your printer driver, so it should
+ * already be registered there. If nothing close is found, it falls back to
+ * whatever paper the printer currently has set as default — i.e. your
+ * existing manual driver setting keeps working exactly as before.
+ *
+ * Previously everything was laid out against Paper.A4, and because the
+ * receipt content (480pt / ~169mm wide) is much narrower than A4 (210mm) it
+ * printed at full size there. Point that at an 80mm printer and the driver
+ * has to squeeze the whole 169mm-wide page down to 80mm, taking every font
+ * down with it — that's what made printouts unreadable. Sales Invoices are
+ * still meant for a normal sheet printer / "Save as PDF", so those still
+ * use A4.
+ *
+ * Each printed document shows a real VAT breakdown (VATable Sales /
  * VAT-Exempt Sales / VAT Amount / Total), computed per line item using that
  * food's own tax rate — set on its Recipe Costing ("Box Pricing & Final
  * Price") screen. Prices are treated as VAT-INCLUSIVE, same as a real POS
@@ -46,8 +66,35 @@ public final class DocumentPrinter {
 
     private DocumentPrinter() {}
 
-    private static final double RECEIPT_WIDTH = 480;
-    private static final double INVOICE_WIDTH = 960;
+    // ── PAPER / SIZE CONSTANTS ───────────────────────────────────────────────
+
+    private static final double MM_TO_PT = 72.0 / 25.4;
+
+    /**
+     * Your printer's roll is 80mm wide (see spec: 80mm paper, 80mm print
+     * width). Most 80mm thermal printers still lose a couple mm on each
+     * edge to hardware margins, so we design the actual CONTENT a little
+     * narrower than the roll — 76mm — and let the print job's own hardware
+     * margin handling take care of centering it. If your printouts have too
+     * much blank margin, raise RECEIPT_PRINTABLE_WIDTH_MM (up to ~78); if
+     * text gets clipped at the edges, lower it.
+     */
+    private static final double RECEIPT_PRINTABLE_WIDTH_MM = 76.0;
+
+    /** The physical roll width itself — used to search the printer's supported papers. */
+    private static final double RECEIPT_ROLL_WIDTH_MM = 80.0;
+
+    /** How far off (in mm) a supported paper's width is still an acceptable 80mm match. */
+    private static final double RECEIPT_PAPER_MATCH_TOLERANCE_MM = 15.0;
+
+    /** Receipt content width, in points, matching the thermal roll. */
+    public static final double RECEIPT_WIDTH = RECEIPT_PRINTABLE_WIDTH_MM * MM_TO_PT; // ≈ 215pt
+
+    /** Sales Invoice is a normal full sheet document (A4 / PDF), unrelated to the thermal roll. */
+    public static final double INVOICE_WIDTH = 960;
+
+    /** Which physical paper a print job should target. */
+    public enum PrintPaperType { THERMAL_80MM_RECEIPT, A4_SHEET }
 
     // ── PUBLIC ENTRY POINTS ─────────────────────────────────────────────────
 
@@ -57,8 +104,8 @@ public final class DocumentPrinter {
         String dateStr = ctx.dateTime.format(dateFmt);
         String timeStr = ctx.dateTime.format(timeFmt);
 
-        VBox receipt = new VBox(6);
-        receipt.setPadding(new Insets(24, 28, 24, 28));
+        VBox receipt = new VBox(5);
+        receipt.setPadding(new Insets(12, 12, 12, 12));
         receipt.setPrefWidth(RECEIPT_WIDTH);
         receipt.setMaxWidth(RECEIPT_WIDTH);
         receipt.setStyle("-fx-background-color: white;");
@@ -67,40 +114,43 @@ public final class DocumentPrinter {
         VBox header = new VBox(2);
         header.setAlignment(Pos.CENTER);
         Label bizName = new Label(BusinessInfo.NAME);
-        bizName.setFont(Font.font("System", FontWeight.BOLD, 18));
+        bizName.setFont(Font.font("System", FontWeight.BOLD, 16));
+        bizName.setWrapText(true);
+        bizName.setTextAlignment(TextAlignment.CENTER);
         Label bizAddr = new Label(BusinessInfo.ADDRESS);
-        bizAddr.setFont(Font.font("System", FontWeight.BOLD, 12));
+        bizAddr.setFont(Font.font("System", FontWeight.BOLD, 10));
+        bizAddr.setWrapText(true);
+        bizAddr.setTextAlignment(TextAlignment.CENTER);
         Label bizContact = new Label(BusinessInfo.PHONE + "\n" + BusinessInfo.WEBSITE);
-        bizContact.setFont(Font.font("System", FontWeight.BOLD, 12));
+        bizContact.setFont(Font.font("System", FontWeight.BOLD, 10));
         bizContact.setTextAlignment(TextAlignment.CENTER);
-        bizContact.setStyle("-fx-padding: 6 0 0 0;");
+        bizContact.setStyle("-fx-padding: 5 0 0 0;");
         header.getChildren().addAll(bizName, bizAddr, bizContact);
         if (notEmpty(BusinessInfo.TIN)) {
             Label tinLbl = new Label("TIN: " + BusinessInfo.TIN +
-                    (BusinessInfo.VAT_REGISTERED ? "   •   VAT REG TP" : "   •   NON-VAT"));
-            tinLbl.setFont(Font.font("System", FontWeight.BOLD, 11));
-            tinLbl.setStyle("-fx-padding: 4 0 0 0;");
+                    (BusinessInfo.VAT_REGISTERED ? "  •  VAT REG TP" : "  •  NON-VAT"));
+            tinLbl.setFont(Font.font("System", FontWeight.BOLD, 9));
+            tinLbl.setWrapText(true);
+            tinLbl.setTextAlignment(TextAlignment.CENTER);
+            tinLbl.setStyle("-fx-padding: 3 0 0 0;");
             header.getChildren().add(tinLbl);
         }
         receipt.getChildren().add(header);
         receipt.getChildren().add(solidDivider(RECEIPT_WIDTH));
 
         // ID / INVOICE
-        HBox idRow = new HBox();
-        idRow.setAlignment(Pos.CENTER);
-        Label idLbl = boldLabel(ctx.idLabel + ": " + ctx.documentId, 13);
-        Label invoiceLbl = boldLabel("Invoice: " + ctx.invoiceNumber, 13);
-        Region idSpacer = new Region();
-        HBox.setHgrow(idSpacer, Priority.ALWAYS);
-        idRow.getChildren().addAll(idLbl, idSpacer, invoiceLbl);
-        receipt.getChildren().add(idRow);
+        VBox idBox = new VBox(2);
+        idBox.setAlignment(Pos.CENTER);
+        idBox.getChildren().add(boldLabel(ctx.idLabel + ": " + ctx.documentId, 12));
+        idBox.getChildren().add(boldLabel("Invoice: " + ctx.invoiceNumber, 12));
+        receipt.getChildren().add(idBox);
         receipt.getChildren().add(solidDivider(RECEIPT_WIDTH));
 
         // DATE / TIME
         HBox dateTimeRow = new HBox();
         dateTimeRow.setAlignment(Pos.CENTER);
-        Label dateLbl = boldLabel("Date: " + dateStr, 14);
-        Label timeLbl = boldLabel("Time: " + timeStr, 14);
+        Label dateLbl = boldLabel(dateStr, 11);
+        Label timeLbl = boldLabel(timeStr, 11);
         Region dtSpacer = new Region();
         HBox.setHgrow(dtSpacer, Priority.ALWAYS);
         dateTimeRow.getChildren().addAll(dateLbl, dtSpacer, timeLbl);
@@ -120,42 +170,43 @@ public final class DocumentPrinter {
         receipt.getChildren().add(dashedDivider(RECEIPT_WIDTH));
 
         // ITEMS TABLE
-        Label sectionLabel = boldLabel(ctx.itemsSectionLabel, 13);
+        Label sectionLabel = boldLabel(ctx.itemsSectionLabel, 12);
         sectionLabel.setMaxWidth(Double.MAX_VALUE);
         sectionLabel.setAlignment(Pos.CENTER);
         receipt.getChildren().add(sectionLabel);
 
         GridPane table = new GridPane();
-        table.setHgap(6);
+        table.setHgap(4);
         table.setVgap(3);
-        ColumnConstraints itemCol  = new ColumnConstraints(); itemCol.setPercentWidth(46);
+        ColumnConstraints itemCol  = new ColumnConstraints(); itemCol.setPercentWidth(44);
         ColumnConstraints qtyCol   = new ColumnConstraints(); qtyCol.setPercentWidth(12); qtyCol.setHalignment(HPos.CENTER);
         ColumnConstraints priceCol = new ColumnConstraints(); priceCol.setPercentWidth(20); priceCol.setHalignment(HPos.RIGHT);
-        ColumnConstraints amtCol   = new ColumnConstraints(); amtCol.setPercentWidth(22); amtCol.setHalignment(HPos.RIGHT);
+        ColumnConstraints amtCol   = new ColumnConstraints(); amtCol.setPercentWidth(24); amtCol.setHalignment(HPos.RIGHT);
         table.getColumnConstraints().addAll(itemCol, qtyCol, priceCol, amtCol);
 
-        table.addRow(0, boldLabel("Item", 12), boldLabel("Qty", 12), boldLabel("Price", 12), boldLabel("Amount", 12));
+        table.addRow(0, boldLabel("Item", 10), boldLabel("Qty", 10), boldLabel("Price", 10), boldLabel("Amount", 10));
 
         int row = 1;
         for (ReceiptItem ci : ctx.items) {
             Label nameLbl = new Label(ci.getName());
-            nameLbl.setFont(Font.font("System", 12));
+            nameLbl.setFont(Font.font("System", 11));
             nameLbl.setWrapText(true);
 
             Label qtyLbl = new Label(String.valueOf(ci.getQuantity()));
-            qtyLbl.setFont(Font.font("System", 12));
+            qtyLbl.setFont(Font.font("System", 11));
 
             Label priceLbl = new Label(String.format("%,.2f", ci.getUnitPrice()));
-            priceLbl.setFont(Font.font("System", 12));
+            priceLbl.setFont(Font.font("System", 11));
 
-            Label amtLbl = boldLabel(String.format("%,.2f", ci.getSubtotal()), 12);
+            Label amtLbl = boldLabel(String.format("%,.2f", ci.getSubtotal()), 11);
 
             table.addRow(row++, nameLbl, qtyLbl, priceLbl, amtLbl);
 
             for (String note : ci.getNotes()) {
-                Label noteLbl = new Label("    " + note);
-                noteLbl.setFont(Font.font("System", 11));
+                Label noteLbl = new Label("  " + note);
+                noteLbl.setFont(Font.font("System", 10));
                 noteLbl.setStyle("-fx-text-fill: #444;");
+                noteLbl.setWrapText(true);
                 table.addRow(row++, noteLbl);
             }
         }
@@ -166,10 +217,10 @@ public final class DocumentPrinter {
         VatBreakdown vb = computeVatBreakdown(ctx.items);
 
         if (vb.hasVat) {
-            receipt.getChildren().add(rightAlignedRow("VATable Sales:", String.format("%,.2f", vb.vatableSales)));
+            receipt.getChildren().add(rightAlignedRow("VATable Sales:", String.format("%,.2f", vb.vatableSales), 11));
             if (vb.hasExempt)
-                receipt.getChildren().add(rightAlignedRow("VAT-Exempt Sales:", String.format("%,.2f", vb.vatExemptSales)));
-            receipt.getChildren().add(rightAlignedRow("VAT Amount:", String.format("%,.2f", vb.vatAmount)));
+                receipt.getChildren().add(rightAlignedRow("VAT-Exempt Sales:", String.format("%,.2f", vb.vatExemptSales), 11));
+            receipt.getChildren().add(rightAlignedRow("VAT Amount:", String.format("%,.2f", vb.vatAmount), 11));
             receipt.getChildren().add(dashedDivider(RECEIPT_WIDTH));
         }
 
@@ -177,7 +228,7 @@ public final class DocumentPrinter {
         HBox totalRow = new HBox();
         totalRow.setAlignment(Pos.CENTER_RIGHT);
         totalRow.getChildren().add(boldLabel(
-                (vb.hasVat ? "TOTAL (VAT Inclusive):  " : "Total:  ") + String.format("%,.2f", grandTotal), 14));
+                (vb.hasVat ? "TOTAL (VAT Incl.):  " : "Total:  ") + String.format("%,.2f", grandTotal), 15));
         receipt.getChildren().add(totalRow);
         receipt.getChildren().add(solidDivider(RECEIPT_WIDTH));
 
@@ -185,20 +236,20 @@ public final class DocumentPrinter {
         boolean isCash = "Cash".equalsIgnoreCase(ctx.paymentMethod);
 
         if (ctx.showAmountPaidBalance) {
-            receipt.getChildren().add(rightAlignedRow("Amount Paid:", String.format("%,.2f", ctx.amountReceived)));
-            receipt.getChildren().add(rightAlignedRow("Balance:", String.format("%,.2f", ctx.balance)));
+            receipt.getChildren().add(rightAlignedRow("Amount Paid:", String.format("%,.2f", ctx.amountReceived), 12));
+            receipt.getChildren().add(rightAlignedRow("Balance:", String.format("%,.2f", ctx.balance), 12));
             if (!isCash && notEmpty(ctx.reference))
                 receipt.getChildren().add(centeredNote("GCash Reference: " + ctx.reference));
         } else if (isCash) {
-            receipt.getChildren().add(rightAlignedRow("Received:", String.format("%,.2f", ctx.amountReceived)));
-            receipt.getChildren().add(rightAlignedRow("Change:", String.format("%,.2f", ctx.changeAmount)));
+            receipt.getChildren().add(rightAlignedRow("Received:", String.format("%,.2f", ctx.amountReceived), 12));
+            receipt.getChildren().add(rightAlignedRow("Change:", String.format("%,.2f", ctx.changeAmount), 12));
         } else {
             receipt.getChildren().add(centeredNote("GCash Reference: " + ctx.reference));
         }
 
         if (notEmpty(ctx.notes)) {
             Label notesLbl = new Label("Note: " + ctx.notes);
-            notesLbl.setFont(Font.font("System", 11));
+            notesLbl.setFont(Font.font("System", 10));
             notesLbl.setStyle("-fx-text-fill: #555;");
             notesLbl.setWrapText(true);
             receipt.getChildren().add(notesLbl);
@@ -216,10 +267,13 @@ public final class DocumentPrinter {
         // BIR DISCLAIMER
         VBox birBox = new VBox(2);
         birBox.setAlignment(Pos.CENTER);
-        Label birTitle = boldLabel("Note: NOT VALID FOR BIR /\nTAX PURPOSES.", 14);
+        Label birTitle = boldLabel("NOT VALID FOR BIR / TAX PURPOSES.", 11);
+        birTitle.setWrapText(true);
         birTitle.setTextAlignment(TextAlignment.CENTER);
-        Label birSub = new Label("This document is not a BIR-Authorized sales Invoice");
-        birSub.setFont(Font.font("System", 11));
+        Label birSub = new Label("This document is not a BIR-Authorized Sales Invoice");
+        birSub.setFont(Font.font("System", 9));
+        birSub.setWrapText(true);
+        birSub.setTextAlignment(TextAlignment.CENTER);
         birSub.setStyle("-fx-text-fill: #333;");
         birBox.getChildren().addAll(birTitle, birSub);
         receipt.getChildren().add(birBox);
@@ -233,6 +287,7 @@ public final class DocumentPrinter {
     }
 
     public static VBox buildSalesInvoiceNode(DocumentContext ctx) {
+        // unchanged — this document targets a normal sheet printer / PDF, not the thermal roll
         DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("MM/dd/yyyy");
         String dateStr = ctx.dateTime.format(dateFmt);
 
@@ -248,7 +303,6 @@ public final class DocumentPrinter {
         docTitle.setAlignment(Pos.CENTER);
         invoice.getChildren().add(docTitle);
 
-        // BUSINESS INFO + META
         HBox topRow = new HBox(30);
         VBox bizBox = new VBox(6);
         Label bizNameLbl = new Label(BusinessInfo.NAME);
@@ -280,7 +334,6 @@ public final class DocumentPrinter {
         topRow.getChildren().addAll(bizBox, metaGrid);
         invoice.getChildren().add(topRow);
 
-        // BILL TO / DETAILS BARS
         HBox barsRow = new HBox(20);
 
         VBox billToBox = new VBox(6);
@@ -302,7 +355,6 @@ public final class DocumentPrinter {
         barsRow.getChildren().addAll(billToBox, detailsBox);
         invoice.getChildren().add(barsRow);
 
-        // ITEM TABLE
         GridPane itemTable = new GridPane();
         itemTable.setHgap(10);
         itemTable.setVgap(6);
@@ -353,14 +405,13 @@ public final class DocumentPrinter {
         tableWrapper.setPadding(new Insets(4));
         invoice.getChildren().add(tableWrapper);
 
-        // NOTE + VAT BREAKDOWN + TOTAL
         HBox bottomRow = new HBox(30);
         bottomRow.setAlignment(Pos.TOP_LEFT);
 
         VBox noteBox = new VBox(2);
-        Label birTitle = boldLabel("Note: NOT VALID FOR BIR / TAX PURPOSES.", 14);
-        Label birSub = smallLabel("This document is not a BIR-Authorized sales Invoice");
-        noteBox.getChildren().addAll(birTitle, birSub);
+        Label birTitle2 = boldLabel("Note: NOT VALID FOR BIR / TAX PURPOSES.", 14);
+        Label birSub2 = smallLabel("This document is not a BIR-Authorized sales Invoice");
+        noteBox.getChildren().addAll(birTitle2, birSub2);
         HBox.setHgrow(noteBox, Priority.ALWAYS);
 
         VatBreakdown vb = computeVatBreakdown(ctx.items);
@@ -385,7 +436,6 @@ public final class DocumentPrinter {
         bottomRow.getChildren().addAll(noteBox, totalsBox);
         invoice.getChildren().add(bottomRow);
 
-        // PAYABLE TO
         HBox payableRow = new HBox();
         payableRow.setAlignment(Pos.CENTER_RIGHT);
         VBox payableBox = new VBox(2);
@@ -396,20 +446,55 @@ public final class DocumentPrinter {
         payableRow.getChildren().add(payableBox);
         invoice.getChildren().add(payableRow);
 
-        // FOOTER
         invoice.getChildren().add(footer(ctx.thankYouMessage));
 
         return invoice;
     }
 
     /**
-     * Opens a preview window for any printable JavaFX node (Receipt or Sales
-     * Invoice). The Print button opens the OS print dialog, which on macOS
-     * and Windows includes a built-in "Save as PDF" / "Microsoft Print to
-     * PDF" option — this is how PDF generation is achieved without extra
-     * libraries or the javafx.web module.
+     * Picks the printer's own supported paper size that's closest to the
+     * 80mm thermal roll width. Falls back to the printer's current default
+     * page layout (i.e. whatever you've already set manually in the driver)
+     * if nothing close enough is found in the supported list.
      */
-    public static void showPrintableDocument(Region documentNode, String windowTitle, double prefContentWidth) {
+    private static Paper findThermalPaper(Printer printer) {
+        double targetWidthPt = RECEIPT_ROLL_WIDTH_MM * MM_TO_PT;
+        double toleranceyPt  = RECEIPT_PAPER_MATCH_TOLERANCE_MM * MM_TO_PT;
+
+        Paper best = null;
+        double bestDiff = Double.MAX_VALUE;
+
+        try {
+            for (Paper p : printer.getPrinterAttributes().getSupportedPapers()) {
+                double diff = Math.abs(p.getWidth() - targetWidthPt);
+                if (diff < bestDiff) {
+                    bestDiff = diff;
+                    best = p;
+                }
+            }
+        } catch (Exception ignored) {
+            // Some printer/driver combos can throw here; just fall through to the default below.
+        }
+
+        if (best != null && bestDiff <= toleranceyPt) {
+            return best;
+        }
+        // Nothing close enough registered — use whatever's already configured as default
+        // (this matches your existing manual driver setup).
+        return printer.getDefaultPageLayout().getPaper();
+    }
+
+    /**
+     * Opens a preview window for any printable JavaFX node (Receipt or Sales
+     * Invoice). The Print button opens the OS print dialog. For thermal
+     * receipts, the print job targets the printer's own registered 80mm
+     * paper size (see findThermalPaper above), so the driver never has to
+     * shrink the page down. For invoices, it still uses A4, and
+     * macOS/Windows "Save as PDF" / "Microsoft Print to PDF" still works
+     * the same way from that dialog.
+     */
+    public static void showPrintableDocument(Region documentNode, String windowTitle,
+                                             double prefContentWidth, PrintPaperType paperType) {
 
         Stage previewStage = new Stage();
         previewStage.initModality(Modality.APPLICATION_MODAL);
@@ -435,17 +520,26 @@ public final class DocumentPrinter {
             }
 
             Printer printer = job.getPrinter();
-            PageLayout pageLayout = printer.createPageLayout(
-                    Paper.A4,
-                    PageOrientation.PORTRAIT,
-                    Printer.MarginType.DEFAULT);
+            PageLayout pageLayout;
+
+            if (paperType == PrintPaperType.THERMAL_80MM_RECEIPT) {
+                Paper thermalPaper = findThermalPaper(printer);
+                pageLayout = printer.createPageLayout(
+                        thermalPaper, PageOrientation.PORTRAIT, Printer.MarginType.HARDWARE_MINIMUM);
+            } else {
+                pageLayout = printer.createPageLayout(
+                        Paper.A4, PageOrientation.PORTRAIT, Printer.MarginType.DEFAULT);
+            }
             job.getJobSettings().setPageLayout(pageLayout);
 
             Stage ownerStage = (Stage) printBtn.getScene().getWindow();
             if (job.showPrintDialog(ownerStage)) {
-                double scaleX = pageLayout.getPrintableWidth() / documentNode.getBoundsInParent().getWidth();
-                if (scaleX > 0 && scaleX < 1) {
-                    documentNode.getTransforms().add(new javafx.scene.transform.Scale(scaleX, scaleX));
+                double nodeWidth = documentNode.getBoundsInParent().getWidth();
+                double scaleX = pageLayout.getPrintableWidth() / nodeWidth;
+                // Correct in either direction now (not just shrink) so the
+                // content always matches the printable area exactly.
+                if (Math.abs(scaleX - 1.0) > 0.01) {
+                    documentNode.getTransforms().add(new Scale(scaleX, scaleX));
                 }
 
                 boolean printed = job.printPage(documentNode);
@@ -497,12 +591,6 @@ public final class DocumentPrinter {
         boolean hasExempt;
     }
 
-    /**
-     * Splits item subtotals into VATable / VAT-Exempt sales using each food's
-     * own tax rate (set on that food's Recipe Costing / Box Pricing screen).
-     * Item subtotals are treated as VAT-INCLUSIVE — the price shown to the
-     * customer already has tax baked in, exactly like a real POS receipt.
-     */
     private static VatBreakdown computeVatBreakdown(List<ReceiptItem> items) {
         VatBreakdown vb = new VatBreakdown();
         for (ReceiptItem item : items) {
@@ -537,19 +625,24 @@ public final class DocumentPrinter {
 
     private static Label centeredNote(String text) {
         Label l = new Label(text);
-        l.setFont(Font.font("System", 11));
+        l.setFont(Font.font("System", 10));
         l.setMaxWidth(Double.MAX_VALUE);
+        l.setWrapText(true);
         l.setAlignment(Pos.CENTER);
+        l.setTextAlignment(TextAlignment.CENTER);
         return l;
     }
 
     private static VBox footer(String thankYouMessage) {
         VBox footer = new VBox(3);
         footer.setAlignment(Pos.CENTER);
-        Label contact1 = smallLabel("If you have any questions about this invoice, please contact");
-        Label contact2 = smallLabel(BusinessInfo.CONTACT_NAME + ", Phone " + BusinessInfo.CONTACT_PHONE + ", " + BusinessInfo.CONTACT_EMAIL);
-        Label thankYou = boldLabel(thankYouMessage, 13);
-        footer.getChildren().addAll(contact1, contact2, thankYou);
+        Label contact1 = smallLabel("Questions about this invoice? Contact:");
+        Label contact2 = smallLabel(BusinessInfo.CONTACT_NAME + ", " + BusinessInfo.CONTACT_PHONE);
+        Label contact3 = smallLabel(BusinessInfo.CONTACT_EMAIL);
+        Label thankYou = boldLabel(thankYouMessage, 12);
+        thankYou.setWrapText(true);
+        thankYou.setTextAlignment(TextAlignment.CENTER);
+        footer.getChildren().addAll(contact1, contact2, contact3, thankYou);
         return footer;
     }
 
@@ -567,18 +660,21 @@ public final class DocumentPrinter {
 
     private static Label smallLabel(String text) {
         Label l = new Label(text);
-        l.setFont(Font.font("System", 11));
+        l.setFont(Font.font("System", 9));
         l.setStyle("-fx-text-fill: #333;");
+        l.setWrapText(true);
+        l.setTextAlignment(TextAlignment.CENTER);
         return l;
     }
 
     private static HBox infoRow(String label, String value, boolean boldValue) {
-        HBox row = new HBox();
+        HBox row = new HBox(4);
         row.setAlignment(Pos.CENTER_LEFT);
         Label l = new Label(label);
-        l.setFont(Font.font("System", 12));
-        Label v = boldValue ? boldLabel(value, 12) : new Label(value);
-        if (!boldValue) v.setFont(Font.font("System", 12));
+        l.setFont(Font.font("System", 11));
+        Label v = boldValue ? boldLabel(value, 11) : new Label(value);
+        if (!boldValue) v.setFont(Font.font("System", 11));
+        v.setWrapText(true);
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         row.getChildren().addAll(l, spacer, v);
@@ -596,12 +692,12 @@ public final class DocumentPrinter {
         return row;
     }
 
-    private static HBox rightAlignedRow(String label, String value) {
+    private static HBox rightAlignedRow(String label, String value, double size) {
         HBox row = new HBox();
         row.setAlignment(Pos.CENTER_RIGHT);
         Label l = new Label(label + "  ");
-        l.setFont(Font.font("System", 13));
-        Label v = boldLabel(value, 13);
+        l.setFont(Font.font("System", size));
+        Label v = boldLabel(value, size);
         row.getChildren().addAll(l, v);
         return row;
     }

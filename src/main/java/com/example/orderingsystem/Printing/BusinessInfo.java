@@ -4,7 +4,7 @@ package com.example.orderingsystem.Printing;
 public final class BusinessInfo {
     private BusinessInfo() {}
 
-    public static final String NAME          = "Zeny's and Kids Cuisine";
+    public static final String NAME          = "Zeny's Cuisine";
     public static final String ADDRESS       = "376 Banana St. NAPICO Manggahan Pasig City";
     public static final String PHONE         = "(02) 7955 3994";
     public static final String WEBSITE       = "www.facebook.com/zenyscuisine";

@@ -890,7 +890,9 @@ public class OrderController {
                 selectedDeliveryTime, LocalDateTime.now(), cartItems);
 
         VBox receiptNode = DocumentPrinter.buildReceiptNode(ctx);
-        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt Preview (Unsaved Order)", 480);
+        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt Preview (Unsaved Order)",
+                DocumentPrinter.RECEIPT_WIDTH, DocumentPrinter.PrintPaperType.THERMAL_80MM_RECEIPT);
+
     }
 
     /** Reprints the receipt for the most recently PLACED order, with its real ID + invoice #. */
@@ -908,7 +910,8 @@ public class OrderController {
                 lastOrderDateTime, lastOrderItems);
 
         VBox receiptNode = DocumentPrinter.buildReceiptNode(ctx);
-        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt — Order #" + lastOrderId, 480);
+        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt — Order #" + lastOrderId,
+                DocumentPrinter.RECEIPT_WIDTH, DocumentPrinter.PrintPaperType.THERMAL_80MM_RECEIPT);
     }
 
     // ── Sales Invoice ────────────────────────────────────────────────────────
@@ -947,7 +950,8 @@ public class OrderController {
                 selectedDeliveryTime, LocalDateTime.now(), cartItems);
 
         VBox invoiceNode = DocumentPrinter.buildSalesInvoiceNode(ctx);
-        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice Preview (Unsaved Order)", 960);
+        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice Preview (Unsaved Order)",
+                DocumentPrinter.INVOICE_WIDTH, DocumentPrinter.PrintPaperType.A4_SHEET);
     }
 
     /** Reprints the invoice for the most recently PLACED order, with its real ID + invoice #. */
@@ -969,7 +973,8 @@ public class OrderController {
                 lastOrderDateTime, lastOrderItems);
 
         VBox invoiceNode = DocumentPrinter.buildSalesInvoiceNode(ctx);
-        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice — Order #" + lastOrderId, 960);
+        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice — Order #" + lastOrderId,
+                DocumentPrinter.INVOICE_WIDTH, DocumentPrinter.PrintPaperType.A4_SHEET);
     }
 
     // ── Shared context / item builders ──────────────────────────────────────

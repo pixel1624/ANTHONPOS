@@ -1810,6 +1810,7 @@ public class ReservationController {
         }
     }
 
+    // in printLastEventReceipt():
     private void printLastEventReceipt() {
         if (lastEventReservationId <= 0) {
             showWarningAlert("No completed event reservation available to print yet.");
@@ -1819,9 +1820,11 @@ public class ReservationController {
                 String.valueOf(lastEventReservationId),
                 lastEventInvoiceNumber != null ? lastEventInvoiceNumber : "N/A");
         VBox receiptNode = DocumentPrinter.buildReceiptNode(ctx);
-        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt — Reservation #" + lastEventReservationId, 480);
+        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt — Reservation #" + lastEventReservationId,
+                DocumentPrinter.RECEIPT_WIDTH, DocumentPrinter.PrintPaperType.THERMAL_80MM_RECEIPT);
     }
 
+    // in printLastEventInvoice():
     private void printLastEventInvoice() {
         if (lastEventReservationId <= 0) {
             showWarningAlert("No completed event reservation available to invoice yet.");
@@ -1831,7 +1834,8 @@ public class ReservationController {
                 String.valueOf(lastEventReservationId),
                 lastEventInvoiceNumber != null ? lastEventInvoiceNumber : "N/A");
         VBox invoiceNode = DocumentPrinter.buildSalesInvoiceNode(ctx);
-        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice — Reservation #" + lastEventReservationId, 960);
+        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice — Reservation #" + lastEventReservationId,
+                DocumentPrinter.INVOICE_WIDTH, DocumentPrinter.PrintPaperType.A4_SHEET);
     }
 
     /**
@@ -1899,6 +1903,7 @@ public class ReservationController {
     }
 
     /** Builds a receipt PREVIEW from whatever is currently in the food cart (not yet saved). */
+    // in printFoodReceiptFromCurrentCart():
     private void printFoodReceiptFromCurrentCart() {
         String name = foodNameField.getText().trim();
         if (name.isEmpty()) {
@@ -1914,9 +1919,11 @@ public class ReservationController {
                 foodNotesField.getText().trim(),
                 LocalDateTime.now(), foodCartItems);
         VBox receiptNode = DocumentPrinter.buildReceiptNode(ctx);
-        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt Preview (Unsaved Reservation)", 480);
+        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt Preview (Unsaved Reservation)",
+                DocumentPrinter.RECEIPT_WIDTH, DocumentPrinter.PrintPaperType.THERMAL_80MM_RECEIPT);
     }
 
+    // in printFoodInvoiceFromCurrentCart():
     private void printFoodInvoiceFromCurrentCart() {
         String name = foodNameField.getText().trim();
         if (name.isEmpty()) {
@@ -1932,9 +1939,11 @@ public class ReservationController {
                 foodNotesField.getText().trim(),
                 LocalDateTime.now(), foodCartItems);
         VBox invoiceNode = DocumentPrinter.buildSalesInvoiceNode(ctx);
-        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice Preview (Unsaved Reservation)", 960);
+        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice Preview (Unsaved Reservation)",
+                DocumentPrinter.INVOICE_WIDTH, DocumentPrinter.PrintPaperType.A4_SHEET);
     }
 
+    // in printLastFoodReceipt():
     private void printLastFoodReceipt() {
         if (lastFoodReservationId <= 0 || lastFoodItems.isEmpty()) {
             showWarningAlert("No completed food reservation available to print yet.");
@@ -1947,9 +1956,11 @@ public class ReservationController {
                 lastFoodPaymentMethod, lastFoodPaymentType, lastFoodAmountPaid,
                 lastFoodNotes, lastFoodDateTime, lastFoodItems);
         VBox receiptNode = DocumentPrinter.buildReceiptNode(ctx);
-        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt — Reservation #" + lastFoodReservationId, 480);
+        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt — Reservation #" + lastFoodReservationId,
+                DocumentPrinter.RECEIPT_WIDTH, DocumentPrinter.PrintPaperType.THERMAL_80MM_RECEIPT);
     }
 
+    // in printLastFoodInvoice():
     private void printLastFoodInvoice() {
         if (lastFoodReservationId <= 0 || lastFoodItems.isEmpty()) {
             showWarningAlert("No completed food reservation available to invoice yet.");
@@ -1962,7 +1973,8 @@ public class ReservationController {
                 lastFoodPaymentMethod, lastFoodPaymentType, lastFoodAmountPaid,
                 lastFoodNotes, lastFoodDateTime, lastFoodItems);
         VBox invoiceNode = DocumentPrinter.buildSalesInvoiceNode(ctx);
-        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice — Reservation #" + lastFoodReservationId, 960);
+        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice — Reservation #" + lastFoodReservationId,
+                DocumentPrinter.INVOICE_WIDTH, DocumentPrinter.PrintPaperType.A4_SHEET);
     }
 
     /** Assembles a DocumentContext for a FOOD reservation (preview or reprint). */
