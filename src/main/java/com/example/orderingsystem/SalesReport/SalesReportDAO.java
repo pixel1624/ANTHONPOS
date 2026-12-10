@@ -11,6 +11,28 @@ import java.util.Map;
 
 public class SalesReportDAO {
 
+    private static final String IS_FOOD_RES =
+            "UPPER(TRIM(COALESCE(type_of_reservation, ''))) = 'FOOD'";
+    private static final String IS_EVENT_RES =
+            "UPPER(TRIM(COALESCE(type_of_reservation, ''))) != 'FOOD'";
+    private static final String IS_FOOD_RES_R =
+            "UPPER(TRIM(COALESCE(r.type_of_reservation, ''))) = 'FOOD'";
+    private static final String IS_COMPLETED_RES =
+            "UPPER(TRIM(COALESCE(status_of_order, ''))) = 'COMPLETED'";
+    private static final String IS_COMPLETED_RES_R =
+            "UPPER(TRIM(COALESCE(r.status_of_order, ''))) = 'COMPLETED'";
+    private static final String IS_CANCELLED_RES =
+            "UPPER(TRIM(COALESCE(status_of_order, ''))) = 'CANCELLED'";
+    private static final String IS_PENDING_RES =
+            "(status_of_order IS NULL OR TRIM(status_of_order) = '' " +
+                    "OR UPPER(TRIM(status_of_order)) IN ('PENDING','CONFIRMED'))";
+    private static final String SAFE_RES_DATE =
+            "(CASE WHEN SUBSTRING(TRIM(COALESCE(date, '')), 1, 10) ~ '^\\d{4}-\\d{2}-\\d{2}$' " +
+                    "THEN CAST(SUBSTRING(TRIM(date), 1, 10) AS DATE) ELSE NULL END)";
+    private static final String SAFE_RES_DATE_R =
+            "(CASE WHEN SUBSTRING(TRIM(COALESCE(r.date, '')), 1, 10) ~ '^\\d{4}-\\d{2}-\\d{2}$' " +
+                    "THEN CAST(SUBSTRING(TRIM(r.date), 1, 10) AS DATE) ELSE NULL END)";
+
     private void ensureReservationFoodItemsTable() {
         String sql = "CREATE TABLE IF NOT EXISTS reservation_food_items (" +
                 "id BIGSERIAL PRIMARY KEY, " +
@@ -61,8 +83,8 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
-                             "AND CAST(SUBSTRING(date,1,10) AS DATE)=?")) {
+                             "WHERE " + IS_FOOD_RES + " AND " + IS_COMPLETED_RES + " " +
+                             "AND " + SAFE_RES_DATE + "=?")) {
             ps.setDate(1, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) foodResToday = rs.getDouble(1);
@@ -71,8 +93,8 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
-                             "AND CAST(SUBSTRING(date,1,10) AS DATE)=?")) {
+                             "WHERE " + IS_EVENT_RES + " AND " + IS_COMPLETED_RES + " " +
+                             "AND " + SAFE_RES_DATE + "=?")) {
             ps.setDate(1, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) eventResToday = rs.getDouble(1);
@@ -92,8 +114,8 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
-                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+                             "WHERE " + IS_FOOD_RES + " AND " + IS_COMPLETED_RES + " " +
+                             "AND " + SAFE_RES_DATE + " BETWEEN ? AND ?")) {
             ps.setDate(1, Date.valueOf(weekStart)); ps.setDate(2, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) foodResWeek = rs.getDouble(1);
@@ -101,8 +123,8 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
-                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+                             "WHERE " + IS_EVENT_RES + " AND " + IS_COMPLETED_RES + " " +
+                             "AND " + SAFE_RES_DATE + " BETWEEN ? AND ?")) {
             ps.setDate(1, Date.valueOf(weekStart)); ps.setDate(2, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) eventResWeek = rs.getDouble(1);
@@ -122,8 +144,8 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
-                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+                             "WHERE " + IS_FOOD_RES + " AND " + IS_COMPLETED_RES + " " +
+                             "AND " + SAFE_RES_DATE + " BETWEEN ? AND ?")) {
             ps.setDate(1, Date.valueOf(monthStart)); ps.setDate(2, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) foodResMonth = rs.getDouble(1);
@@ -131,8 +153,8 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
-                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+                             "WHERE " + IS_EVENT_RES + " AND " + IS_COMPLETED_RES + " " +
+                             "AND " + SAFE_RES_DATE + " BETWEEN ? AND ?")) {
             ps.setDate(1, Date.valueOf(monthStart)); ps.setDate(2, Date.valueOf(today));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) eventResMonth = rs.getDouble(1);
@@ -142,6 +164,7 @@ public class SalesReportDAO {
         int periodOrdersCompleted = 0;
         String orderStatsSql =
                 "SELECT " +
+                        "  COUNT(*) AS total_orders, " +
                         "  COALESCE(SUM(CASE WHEN status='Pending'   THEN 1 ELSE 0 END),0) AS pending, " +
                         "  COALESCE(SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END),0) AS completed, " +
                         "  COALESCE(SUM(CASE WHEN status='Cancelled' THEN 1 ELSE 0 END),0) AS cancelled, " +
@@ -153,6 +176,7 @@ public class SalesReportDAO {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
+                s.setPeriodRegularOrderTotal(rs.getInt("total_orders"));
                 s.setOrderRevenue(rs.getDouble("order_rev"));
                 s.setAverageOrderValue(rs.getDouble("avg_order"));
                 s.setPendingOrders(rs.getInt("pending"));
@@ -168,18 +192,19 @@ public class SalesReportDAO {
         int periodFoodResCompleted = 0;
         String foodResStatsSql =
                 "SELECT " +
-                        "  COALESCE(SUM(CASE WHEN status_of_order IS NULL " +
-                        "     OR UPPER(TRIM(status_of_order)) IN ('PENDING','CONFIRMED') THEN 1 ELSE 0 END),0) AS pending, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN 1 ELSE 0 END),0) AS completed, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Cancelled' THEN 1 ELSE 0 END),0) AS cancelled, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN price ELSE 0 END),0) AS food_res_rev " +
-                        "FROM reservation WHERE UPPER(type_of_reservation)='FOOD' " +
-                        "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?";
+                        "  COUNT(*) AS total_food_res, " +
+                        "  COALESCE(SUM(CASE WHEN " + IS_PENDING_RES + " THEN 1 ELSE 0 END),0) AS pending, " +
+                        "  COALESCE(SUM(CASE WHEN " + IS_COMPLETED_RES + " THEN 1 ELSE 0 END),0) AS completed, " +
+                        "  COALESCE(SUM(CASE WHEN " + IS_CANCELLED_RES + " THEN 1 ELSE 0 END),0) AS cancelled, " +
+                        "  COALESCE(SUM(CASE WHEN " + IS_COMPLETED_RES + " THEN price ELSE 0 END),0) AS food_res_rev " +
+                        "FROM reservation WHERE " + IS_FOOD_RES + " " +
+                        "AND " + SAFE_RES_DATE + " BETWEEN ? AND ?";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(foodResStatsSql)) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
+                s.setPeriodFoodResTotal(rs.getInt("total_food_res"));
                 s.setPendingFoodReservations(rs.getInt("pending"));
                 periodFoodResCompleted = rs.getInt("completed");
                 s.setCompletedFoodReservations(periodFoodResCompleted);
@@ -191,19 +216,19 @@ public class SalesReportDAO {
         String eventResStatsSql =
                 "SELECT " +
                         "  COUNT(*) AS total_res, " +
-                        "  COALESCE(SUM(CASE WHEN status_of_order IS NULL " +
-                        "     OR UPPER(TRIM(status_of_order)) IN ('PENDING','CONFIRMED') THEN 1 ELSE 0 END),0) AS pending, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN 1 ELSE 0 END),0) AS completed, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Cancelled' THEN 1 ELSE 0 END),0) AS cancelled, " +
-                        "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN price ELSE 0 END),0) AS event_res_rev " +
-                        "FROM reservation WHERE UPPER(type_of_reservation)!='FOOD' " +
-                        "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?";
+                        "  COALESCE(SUM(CASE WHEN " + IS_PENDING_RES + " THEN 1 ELSE 0 END),0) AS pending, " +
+                        "  COALESCE(SUM(CASE WHEN " + IS_COMPLETED_RES + " THEN 1 ELSE 0 END),0) AS completed, " +
+                        "  COALESCE(SUM(CASE WHEN " + IS_CANCELLED_RES + " THEN 1 ELSE 0 END),0) AS cancelled, " +
+                        "  COALESCE(SUM(CASE WHEN " + IS_COMPLETED_RES + " THEN price ELSE 0 END),0) AS event_res_rev " +
+                        "FROM reservation WHERE " + IS_EVENT_RES + " " +
+                        "AND " + SAFE_RES_DATE + " BETWEEN ? AND ?";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(eventResStatsSql)) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
                 s.setTotalReservations(rs.getInt("total_res"));
+                s.setPeriodEventResTotal(rs.getInt("total_res"));
                 s.setPendingReservations(rs.getInt("pending"));
                 s.setCompletedReservations(rs.getInt("completed"));
                 s.setCancelledReservations(rs.getInt("cancelled"));
@@ -222,7 +247,9 @@ public class SalesReportDAO {
                              "FROM orders")) {
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
-                allTimePending   += rs.getInt("p");
+                int orderAllPending = rs.getInt("p");
+                s.setRawOrderPending(orderAllPending);
+                allTimePending   += orderAllPending;
                 allTimeCompleted += rs.getInt("c");
                 allTimeCancelled += rs.getInt("x");
             }
@@ -230,14 +257,15 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT " +
-                             "  COALESCE(SUM(CASE WHEN status_of_order IS NULL " +
-                             "    OR UPPER(TRIM(status_of_order)) IN ('PENDING','CONFIRMED') THEN 1 ELSE 0 END),0) AS p, " +
-                             "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN 1 ELSE 0 END),0) AS c, " +
-                             "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Cancelled' THEN 1 ELSE 0 END),0) AS x " +
-                             "FROM reservation WHERE UPPER(type_of_reservation)='FOOD'")) {
+                             "  COALESCE(SUM(CASE WHEN " + IS_PENDING_RES + " THEN 1 ELSE 0 END),0) AS p, " +
+                             "  COALESCE(SUM(CASE WHEN " + IS_COMPLETED_RES + " THEN 1 ELSE 0 END),0) AS c, " +
+                             "  COALESCE(SUM(CASE WHEN " + IS_CANCELLED_RES + " THEN 1 ELSE 0 END),0) AS x " +
+                             "FROM reservation WHERE " + IS_FOOD_RES)) {
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
-                allTimePending   += rs.getInt("p");
+                int foodAllPending = rs.getInt("p");
+                s.setPendingFoodReservations(foodAllPending);
+                allTimePending   += foodAllPending;
                 allTimeCompleted += rs.getInt("c");
                 allTimeCancelled += rs.getInt("x");
             }
@@ -245,14 +273,15 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT " +
-                             "  COALESCE(SUM(CASE WHEN status_of_order IS NULL " +
-                             "    OR UPPER(TRIM(status_of_order)) IN ('PENDING','CONFIRMED') THEN 1 ELSE 0 END),0) AS p, " +
-                             "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Completed' THEN 1 ELSE 0 END),0) AS c, " +
-                             "  COALESCE(SUM(CASE WHEN TRIM(status_of_order)='Cancelled' THEN 1 ELSE 0 END),0) AS x " +
-                             "FROM reservation WHERE UPPER(type_of_reservation)!='FOOD'")) {
+                             "  COALESCE(SUM(CASE WHEN " + IS_PENDING_RES + " THEN 1 ELSE 0 END),0) AS p, " +
+                             "  COALESCE(SUM(CASE WHEN " + IS_COMPLETED_RES + " THEN 1 ELSE 0 END),0) AS c, " +
+                             "  COALESCE(SUM(CASE WHEN " + IS_CANCELLED_RES + " THEN 1 ELSE 0 END),0) AS x " +
+                             "FROM reservation WHERE " + IS_EVENT_RES)) {
             ResultSet rs = ps.executeQuery();
             if (rs.next()) {
-                allTimePending   += rs.getInt("p");
+                int eventAllPending = rs.getInt("p");
+                s.setPendingReservations(eventAllPending);
+                allTimePending   += eventAllPending;
                 allTimeCompleted += rs.getInt("c");
                 allTimeCancelled += rs.getInt("x");
             }
@@ -286,12 +315,12 @@ public class SalesReportDAO {
                         "  FROM orders WHERE status='Completed' AND DATE(order_date) BETWEEN ? AND ? " +
                         "  GROUP BY DATE(order_date) " +
                         "  UNION ALL " +
-                        "  SELECT CAST(SUBSTRING(date,1,10) AS DATE) AS sale_date, COUNT(*) AS order_count, " +
+                        "  SELECT " + SAFE_RES_DATE + " AS sale_date, COUNT(*) AS order_count, " +
                         "    COALESCE(SUM(price),0) AS revenue, 0 AS regular_orders, COUNT(*) AS food_res " +
-                        "  FROM reservation WHERE UPPER(type_of_reservation)='FOOD' " +
-                        "  AND status_of_order='Completed' " +
-                        "  AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ? " +
-                        "  GROUP BY CAST(SUBSTRING(date,1,10) AS DATE) " +
+                        "  FROM reservation WHERE " + IS_FOOD_RES + " " +
+                        "  AND " + IS_COMPLETED_RES + " " +
+                        "  AND " + SAFE_RES_DATE + " BETWEEN ? AND ? " +
+                        "  GROUP BY " + SAFE_RES_DATE + " " +
                         ") combined GROUP BY sale_date ORDER BY sale_date DESC";
 
         List<SalesReportModel.OrderSalesRow> list = new ArrayList<>();
@@ -316,9 +345,9 @@ public class SalesReportDAO {
         String sql =
                 "SELECT COALESCE(NULLIF(TRIM(package_name),''),'Unknown Package') AS pkg_name, " +
                         "  COUNT(*) AS bookings, COALESCE(SUM(price),0) AS revenue " +
-                        "FROM reservation WHERE UPPER(type_of_reservation)!='FOOD' " +
-                        "AND status_of_order='Completed' " +
-                        "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "FROM reservation WHERE " + IS_EVENT_RES + " " +
+                        "AND " + IS_COMPLETED_RES + " " +
+                        "AND " + SAFE_RES_DATE + " BETWEEN ? AND ? " +
                         "GROUP BY COALESCE(NULLIF(TRIM(package_name),''),'Unknown Package') " +
                         "ORDER BY revenue DESC";
 
@@ -352,8 +381,8 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
-                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+                             "WHERE " + IS_FOOD_RES + " AND " + IS_COMPLETED_RES + " " +
+                             "AND " + SAFE_RES_DATE + " BETWEEN ? AND ?")) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) foodResRev = rs.getDouble(1);
@@ -361,8 +390,8 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
-                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+                             "WHERE " + IS_EVENT_RES + " AND " + IS_COMPLETED_RES + " " +
+                             "AND " + SAFE_RES_DATE + " BETWEEN ? AND ?")) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) eventResRev = rs.getDouble(1);
@@ -395,9 +424,9 @@ public class SalesReportDAO {
                         "    COALESCE(SUM(rfi.quantity * rfi.price),0) AS revenue " +
                         "  FROM reservation_food_items rfi " +
                         "  INNER JOIN reservation r ON rfi.reservation_id = r.id " +
-                        "  WHERE r.status_of_order='Completed' " +
-                        "  AND UPPER(r.type_of_reservation)='FOOD' " +
-                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  WHERE " + IS_COMPLETED_RES_R + " " +
+                        "  AND " + IS_FOOD_RES_R + " " +
+                        "  AND " + SAFE_RES_DATE_R + " BETWEEN ? AND ? " +
                         "  GROUP BY rfi.food_name " +
                         ") combined " +
                         "GROUP BY food_name ORDER BY qty_sold DESC LIMIT 20";
@@ -431,9 +460,8 @@ public class SalesReportDAO {
                         "  SELECT COALESCE(NULLIF(TRIM(payment_method),''),'Cash') AS payment_method, " +
                         "    price AS revenue, 1 AS txn_count " +
                         "  FROM reservation " +
-                        "  WHERE UPPER(type_of_reservation)='FOOD' " +
-                        "  AND status_of_order='Completed' " +
-                        "  AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  WHERE " + IS_COMPLETED_RES + " " +
+                        "  AND " + SAFE_RES_DATE + " BETWEEN ? AND ? " +
                         ") combined " +
                         "GROUP BY payment_method ORDER BY revenue DESC";
 
@@ -476,9 +504,9 @@ public class SalesReportDAO {
                         "  INNER JOIN reservation r ON rfi.reservation_id = r.id " +
                         "  INNER JOIN menu_ingredients mi ON mi.food_id = rfi.food_id " +
                         "  INNER JOIN inventory i ON i.id = mi.inventory_id " +
-                        "  WHERE r.status_of_order='Completed' " +
-                        "  AND UPPER(r.type_of_reservation)='FOOD' " +
-                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  WHERE " + IS_COMPLETED_RES_R + " " +
+                        "  AND " + IS_FOOD_RES_R + " " +
+                        "  AND " + SAFE_RES_DATE_R + " BETWEEN ? AND ? " +
                         "  GROUP BY i.ingredient_name, i.unit " +
                         ") combined " +
                         "GROUP BY ingredient_name, unit ORDER BY total_cost DESC";
@@ -521,9 +549,9 @@ public class SalesReportDAO {
                         "  FROM reservation_packaging rp " +
                         "  INNER JOIN reservation r ON rp.reservation_id = r.id " +
                         "  INNER JOIN packaging p ON p.id = rp.packaging_id " +
-                        "  WHERE r.status_of_order = 'Completed' " +
-                        "  AND UPPER(r.type_of_reservation) = 'FOOD' " +
-                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  WHERE " + IS_COMPLETED_RES_R + " " +
+                        "  AND " + IS_FOOD_RES_R + " " +
+                        "  AND " + SAFE_RES_DATE_R + " BETWEEN ? AND ? " +
                         "  GROUP BY p.packaging_name, p.unit " +
                         ") combined " +
                         "GROUP BY packaging_name, unit ORDER BY total_cost DESC";
@@ -571,8 +599,8 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
-                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+                             "WHERE " + IS_FOOD_RES + " AND " + IS_COMPLETED_RES + " " +
+                             "AND " + SAFE_RES_DATE + " BETWEEN ? AND ?")) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) foodResRev = rs.getDouble(1);
@@ -584,8 +612,8 @@ public class SalesReportDAO {
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT COALESCE(SUM(price),0) FROM reservation " +
-                             "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
-                             "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ?")) {
+                             "WHERE " + IS_EVENT_RES + " AND " + IS_COMPLETED_RES + " " +
+                             "AND " + SAFE_RES_DATE + " BETWEEN ? AND ?")) {
             ps.setDate(1, Date.valueOf(startDate)); ps.setDate(2, Date.valueOf(endDate));
             ResultSet rs = ps.executeQuery();
             if (rs.next()) eventResRev = rs.getDouble(1);
@@ -611,8 +639,8 @@ public class SalesReportDAO {
                         "  INNER JOIN reservation r ON rfi.reservation_id=r.id " +
                         "  INNER JOIN menu_ingredients mi ON mi.food_id=rfi.food_id " +
                         "  INNER JOIN inventory i ON i.id=mi.inventory_id " +
-                        "  WHERE r.status_of_order='Completed' AND UPPER(r.type_of_reservation)='FOOD' " +
-                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  WHERE " + IS_COMPLETED_RES_R + " AND " + IS_FOOD_RES_R + " " +
+                        "  AND " + SAFE_RES_DATE_R + " BETWEEN ? AND ? " +
                         ") t";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(ingCostSql)) {
@@ -635,8 +663,8 @@ public class SalesReportDAO {
                         "  FROM reservation_packaging rp " +
                         "  INNER JOIN reservation r ON rp.reservation_id = r.id " +
                         "  INNER JOIN packaging p ON p.id = rp.packaging_id " +
-                        "  WHERE r.status_of_order = 'Completed' AND UPPER(r.type_of_reservation) = 'FOOD' " +
-                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  WHERE " + IS_COMPLETED_RES_R + " AND " + IS_FOOD_RES_R + " " +
+                        "  AND " + SAFE_RES_DATE_R + " BETWEEN ? AND ? " +
                         ") t";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(pkgCostSql)) {
@@ -659,8 +687,8 @@ public class SalesReportDAO {
 
         String sql =
                 "SELECT COALESCE(NULLIF(TRIM(status_of_order),''),'Pending') AS status, COUNT(*) AS cnt " +
-                        "FROM reservation WHERE UPPER(type_of_reservation)!='FOOD' " +
-                        "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "FROM reservation WHERE " + IS_EVENT_RES + " " +
+                        "AND " + SAFE_RES_DATE + " BETWEEN ? AND ? " +
                         "GROUP BY COALESCE(NULLIF(TRIM(status_of_order),''),'Pending') ORDER BY cnt DESC";
 
         List<SalesReportModel.ReservationStatusRow> list = new ArrayList<>();
@@ -680,8 +708,8 @@ public class SalesReportDAO {
 
         String sql =
                 "SELECT COALESCE(NULLIF(TRIM(status_of_order),''),'Pending') AS status, COUNT(*) AS cnt " +
-                        "FROM reservation WHERE UPPER(type_of_reservation)='FOOD' " +
-                        "AND CAST(SUBSTRING(date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "FROM reservation WHERE " + IS_FOOD_RES + " " +
+                        "AND " + SAFE_RES_DATE + " BETWEEN ? AND ? " +
                         "GROUP BY COALESCE(NULLIF(TRIM(status_of_order),''),'Pending') ORDER BY cnt DESC";
 
         List<SalesReportModel.ReservationStatusRow> list = new ArrayList<>();
@@ -698,44 +726,49 @@ public class SalesReportDAO {
 
     public List<SalesReportModel.MonthlyTrendRow> getMonthlyTrendReport() throws SQLException {
 
+        LocalDate windowStart = LocalDate.now().minusMonths(11).withDayOfMonth(1);
+
         String ordersSql =
                 "SELECT TO_CHAR(DATE_TRUNC('month',order_date),'YYYY-MM') AS mo, " +
                         "  COALESCE(SUM(total_amount),0) AS revenue FROM orders " +
                         "WHERE status='Completed' " +
-                        "AND order_date >= DATE_TRUNC('month',CURRENT_DATE) - INTERVAL '11 months' " +
+                        "AND DATE(order_date) >= ? " +
                         "GROUP BY DATE_TRUNC('month',order_date) ORDER BY DATE_TRUNC('month',order_date)";
 
         String foodResSql =
-                "SELECT TO_CHAR(DATE_TRUNC('month',CAST(SUBSTRING(date,1,10) AS DATE)),'YYYY-MM') AS mo, " +
+                "SELECT TO_CHAR(DATE_TRUNC('month'," + SAFE_RES_DATE + "),'YYYY-MM') AS mo, " +
                         "  COALESCE(SUM(price),0) AS revenue FROM reservation " +
-                        "WHERE UPPER(type_of_reservation)='FOOD' AND status_of_order='Completed' " +
-                        "AND CAST(SUBSTRING(date,1,10) AS DATE) >= DATE_TRUNC('month',CURRENT_DATE) - INTERVAL '11 months' " +
-                        "GROUP BY DATE_TRUNC('month',CAST(SUBSTRING(date,1,10) AS DATE)) ORDER BY mo";
+                        "WHERE " + IS_FOOD_RES + " AND " + IS_COMPLETED_RES + " " +
+                        "AND " + SAFE_RES_DATE + " >= ? " +
+                        "GROUP BY DATE_TRUNC('month'," + SAFE_RES_DATE + ") ORDER BY mo";
 
         String eventResSql =
-                "SELECT TO_CHAR(DATE_TRUNC('month',CAST(SUBSTRING(date,1,10) AS DATE)),'YYYY-MM') AS mo, " +
+                "SELECT TO_CHAR(DATE_TRUNC('month'," + SAFE_RES_DATE + "),'YYYY-MM') AS mo, " +
                         "  COALESCE(SUM(price),0) AS revenue FROM reservation " +
-                        "WHERE UPPER(type_of_reservation)!='FOOD' AND status_of_order='Completed' " +
-                        "AND CAST(SUBSTRING(date,1,10) AS DATE) >= DATE_TRUNC('month',CURRENT_DATE) - INTERVAL '11 months' " +
-                        "GROUP BY DATE_TRUNC('month',CAST(SUBSTRING(date,1,10) AS DATE)) ORDER BY mo";
+                        "WHERE " + IS_EVENT_RES + " AND " + IS_COMPLETED_RES + " " +
+                        "AND " + SAFE_RES_DATE + " >= ? " +
+                        "GROUP BY DATE_TRUNC('month'," + SAFE_RES_DATE + ") ORDER BY mo";
 
         Map<String, Double> ordersMap   = new LinkedHashMap<>();
         Map<String, Double> foodResMap  = new LinkedHashMap<>();
         Map<String, Double> eventResMap = new LinkedHashMap<>();
 
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(ordersSql);
-             ResultSet rs = ps.executeQuery()) {
+             PreparedStatement ps = c.prepareStatement(ordersSql)) {
+            ps.setDate(1, Date.valueOf(windowStart));
+            ResultSet rs = ps.executeQuery();
             while (rs.next()) ordersMap.put(rs.getString("mo"), rs.getDouble("revenue"));
         }
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(foodResSql);
-             ResultSet rs = ps.executeQuery()) {
+             PreparedStatement ps = c.prepareStatement(foodResSql)) {
+            ps.setDate(1, Date.valueOf(windowStart));
+            ResultSet rs = ps.executeQuery();
             while (rs.next()) foodResMap.put(rs.getString("mo"), rs.getDouble("revenue"));
         }
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(eventResSql);
-             ResultSet rs = ps.executeQuery()) {
+             PreparedStatement ps = c.prepareStatement(eventResSql)) {
+            ps.setDate(1, Date.valueOf(windowStart));
+            ResultSet rs = ps.executeQuery();
             while (rs.next()) eventResMap.put(rs.getString("mo"), rs.getDouble("revenue"));
         }
 
@@ -770,8 +803,8 @@ public class SalesReportDAO {
                         "  FROM reservation_food_items rfi INNER JOIN reservation r ON rfi.reservation_id=r.id " +
                         "  INNER JOIN menu_ingredients mi ON mi.food_id=rfi.food_id " +
                         "  INNER JOIN inventory i ON i.id=mi.inventory_id " +
-                        "  WHERE r.status_of_order='Completed' AND UPPER(r.type_of_reservation)='FOOD' " +
-                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  WHERE " + IS_COMPLETED_RES_R + " AND " + IS_FOOD_RES_R + " " +
+                        "  AND " + SAFE_RES_DATE_R + " BETWEEN ? AND ? " +
                         ") t";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
@@ -796,8 +829,8 @@ public class SalesReportDAO {
                         "  FROM reservation_packaging rp " +
                         "  INNER JOIN reservation r ON rp.reservation_id = r.id " +
                         "  INNER JOIN packaging p ON p.id = rp.packaging_id " +
-                        "  WHERE r.status_of_order = 'Completed' AND UPPER(r.type_of_reservation) = 'FOOD' " +
-                        "  AND CAST(SUBSTRING(r.date,1,10) AS DATE) BETWEEN ? AND ? " +
+                        "  WHERE " + IS_COMPLETED_RES_R + " AND " + IS_FOOD_RES_R + " " +
+                        "  AND " + SAFE_RES_DATE_R + " BETWEEN ? AND ? " +
                         ") t";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {

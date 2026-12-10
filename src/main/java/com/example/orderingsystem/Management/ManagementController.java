@@ -33,8 +33,10 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import com.example.orderingsystem.Home.MainController;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.LineChart;
+import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
@@ -62,10 +64,12 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
-public class ManagementController {
+public class ManagementController implements MainController.Refreshable {
 
     // ── Menu Management ───────────────────────────────────────────────────
     @FXML private ListView<Category> categoryList;
@@ -340,18 +344,27 @@ public class ManagementController {
      * This prevents shorter tabs from inheriting the height of the Charts tab
      * and leaving a large unused gray area underneath their content.
      */
+    @Override
+    public void refresh() {
+        loadCategories();
+        loadAllOrders();
+        loadResHistory(null, null, null, null);
+        loadPackages();
+        loadAllSalesData();
+    }
+
     private void setupReportTabSizing() {
         if (reportTabPane == null) return;
 
         Runnable resize = () -> Platform.runLater(() -> {
             int index = reportTabPane.getSelectionModel().getSelectedIndex();
             double height = switch (index) {
-                case 0 -> 455;  // Orders
-                case 1 -> 820;  // Reservations
-                case 2 -> 625;  // Products
-                case 3 -> 650;  // Costs
-                case 4 -> 585;  // Profit
-                case 5 -> 710;  // Charts
+                case 0 -> 455;   // Orders
+                case 1 -> 1140;  // Reservations (Event Sales + Combined + Event Status + Food Status)
+                case 2 -> 625;   // Products
+                case 3 -> 650;   // Costs
+                case 4 -> 585;   // Profit
+                case 5 -> 710;   // Charts
                 default -> 600;
             };
 
@@ -1481,7 +1494,13 @@ public class ManagementController {
         // Price + Dish Count side-by-side
         Label priceLabel = new Label("PRICE (₱)");
         priceLabel.setStyle(labelStyle);
-        TextField priceField = new TextField(isEdit ? String.valueOf((int) existing.price) : "");
+        String initialPriceText = "";
+        if (isEdit) {
+            initialPriceText = (existing.price == Math.floor(existing.price))
+                    ? String.valueOf((long) existing.price)
+                    : String.valueOf(existing.price);
+        }
+        TextField priceField = new TextField(initialPriceText);
         priceField.setPromptText("e.g. 30000");
         priceField.setPrefHeight(38);
         priceField.setStyle(fieldStyle);
@@ -1576,9 +1595,20 @@ public class ManagementController {
             Label qtyTag = new Label("Qty:");
             qtyTag.setStyle("-fx-font-size: 11px; -fx-text-fill: #FFFFFF;");
 
-            Spinner<Integer> qtySpinner = new Spinner<>(1, 50, presetQty == null ? 1 : presetQty);
+            int initialQty = (presetQty == null || presetQty < 1) ? 1 : Math.min(presetQty, 50);
+            SpinnerValueFactory.IntegerSpinnerValueFactory valueFactory =
+                    new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 50, initialQty);
+            Spinner<Integer> qtySpinner = new Spinner<>(valueFactory);
             qtySpinner.setEditable(true);
-            qtySpinner.setPrefWidth(68);
+            qtySpinner.setPrefWidth(76);
+            qtySpinner.getEditor().setTextFormatter(new TextFormatter<String>(change ->
+                    change.getControlNewText().matches("[0-9]{0,2}") ? change : null));
+            qtySpinner.focusedProperty().addListener((obs, wasFocused, isNowFocused) -> {
+                if (!isNowFocused) {
+                    commitPackageQtySpinner(qtySpinner);
+                }
+            });
+            qtySpinner.getEditor().setOnAction(ev -> commitPackageQtySpinner(qtySpinner));
 
             Region rowSpacer = new Region();
             HBox.setHgrow(rowSpacer, Priority.ALWAYS);
@@ -1662,6 +1692,7 @@ public class ManagementController {
             try { maxGuests = Integer.parseInt(guestStr); } catch (NumberFormatException ex) { errorLabel.setText("Please enter a valid guest count."); return; }
 
             List<int[]> requirementPairs = new ArrayList<>();
+            Set<Integer> seenCategoryIds = new HashSet<>();
             for (javafx.scene.Node node : requirementRows.getChildren()) {
                 HBox row = (HBox) node;
                 ComboBox<Category> catCombo = (ComboBox<Category>) row.getChildren().get(1);
@@ -1671,7 +1702,17 @@ public class ManagementController {
                     errorLabel.setText("Please select a category for every requirement row (or remove it).");
                     return;
                 }
-                requirementPairs.add(new int[]{ selectedCat.getId(), qtySpinner.getValue() });
+                if (!seenCategoryIds.add(selectedCat.getId())) {
+                    errorLabel.setText("Duplicate category \"" + selectedCat.getName() + "\" in dish requirements.");
+                    return;
+                }
+                Integer parsedQty = parsePackageRequirementQty(qtySpinner.getEditor().getText(), 1, 50);
+                if (parsedQty == null) {
+                    errorLabel.setText("Please enter a valid quantity (1–50) for \"" + selectedCat.getName() + "\".");
+                    return;
+                }
+                qtySpinner.getValueFactory().setValue(parsedQty);
+                requirementPairs.add(new int[]{ selectedCat.getId(), parsedQty });
             }
 
             Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
@@ -1691,7 +1732,12 @@ public class ManagementController {
                     }
 
                     if (success && packageId > 0) {
-                        PackageRequirementDAO.replaceRequirementsForPackage(packageId, requirementPairs);
+                        boolean reqSaved = PackageRequirementDAO.replaceRequirementsForPackage(packageId, requirementPairs);
+                        if (!reqSaved) {
+                            errorLabel.setText("Package saved, but failed to save dish requirements. Please try again.");
+                            return;
+                        }
+                        AppCache.getInstance().refreshReservationPackages();
                         dialogStage.close();
                         loadPackages();
                     } else {
@@ -1721,6 +1767,29 @@ public class ManagementController {
         dialogScene.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ESCAPE) dialogStage.close(); });
         dialogStage.setScene(dialogScene);
         dialogStage.showAndWait();
+    }
+
+    private static void commitPackageQtySpinner(Spinner<Integer> qtySpinner) {
+        if (qtySpinner == null || qtySpinner.getValueFactory() == null) return;
+        Integer parsed = parsePackageRequirementQty(qtySpinner.getEditor().getText(), 1, 50);
+        if (parsed != null) {
+            qtySpinner.getValueFactory().setValue(parsed);
+        } else {
+            Integer current = qtySpinner.getValue();
+            qtySpinner.getEditor().setText(String.valueOf(current == null ? 1 : current));
+        }
+    }
+
+    public static Integer parsePackageRequirementQty(String rawText, int min, int max) {
+        if (rawText == null) return null;
+        String trimmed = rawText.trim();
+        if (trimmed.isEmpty()) return null;
+        try {
+            int val = Integer.parseInt(trimmed);
+            return (val >= min && val <= max) ? val : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private int findLatestPackageIdByName(String packageName) {
@@ -1965,7 +2034,7 @@ public class ManagementController {
         int regCompleted  = s.getRawOrderCompleted();
         int regPending    = s.getRawOrderPending();
         int regCancelled  = s.getRawOrderCancelled();
-        int regTotal      = regCompleted;
+        int regTotal      = s.getPeriodRegularOrderTotal();
         double regRevenue = s.getOrderRevenue();
         double regAvg     = regCompleted > 0 ? regRevenue / regCompleted : 0.0;
 
@@ -1976,7 +2045,7 @@ public class ManagementController {
         setLabel(kpiRegularOrderCancelled, String.valueOf(regCancelled));
         setLabel(kpiRegularOrderAvg,       fmtCurrency(regAvg));
 
-        int foodTotal      = s.getCompletedFoodReservations();
+        int foodTotal      = s.getPeriodFoodResTotal();
         double foodRevenue = s.getFoodReservationRevenue();
         double foodAvg     = s.getCompletedFoodReservations() > 0
                 ? foodRevenue / s.getCompletedFoodReservations() : 0.0;
@@ -1988,7 +2057,7 @@ public class ManagementController {
         setLabel(kpiFoodResRevenue,   fmtCurrency(foodRevenue));
         setLabel(kpiFoodResAvg,       fmtCurrency(foodAvg));
 
-        int eventTotal      = s.getCompletedReservations();
+        int eventTotal      = s.getPeriodEventResTotal();
         double eventRevenue = s.getReservationRevenue();
         double eventAvg     = s.getCompletedReservations() > 0
                 ? eventRevenue / s.getCompletedReservations() : 0.0;
@@ -2293,16 +2362,51 @@ public class ManagementController {
         });
     }
 
-    // ── Bar chart (unchanged logic) ───────────────────────────────────────
+    // ── Bar chart ─────────────────────────────────────────────────────────
+
+    public static double[] computeQuantityAxisBounds(int maxQty) {
+        if (maxQty <= 0) {
+            return new double[]{ 10.0, 2.0 };
+        }
+        double rawStep = Math.max(1.0, Math.ceil(maxQty / 5.0));
+        double exp = Math.pow(10.0, Math.floor(Math.log10(rawStep)));
+        double norm = rawStep / exp;
+        double niceNorm = norm <= 1.0 ? 1.0 : norm <= 2.0 ? 2.0 : norm <= 5.0 ? 5.0 : 10.0;
+        double tickUnit = Math.max(1.0, niceNorm * exp);
+        double upperBound = Math.ceil(maxQty / tickUnit) * tickUnit;
+        if (upperBound <= maxQty) {
+            upperBound += tickUnit;
+        }
+        return new double[]{ upperBound, tickUnit };
+    }
 
     private void updateBestSellerBarChart(List<SalesReportModel.ProductPerformanceRow> rows) {
         if (bestSellerBarChart == null || rows == null) return;
         bestSellerBarChart.getData().clear();
 
+        int limit = Math.min(10, rows.size());
+        int maxQty = 0;
+        for (int i = 0; i < limit; i++) {
+            maxQty = Math.max(maxQty, rows.get(i).getQuantitySold());
+        }
+
+        if (bestSellerBarChart.getYAxis() instanceof NumberAxis yAxis) {
+            double[] bounds = computeQuantityAxisBounds(maxQty);
+            yAxis.setAutoRanging(false);
+            yAxis.setLowerBound(0);
+            yAxis.setUpperBound(bounds[0]);
+            yAxis.setTickUnit(bounds[1]);
+            yAxis.setMinorTickVisible(false);
+        }
+
+        // Do not add an empty Series when there are no sales; keeps chart and axis clean.
+        if (limit == 0) {
+            return;
+        }
+
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("Quantity Sold");
 
-        int limit = Math.min(10, rows.size());
         for (int i = 0; i < limit; i++) {
             series.getData().add(new XYChart.Data<>(rows.get(i).getFoodName(), rows.get(i).getQuantitySold()));
         }

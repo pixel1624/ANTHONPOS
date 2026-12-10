@@ -1792,22 +1792,89 @@ public class ReservationController {
 
     // ── Print Receipt / Sales Invoice — EVENT reservations ──────────────────
 
+    private boolean hasCurrentEventDraft() {
+        boolean hasPackage = selectedPackageNumber > 0
+                || (selectedPackageName != null && !selectedPackageName.isBlank())
+                || (eventPackageField != null && !eventPackageField.getText().trim().isEmpty());
+        boolean hasName = eventNameField != null && !eventNameField.getText().trim().isEmpty();
+        return hasPackage || hasName;
+    }
+
     @FXML
     private void handlePrintEventReceipt() {
-        if (lastEventReservationId > 0) {
+        if (hasCurrentEventDraft()) {
+            printEventReceiptFromCurrentForm();
+        } else if (lastEventReservationId > 0) {
             printLastEventReceipt();
         } else {
-            showWarningAlert("No confirmed event reservation yet. Confirm a reservation first.");
+            showWarningAlert("Please select a package and enter customer details before printing.");
         }
     }
 
     @FXML
     private void handleGenerateEventInvoice() {
-        if (lastEventReservationId > 0) {
+        if (hasCurrentEventDraft()) {
+            printEventInvoiceFromCurrentForm();
+        } else if (lastEventReservationId > 0) {
             printLastEventInvoice();
         } else {
-            showWarningAlert("No confirmed event reservation yet. Confirm a reservation first.");
+            showWarningAlert("Please select a package and enter customer details before generating the invoice.");
         }
+    }
+
+    /** Builds a receipt PREVIEW from whatever is currently entered in the Event form (not yet saved). */
+    private void printEventReceiptFromCurrentForm() {
+        DocumentContext ctx = buildCurrentEventPreviewContext("printing");
+        if (ctx == null) return;
+        VBox receiptNode = DocumentPrinter.buildReceiptNode(ctx);
+        DocumentPrinter.showPrintableDocument(receiptNode, "Receipt Preview (Unsaved Reservation)",
+                DocumentPrinter.RECEIPT_WIDTH, DocumentPrinter.PrintPaperType.THERMAL_80MM_RECEIPT);
+    }
+
+    /** Builds a sales-invoice PREVIEW from whatever is currently entered in the Event form (not yet saved). */
+    private void printEventInvoiceFromCurrentForm() {
+        DocumentContext ctx = buildCurrentEventPreviewContext("generating the invoice");
+        if (ctx == null) return;
+        VBox invoiceNode = DocumentPrinter.buildSalesInvoiceNode(ctx);
+        DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice Preview (Unsaved Reservation)",
+                DocumentPrinter.INVOICE_WIDTH, DocumentPrinter.PrintPaperType.A4_SHEET);
+    }
+
+    private DocumentContext buildCurrentEventPreviewContext(String actionLabel) {
+        String name = eventNameField != null ? eventNameField.getText().trim() : "";
+        if (name.isEmpty()) {
+            showWarningAlert("Please enter the customer name before " + actionLabel + ".");
+            return null;
+        }
+        String pkgName = (selectedPackageName != null && !selectedPackageName.isBlank())
+                ? selectedPackageName
+                : (eventPackageField != null ? eventPackageField.getText().trim() : "");
+        if (pkgName.isEmpty()) {
+            showWarningAlert("Please select a package before " + actionLabel + ".");
+            return null;
+        }
+
+        String contact       = eventContactField != null ? eventContactField.getText().trim() : "";
+        String address       = eventAddressField != null ? eventAddressField.getText().trim() : "";
+        String time          = eventTimeField != null ? eventTimeField.getText().trim() : "";
+        String paymentMethod = (eventPaymentComboBox == null || eventPaymentComboBox.getValue() == null)
+                ? "Cash" : eventPaymentComboBox.getValue();
+        String paymentType   = (eventPaymentfullORdown != null && "Down".equals(eventPaymentfullORdown.getValue()))
+                ? "Down" : "Full";
+        double price         = Math.max(0.0, selectedPackagePrice);
+        double enteredPaid   = readDoubleOrZero(eventAmountPaidField);
+        double amountPaid    = "Down".equals(paymentType) ? enteredPaid : price;
+        double balance       = "Down".equals(paymentType) ? Math.max(0.0, price - amountPaid) : 0.0;
+        String notes         = eventNotesField != null ? eventNotesField.getText().trim() : "";
+        LocalDateTime dt     = (eventDatePicker != null && eventDatePicker.getValue() != null)
+                ? eventDatePicker.getValue().atTime(LocalDateTime.now().toLocalTime())
+                : LocalDateTime.now();
+
+        return buildEventContext(
+                "PREVIEW", "PREVIEW",
+                name, contact, address, time,
+                pkgName, price, paymentMethod, paymentType,
+                amountPaid, balance, notes, selectedPackageDishesSummary, dt);
     }
 
     // in printLastEventReceipt():
@@ -1818,7 +1885,11 @@ public class ReservationController {
         }
         DocumentContext ctx = buildEventContext(
                 String.valueOf(lastEventReservationId),
-                lastEventInvoiceNumber != null ? lastEventInvoiceNumber : "N/A");
+                lastEventInvoiceNumber != null ? lastEventInvoiceNumber : "N/A",
+                lastEventName, lastEventContact, lastEventAddress, lastEventTime,
+                lastEventPackageName, lastEventPrice, lastEventPaymentMethod, lastEventPaymentType,
+                lastEventAmountPaid, lastEventBalance, lastEventNotes, lastEventDishesSummary,
+                lastEventDateTime);
         VBox receiptNode = DocumentPrinter.buildReceiptNode(ctx);
         DocumentPrinter.showPrintableDocument(receiptNode, "Receipt — Reservation #" + lastEventReservationId,
                 DocumentPrinter.RECEIPT_WIDTH, DocumentPrinter.PrintPaperType.THERMAL_80MM_RECEIPT);
@@ -1832,49 +1903,59 @@ public class ReservationController {
         }
         DocumentContext ctx = buildEventContext(
                 String.valueOf(lastEventReservationId),
-                lastEventInvoiceNumber != null ? lastEventInvoiceNumber : "N/A");
+                lastEventInvoiceNumber != null ? lastEventInvoiceNumber : "N/A",
+                lastEventName, lastEventContact, lastEventAddress, lastEventTime,
+                lastEventPackageName, lastEventPrice, lastEventPaymentMethod, lastEventPaymentType,
+                lastEventAmountPaid, lastEventBalance, lastEventNotes, lastEventDishesSummary,
+                lastEventDateTime);
         VBox invoiceNode = DocumentPrinter.buildSalesInvoiceNode(ctx);
         DocumentPrinter.showPrintableDocument(invoiceNode, "Sales Invoice — Reservation #" + lastEventReservationId,
                 DocumentPrinter.INVOICE_WIDTH, DocumentPrinter.PrintPaperType.A4_SHEET);
     }
 
     /**
-     * Assembles a DocumentContext for the last saved EVENT reservation.
+     * Assembles a DocumentContext for an EVENT reservation (unsaved preview or saved reprint).
      * Event reservations don't have per-item lines like an order does — the
      * "item" is the package itself, with the chosen dishes listed as notes
      * underneath, mirroring how CartItem packaging notes are rendered.
      */
-    private DocumentContext buildEventContext(String documentId, String invoiceNumber) {
+    private DocumentContext buildEventContext(String documentId, String invoiceNumber,
+                                              String name, String contact, String address, String time,
+                                              String packageName, double price,
+                                              String paymentMethod, String paymentType,
+                                              double amountPaid, double balance,
+                                              String notes, String dishesSummary,
+                                              LocalDateTime dateTime) {
         DocumentContext ctx = new DocumentContext();
         ctx.idLabel        = "Reservation ID";
         ctx.documentId     = documentId;
         ctx.invoiceNumber  = invoiceNumber;
-        ctx.recipientName  = lastEventName;
-        ctx.phone          = lastEventContact;
-        ctx.address        = lastEventAddress;
+        ctx.recipientName  = name;
+        ctx.phone          = contact;
+        ctx.address        = address;
         ctx.contextWord    = "Event";
-        ctx.scheduledTime  = lastEventTime;
-        ctx.dateTime       = lastEventDateTime != null ? lastEventDateTime : LocalDateTime.now();
-        ctx.paymentMethod  = lastEventPaymentMethod;
+        ctx.scheduledTime  = time;
+        ctx.dateTime       = dateTime != null ? dateTime : LocalDateTime.now();
+        ctx.paymentMethod  = paymentMethod;
         ctx.reference      = "";
         ctx.showAmountPaidBalance = true;
-        ctx.amountReceived = lastEventAmountPaid;
-        ctx.balance        = lastEventBalance;
-        ctx.total          = lastEventPrice;
-        ctx.notes          = lastEventNotes;
+        ctx.amountReceived = amountPaid;
+        ctx.balance        = balance;
+        ctx.total          = price;
+        ctx.notes          = notes;
         ctx.itemsSectionLabel = "Package Details:";
         ctx.detailsBoxHeader  = "Event Details:";
         ctx.thankYouMessage   = "Thank You For Choosing Us For Your Event!";
-        ctx.extraFields.add(new String[]{"Payment Type:", lastEventPaymentType});
+        ctx.extraFields.add(new String[]{"Payment Type:", paymentType});
 
         List<String> dishNotes = new ArrayList<>();
-        if (lastEventDishesSummary != null && !lastEventDishesSummary.isEmpty()) {
-            for (String line : lastEventDishesSummary.split("\n")) {
+        if (dishesSummary != null && !dishesSummary.isEmpty()) {
+            for (String line : dishesSummary.split("\n")) {
                 if (!line.isBlank()) dishNotes.add(line.trim());
             }
         }
         ctx.items = new ArrayList<>();
-        ctx.items.add(new ReceiptItem(lastEventPackageName, 1, lastEventPrice, lastEventPrice, dishNotes));
+        ctx.items.add(new ReceiptItem(packageName, 1, price, price, dishNotes));
         return ctx;
     }
 

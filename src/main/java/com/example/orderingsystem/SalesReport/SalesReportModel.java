@@ -39,6 +39,10 @@ public class SalesReportModel {
         private int rawOrderCompleted;
         private int rawOrderCancelled;
 
+        private int periodRegularOrderTotal;
+        private int periodFoodResTotal;
+        private int periodEventResTotal;
+
         public double getTotalSalesToday()         { return totalSalesToday; }
         public void   setTotalSalesToday(double v) { totalSalesToday = v; }
 
@@ -116,6 +120,15 @@ public class SalesReportModel {
 
         public int    getRawOrderCancelled()       { return rawOrderCancelled; }
         public void   setRawOrderCancelled(int v)  { rawOrderCancelled = v; }
+
+        public int    getPeriodRegularOrderTotal()      { return periodRegularOrderTotal; }
+        public void   setPeriodRegularOrderTotal(int v) { periodRegularOrderTotal = v; }
+
+        public int    getPeriodFoodResTotal()           { return periodFoodResTotal; }
+        public void   setPeriodFoodResTotal(int v)      { periodFoodResTotal = v; }
+
+        public int    getPeriodEventResTotal()          { return periodEventResTotal; }
+        public void   setPeriodEventResTotal(int v)     { periodEventResTotal = v; }
     }
 
     public static class OrderSalesRow {

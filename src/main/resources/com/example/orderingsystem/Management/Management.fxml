@@ -290,17 +290,17 @@
                                             <VBox style="-fx-background-color: #E7FFE6; -fx-background-radius: 10; -fx-padding: 12 14;" styleClass="kpi-card" HBox.hgrow="ALWAYS">
                                                 <Label style="-fx-font-size: 10px; -fx-text-fill: black; -fx-font-weight: bold;" text="COMPLETED" />
                                                 <Label fx:id="kpiCompleted" style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #22c55e; -fx-padding: 2 0 0 0;" text="0" />
-                                                <Label style="-fx-font-size: 9px; -fx-text-fill: black;" text="Orders + Food Res." />
+                                                <Label style="-fx-font-size: 9px; -fx-text-fill: black;" text="All-time (Orders + Reservations)" />
                                             </VBox>
                                             <VBox style="-fx-background-color: #FEFFC2; -fx-background-radius: 10; -fx-padding: 12 14;" styleClass="kpi-card" HBox.hgrow="ALWAYS">
                                                 <Label style="-fx-font-size: 10px; -fx-text-fill: black; -fx-font-weight: bold;" text="PENDING" />
                                                 <Label fx:id="kpiPending" style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: black; -fx-padding: 2 0 0 0;" text="0" />
-                                                <Label style="-fx-font-size: 9px; -fx-text-fill: black;" text="Orders + Food Res." />
+                                                <Label style="-fx-font-size: 9px; -fx-text-fill: black;" text="All-time (Orders + Reservations)" />
                                             </VBox>
                                             <VBox style="-fx-background-color: #FFE6E6; -fx-background-radius: 10; -fx-padding: 12 14;" styleClass="kpi-card" HBox.hgrow="ALWAYS">
                                                 <Label style="-fx-font-size: 10px; -fx-text-fill: black; -fx-font-weight: bold;" text="CANCELLED" />
                                                 <Label fx:id="kpiCancelled" style="-fx-font-size: 18px; -fx-font-weight: 900; -fx-text-fill: #D10000; -fx-padding: 2 0 0 0;" text="0" />
-                                                <Label style="-fx-font-size: 9px; -fx-text-fill: black;" text="Orders + Food Res." />
+                                                <Label style="-fx-font-size: 9px; -fx-text-fill: black;" text="All-time (Orders + Reservations)" />
                                             </VBox>
                                         </HBox>
 

@@ -109,22 +109,37 @@ public class PackageRequirementDAO {
         String insertSql = "INSERT INTO package_requirements (package_id, category_id, quantity_required) " +
                 "VALUES (?, ?, ?)";
         try (Connection conn = DatabaseConnection.getConnection()) {
+            boolean originalAutoCommit = conn.getAutoCommit();
             conn.setAutoCommit(false);
-            try (PreparedStatement del = conn.prepareStatement(deleteSql)) {
-                del.setInt(1, packageId);
-                del.executeUpdate();
-            }
-            try (PreparedStatement ins = conn.prepareStatement(insertSql)) {
-                for (int[] pair : categoryIdAndQty) {
-                    ins.setInt(1, packageId);
-                    ins.setInt(2, pair[0]); // category_id
-                    ins.setInt(3, pair[1]); // quantity_required
-                    ins.addBatch();
+            try {
+                try (PreparedStatement del = conn.prepareStatement(deleteSql)) {
+                    del.setInt(1, packageId);
+                    del.executeUpdate();
                 }
-                if (!categoryIdAndQty.isEmpty()) ins.executeBatch();
+                try (PreparedStatement ins = conn.prepareStatement(insertSql)) {
+                    for (int[] pair : categoryIdAndQty) {
+                        ins.setInt(1, packageId);
+                        ins.setInt(2, pair[0]); // category_id
+                        ins.setInt(3, pair[1]); // quantity_required
+                        ins.addBatch();
+                    }
+                    if (!categoryIdAndQty.isEmpty()) ins.executeBatch();
+                }
+                conn.commit();
+                return true;
+            } catch (SQLException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackEx) {
+                    rollbackEx.printStackTrace();
+                }
+                e.printStackTrace();
+                return false;
+            } finally {
+                try {
+                    conn.setAutoCommit(originalAutoCommit);
+                } catch (SQLException ignored) {}
             }
-            conn.commit();
-            return true;
         } catch (SQLException e) {
             e.printStackTrace();
             return false;

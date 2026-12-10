@@ -3,6 +3,8 @@ package com.example.orderingsystem;
 import com.example.orderingsystem.Cache.ViewManager;
 import com.example.orderingsystem.Database.DatabasePool;
 import com.example.orderingsystem.Home.HomeController;
+import com.example.orderingsystem.Management.ManagementController;
+import com.example.orderingsystem.SalesReport.SalesReportService;
 import com.example.orderingsystem.concurrent.AsyncDataLoader;
 import com.example.orderingsystem.concurrent.BackgroundRefreshService;
 import com.example.orderingsystem.concurrent.StartupService;
@@ -21,7 +23,7 @@ import java.net.URL;
 public class HelloApplication extends Application {
 
     // Bump this on every release you tag on GitHub
-    public static final String CURRENT_VERSION = "1.1.2";
+    public static final String CURRENT_VERSION = "1.1.3";
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -58,8 +60,9 @@ public class HelloApplication extends Application {
     public void stop() throws Exception {
         System.out.println("[App] Shutting down…");
 
-        // Stop HomeController auto-refresh schedulers (if dashboard was opened)
+        // Stop HomeController & ManagementController auto-refresh schedulers
         stopHomeControllerAutoRefresh();
+        stopManagementAutoRefresh();
 
         // Stop services in order (fastest to slowest)
         BackgroundRefreshService.getInstance().stop();
@@ -67,6 +70,7 @@ public class HelloApplication extends Application {
         StartupService.shutdown();
         AsyncDataLoader.shutdown();
         SyncManager.getInstance().stop();
+        SalesReportService.shutdown();
 
         // Close connections
         DatabasePool.shutdown();
@@ -96,6 +100,20 @@ public class HelloApplication extends Application {
             }
         } catch (Exception e) {
             System.err.println("[App] Error stopping HomeController auto-refresh: " + e.getMessage());
+        }
+    }
+
+    private void stopManagementAutoRefresh() {
+        try {
+            if (ViewManager.getInstance().isCached(ViewManager.MANAGEMENT)) {
+                ViewManager.CachedView mgmtView = ViewManager.getInstance().getView(ViewManager.MANAGEMENT);
+                if (mgmtView != null && mgmtView.controller instanceof ManagementController mc) {
+                    mc.stopSalesAutoRefresh();
+                    System.out.println("[App] ManagementController sales auto-refresh stopped.");
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[App] Error stopping ManagementController auto-refresh: " + e.getMessage());
         }
     }
 }

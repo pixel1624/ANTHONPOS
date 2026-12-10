@@ -633,9 +633,30 @@ public class SalesReportController {
         bestSellerBarChart.setAnimated(false);
         bestSellerBarChart.setLegendVisible(false);
 
+        int limit = Math.min(10, rows.size());
+        int maxQty = 0;
+        for (int i = 0; i < limit; i++) {
+            maxQty = Math.max(maxQty, rows.get(i).getQuantitySold());
+        }
+
+        if (bestSellerBarChart.getYAxis() instanceof NumberAxis yAxis) {
+            double[] bounds = com.example.orderingsystem.Management.ManagementController
+                    .computeQuantityAxisBounds(maxQty);
+            yAxis.setAutoRanging(false);
+            yAxis.setLowerBound(0);
+            yAxis.setUpperBound(bounds[0]);
+            yAxis.setTickUnit(bounds[1]);
+            yAxis.setMinorTickVisible(false);
+        }
+
+        if (limit == 0) {
+            styleAxisText(bestSellerBarChart.getXAxis());
+            styleAxisText(bestSellerBarChart.getYAxis());
+            return;
+        }
+
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("Quantity Sold");
-        int limit = Math.min(10, rows.size());
         for (int i = 0; i < limit; i++) {
             series.getData().add(new XYChart.Data<>(rows.get(i).getFoodName(), rows.get(i).getQuantitySold()));
         }
