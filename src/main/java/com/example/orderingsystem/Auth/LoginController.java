@@ -52,7 +52,7 @@ public class LoginController {
         Thread warmup = new Thread(() -> {
             try (var ignored = DatabaseConnection.getConnection()) {
                 // pool is now warm
-            } catch (Exception ignored) {}
+            } catch (Throwable ignored) {}
         }, "POS-PoolWarmup");
         warmup.setDaemon(true);
         warmup.start();
@@ -72,18 +72,35 @@ public class LoginController {
         loginButton.setDisable(true);
         showMessage("Signing in…", "#E7E7E7");
 
-        new Thread(() -> {
-            LoginResult result = authService.login(email, password);
-            Platform.runLater(() -> {
-                switch (result) {
-                    case SUCCESS             -> preloadThenOpen();
-                    case INVALID_CREDENTIALS -> {
-                        loginButton.setDisable(false);
-                        showMessage("Invalid email or password.", "red");
+        Thread authThread = new Thread(() -> {
+            try {
+                LoginResult result = authService.login(email, password);
+                Platform.runLater(() -> {
+                    switch (result) {
+                        case SUCCESS             -> preloadThenOpen();
+                        case INVALID_CREDENTIALS -> {
+                            loginButton.setDisable(false);
+                            showMessage("Invalid email or password.", "red");
+                        }
+                        case DATABASE_ERROR      -> {
+                            loginButton.setDisable(false);
+                            showMessage("Cannot connect to database. Check internet or db.properties.", "red");
+                        }
                     }
-                }
-            });
-        }, "POS-AuthThread").start();
+                });
+            } catch (Throwable t) {
+                t.printStackTrace();
+                String err = (t.getMessage() != null && !t.getMessage().isBlank())
+                        ? t.getMessage()
+                        : t.getClass().getSimpleName();
+                Platform.runLater(() -> {
+                    loginButton.setDisable(false);
+                    showMessage("Database error: " + err, "red");
+                });
+            }
+        }, "POS-AuthThread");
+        authThread.setDaemon(true);
+        authThread.start();
     }
 
     private void preloadThenOpen() {

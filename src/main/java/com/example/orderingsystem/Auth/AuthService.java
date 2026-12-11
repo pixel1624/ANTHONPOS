@@ -8,7 +8,8 @@ public class AuthService {
 
     public enum LoginResult {
         SUCCESS,
-        INVALID_CREDENTIALS
+        INVALID_CREDENTIALS,
+        DATABASE_ERROR
     }
 
     public LoginResult login(String email, String password) {
@@ -30,7 +31,7 @@ public class AuthService {
                         return LoginResult.INVALID_CREDENTIALS;
                     }
 
-                    if (!storedPassword.equals(password)) {
+                    if (storedPassword == null || !storedPassword.equals(password)) {
                         return LoginResult.INVALID_CREDENTIALS;
                     }
 
@@ -44,6 +45,7 @@ public class AuthService {
 
         } catch (SQLException e) {
             e.printStackTrace();
+            return LoginResult.DATABASE_ERROR;
         }
 
         return LoginResult.INVALID_CREDENTIALS;
