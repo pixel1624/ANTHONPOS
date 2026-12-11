@@ -4,6 +4,7 @@ import com.example.orderingsystem.Cache.AppCache;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -79,18 +80,13 @@ public final class StartupService {
         Task<Void> task = new Task<>() {
             @Override
             protected Void call() throws Exception {
-                updateMessage("Loading categories…");
-                AppCache.getInstance().loadCategories();
-
-                updateMessage("Loading inventory…");
-                AppCache.getInstance().loadIngredients();
-
-                updateMessage("Loading packaging…");
-                AppCache.getInstance().loadPackaging();
-
-                updateMessage("Loading packages…");
-                AppCache.getInstance().loadReservationPackages();
-
+                updateMessage("Loading app data…");
+                AppCache cache = AppCache.getInstance();
+                CompletableFuture<Void> f1 = CompletableFuture.runAsync(cache::loadCategories);
+                CompletableFuture<Void> f2 = CompletableFuture.runAsync(cache::loadIngredients);
+                CompletableFuture<Void> f3 = CompletableFuture.runAsync(cache::loadPackaging);
+                CompletableFuture<Void> f4 = CompletableFuture.runAsync(cache::loadReservationPackages);
+                CompletableFuture.allOf(f1, f2, f3, f4).join();
                 return null;
             }
         };
@@ -124,7 +120,7 @@ public final class StartupService {
         }
 
         // Inventory — most volatile; refresh every 60 s
-        SCHEDULER.scheduleAtFixedRate(() -> {
+        refreshHandle = SCHEDULER.scheduleAtFixedRate(() -> {
             try {
                 AppCache.getInstance().loadIngredients();
             } catch (Exception e) {

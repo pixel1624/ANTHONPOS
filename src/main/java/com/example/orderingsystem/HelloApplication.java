@@ -23,7 +23,7 @@ import java.net.URL;
 public class HelloApplication extends Application {
 
     // Bump this on every release you tag on GitHub
-    public static final String CURRENT_VERSION = "1.1.3";
+    public static final String CURRENT_VERSION = "1.1.4";
 
     @Override
     public void start(Stage stage) throws IOException {

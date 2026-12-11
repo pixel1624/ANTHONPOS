@@ -2,6 +2,7 @@ package com.example.orderingsystem.Auth;
 
 import com.example.orderingsystem.Auth.AuthService.LoginResult;
 import com.example.orderingsystem.Cache.AppCache;
+import com.example.orderingsystem.Database.DatabaseConnection;
 import com.example.orderingsystem.concurrent.BackgroundRefreshService;
 import com.example.orderingsystem.concurrent.StartupService;
 import com.example.orderingsystem.realtime.SupabaseRealtimeService;
@@ -46,10 +47,20 @@ public class LoginController {
         passwordField.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) handleLogin();
         });
+
+        // Warm up HikariCP connection pool in the background while the user types
+        Thread warmup = new Thread(() -> {
+            try (var ignored = DatabaseConnection.getConnection()) {
+                // pool is now warm
+            } catch (Exception ignored) {}
+        }, "POS-PoolWarmup");
+        warmup.setDaemon(true);
+        warmup.start();
     }
 
     @FXML
     private void handleLogin() {
+        if (loginButton.isDisabled()) return;
         String email    = emailField.getText().trim();
         String password = passwordField.getText();
 
